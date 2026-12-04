@@ -707,6 +707,11 @@ from routes.monitoring_routes import setup_monitoring_routes
 
 app.include_router(setup_monitoring_routes())
 
+# Subagent types defined as Markdown files (src/agent_types.py)
+from routes.agent_types_routes import setup_agent_types_routes
+
+app.include_router(setup_agent_types_routes())
+
 from routes.skills_routes import setup_skills_routes
 
 app.include_router(setup_skills_routes(skills_manager))

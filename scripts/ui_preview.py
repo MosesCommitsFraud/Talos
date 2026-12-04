@@ -1952,6 +1952,47 @@ def _mcp_status(srv: dict) -> dict:
     }
 
 
+# Subagent types (data/agents/*.md) for Settings -> AI.
+_AGENT_TYPES: dict[str, str] = {
+    "controlling-analyst": (
+        "---\nname: controlling-analyst\n"
+        "description: Answers questions on cost centres and monthly figures.\n"
+        "base: research\ntools: query_sql, search_knowledge\nmodel: large\n---\n"
+        "You work for the controlling team. Name the table each figure comes from.\n"
+    ),
+}
+_AGENT_TEMPLATE = (
+    "---\nname: {name}\ndescription: One sentence on when the assistant should use "
+    "this helper.\nbase: research\ntools:\nmodel: small\n---\nThe helper's role.\n"
+)
+
+
+def _agent_types_listing() -> dict:
+    research = ["expand_output", "get_news", "grep_knowledge", "list_knowledge", "query_sql"]
+    research += ["read_knowledge", "search_knowledge", "web_fetch", "web_search"]
+    worker = sorted(research + ["bash", "edit_file", "glob", "grep", "ls", "python"])
+    worker = sorted(worker + ["read_file", "read_skill", "write_file"])
+    rows = []
+    for name, text in sorted(_AGENT_TYPES.items()):
+        loaded = "description:" in text and f"name: {name}" in text
+        rows.append(
+            {
+                "file": f"{name}.md",
+                "name": name,
+                "content": text,
+                "loaded": loaded,
+                "error": "" if loaded else "Not loaded: needs a description.",
+                "tools": ["query_sql", "search_knowledge"] if loaded else [],
+            }
+        )
+    return {
+        "types": rows,
+        "folder": "/app/data/agents",
+        "template": _AGENT_TEMPLATE,
+        "tools": {"research": sorted(research), "worker": worker},
+    }
+
+
 def _mcp_find(path: str) -> dict | None:
     sid = path[len("/api/mcp/servers/") :].split("/")[0]
     return next((s for s in _MCP_SERVERS if s["id"] == sid), None)
@@ -3969,6 +4010,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if path == "/api/mcp/servers":
             self._send_json([_mcp_status(s) for s in _MCP_SERVERS])
             return
+        if path == "/api/agent-types":
+            self._send_json(_agent_types_listing())
+            return
         if path == "/api/mcp/presets":
             added = any(s["id"] == "autots" for s in _MCP_SERVERS)
             self._send_json([{"id": "autots", "name": "AutoTS", "available": True, "added": added}])
@@ -3983,6 +4027,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
                         "qualified_name": f"mcp__{srv['id']}__{n}",
                         "description": d,
                         "is_disabled": n in srv["disabled"],
+                        "always_loaded": n in srv.get("always", []),
                     }
                     for n, d in srv["tools"]
                 ]
@@ -4499,6 +4544,15 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         body = self._read_body()
         path = urlparse(self.path).path
+        if path.startswith("/api/agent-types/"):
+            name = path[len("/api/agent-types/") :]
+            content = str(json.loads(body or b"{}").get("content") or "")
+            if f"name: {name}" not in content or "description:" not in content:
+                self._send_json({"detail": "Needs frontmatter with name and description."}, 400)
+                return
+            _AGENT_TYPES[name] = content
+            self._send_json({"name": name, "tools": [], "base": "research"})
+            return
         if path == "/api/prefs/memories_enabled":
             value = json.loads(body or b"{}").get("value")
             _USER_MEMORY_PREFS["memories_enabled"] = value
@@ -4599,7 +4653,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/mcp/servers/"):
             srv = _mcp_find(path)
-            if srv and path.endswith("/tools"):
+            if srv and path.endswith("/tools/always-loaded"):
+                srv["always"] = list(json.loads(body or b"{}").get("tools", []))
+            elif srv and path.endswith("/tools"):
                 srv["disabled"] = list(json.loads(body or b"{}").get("disabled", []))
             elif srv:
                 fields = _form_fields(body, self.headers.get("Content-Type", ""))
@@ -4640,6 +4696,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/agent-types/"):
+            _AGENT_TYPES.pop(path[len("/api/agent-types/") :], None)
+            self._send_json({"ok": True})
+            return
         if path.startswith("/api/session/") and path.endswith("/goal"):
             _GOALS.pop(path[len("/api/session/") : -len("/goal")], None)
             _GOAL_NEXT.pop(path[len("/api/session/") : -len("/goal")], None)

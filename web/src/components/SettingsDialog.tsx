@@ -99,6 +99,7 @@ import { KeybindingPill } from './ui/kbd';
 import { SearchInput } from './ui/search';
 import { useAuth } from './auth/AuthGate';
 import { UsersPanel } from './settings/UsersPanel';
+import { AgentTypesSection } from './settings/AgentTypesSection';
 import { Segmented, useActiveBox } from './ui/segmented';
 import { toast, toastSaved, toastText } from './ui/toast';
 import { UsagePanel } from './settings/UsagePanel';
@@ -1172,6 +1173,10 @@ function AiDefaultsPanel() {
         <TextRow s={s} k="subagent_parallelism" label={t('settings.ai.subagentParallelism')} hint={t('settings.ai.subagentParallelismHint')} type="number" width="w-24" />
         <TextRow s={s} k="subagent_max_rounds" label={t('settings.ai.subagentMaxRounds')} hint={t('settings.ai.toolCallLimitHint')} type="number" width="w-24" />
         <TextRow s={s} k="deep_research_subagent_max_rounds" label={t('settings.ai.deepResearchMaxRounds')} hint={t('settings.ai.deepResearchMaxRoundsHint')} type="number" width="w-24" />
+      </Section>
+
+      <Section title={t('settings.ai.agentTypes.title')}>
+        <AgentTypesSection />
       </Section>
 
       <SaveBar dirty={s.dirty} saving={s.save.isPending} error={s.save.isError ? (s.save.error as Error).message : undefined} onSave={() => s.save.mutate()} />

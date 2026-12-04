@@ -2107,6 +2107,34 @@ export const fetchMcpServerTools = (id: string) =>
 export const setMcpDisabledTools = (id: string, disabled: string[]) =>
   postJSON(`/api/mcp/servers/${encodeURIComponent(id)}/tools`, { disabled }, 'PATCH');
 
+/* ── Subagent types (data/agents/*.md, src/agent_types.py) ── */
+
+export interface AgentTypeFile {
+  file: string;
+  name: string;
+  /** The file's text, frontmatter included. */
+  content: string;
+  /** Whether the loader accepts it (it is offered in `delegate`). */
+  loaded: boolean;
+  error: string;
+  tools: string[];
+}
+
+export interface AgentTypesResponse {
+  types: AgentTypeFile[];
+  folder: string;
+  template: string;
+  tools: Record<string, string[]>;
+}
+
+export const fetchAgentTypes = () => getJSON<AgentTypesResponse>('/api/agent-types');
+
+export const saveAgentType = (name: string, content: string) =>
+  postJSON(`/api/agent-types/${encodeURIComponent(name)}`, { content }, 'PUT');
+
+export const deleteAgentType = (name: string) =>
+  postJSON(`/api/agent-types/${encodeURIComponent(name)}`, undefined, 'DELETE');
+
 export const setMcpAlwaysLoadedTools = (id: string, tools: string[]) =>
   postJSON(`/api/mcp/servers/${encodeURIComponent(id)}/tools/always-loaded`, { tools }, 'PATCH');
 
