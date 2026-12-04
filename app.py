@@ -701,6 +701,12 @@ from routes.modeltest_routes import setup_modeltest_routes
 
 app.include_router(setup_modeltest_routes())
 
+# Monitoring: live vLLM metrics, Prometheus history, container logs, who is
+# using which model right now
+from routes.monitoring_routes import setup_monitoring_routes
+
+app.include_router(setup_monitoring_routes())
+
 from routes.skills_routes import setup_skills_routes
 
 app.include_router(setup_skills_routes(skills_manager))

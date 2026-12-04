@@ -345,6 +345,14 @@ DEFAULT_SETTINGS = {
     # Ordered fallback chain for the Utility model (summarization, naming,
     # tidy actions, etc.).
     "utility_model_fallbacks": [],
+    # Monitoring page (src/monitoring). Prometheus for history: empty = look
+    # for one on :9090 of the model hosts. Docker API (a read-only socket
+    # proxy, see docker-compose.monitoring.yml) for container logs: empty =
+    # env DOCKER_API_URL. Extra targets: comma-separated model server URLs
+    # that are not set up as endpoints but should still be watched.
+    "monitoring_prometheus_url": "",
+    "monitoring_docker_url": "",
+    "monitoring_extra_targets": "",
     # Always-on custom system prompt. Prepended to every chat's system context
     # (before any preset prompt) and never shown in the chat transcript. Empty
     # string disables it. See routes/chat_helpers.py build_chat_context.

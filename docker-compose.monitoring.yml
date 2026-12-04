@@ -1,0 +1,50 @@
+# Optional overlay: container logs on the monitoring page (Admin → Monitoring).
+#
+#   docker compose -f docker-compose.yml [-f …other overlays…] \
+#                  -f docker-compose.monitoring.yml up -d
+#
+# Talos never gets the Docker socket. A socket proxy holds it and lets through
+# exactly two read-only calls: the container list and a container's log tail.
+# Everything else is refused, in particular `containers/{id}/json` (inspect),
+# which would show environment variables such as HF tokens, and every write.
+#
+# DOCKER_GID must be the group of the socket on the host:
+#   stat -c %g /var/run/docker.sock
+# Put it in .env (e.g. DOCKER_GID=988). The proxy runs as nobody in that group.
+#
+# The live numbers and Prometheus history on the monitoring page work without
+# this overlay; only the "Logs" tab needs it.
+services:
+  docker-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    restart: unless-stopped
+    user: "65534:${DOCKER_GID:?set DOCKER_GID in .env (stat -c %g /var/run/docker.sock)}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    command:
+      - "-loglevel=info"
+      - "-listenip=0.0.0.0"
+      - "-proxyport=2375"
+      # Only the Talos app container may ask (its service name on monitoring-net).
+      - "-allowfrom=talos-app"
+      - "-allowGET=/v1\\.[0-9]{2}/containers/json"
+      - "-allowGET=/v1\\.[0-9]{2}/containers/[a-zA-Z0-9][a-zA-Z0-9_.-]*/logs"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - monitoring-net
+
+  talos-app:
+    environment:
+      - DOCKER_API_URL=${DOCKER_API_URL:-http://docker-proxy:2375}
+    networks:
+      - monitoring-net
+    depends_on:
+      docker-proxy:
+        condition: service_started
+
+networks:
+  # Internal: the proxy has no way out and nothing but Talos can reach it.
+  monitoring-net:
+    internal: true

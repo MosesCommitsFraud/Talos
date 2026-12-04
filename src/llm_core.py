@@ -1,5 +1,6 @@
 # src/llm_core.py
 import asyncio
+import functools
 import hashlib
 import json
 import logging
@@ -14,6 +15,7 @@ import httpx
 from fastapi import HTTPException
 
 from src.model_context import DEFAULT_CONTEXT, get_context_length
+from src.monitoring import inflight as _inflight
 
 logger = logging.getLogger(__name__)
 
@@ -1336,7 +1338,7 @@ def supported_reasoning_efforts(
     return effort_support(url, model, headers, refresh=refresh)
 
 
-def llm_call(
+def _llm_call_impl(
     url: str,
     model: str,
     messages: List[Dict],
@@ -1498,7 +1500,7 @@ async def llm_call_async_with_fallback(candidates, messages, **kwargs) -> str:
     raise last_err if last_err else HTTPException(503, "All fallback candidates failed")
 
 
-async def llm_call_async(
+async def _llm_call_async_impl(
     url: str,
     model: str,
     messages: List[Dict],
@@ -1633,7 +1635,7 @@ async def llm_call_async(
             await asyncio.sleep(LLMConfig.RETRY_DELAY)
 
 
-async def stream_llm(
+async def _stream_llm_impl(
     url: str,
     model: str,
     messages: List[Dict],
@@ -2283,6 +2285,55 @@ async def stream_llm(
     except Exception as e:
         logger.error(f"Stream error: {e}")
         yield f"event: error\ndata: {json.dumps({'error': str(e), 'status': 502})}\n\n"
+
+
+# ── Monitoring hooks ──────────────────────────────────────────────────────
+# Every model call registers in src.monitoring.inflight while it runs, so the
+# admin monitoring page can show who is using which model right now. Only
+# metadata is recorded (user, model, host, timings, characters streamed).
+
+
+@functools.wraps(_llm_call_impl)
+def llm_call(url: str, model: str, *args, **kwargs) -> str:
+    with _inflight.track(url, model, "call") as call:
+        out = _llm_call_impl(url, model, *args, **kwargs)
+        call.output(out if isinstance(out, str) else "")
+        return out
+
+
+@functools.wraps(_llm_call_async_impl)
+async def llm_call_async(url: str, model: str, *args, **kwargs) -> str:
+    with _inflight.track(url, model, "call") as call:
+        out = await _llm_call_async_impl(url, model, *args, **kwargs)
+        call.output(out if isinstance(out, str) else "")
+        return out
+
+
+def _delta_text(chunk: Any) -> str:
+    """Text of a `data: {"delta": ...}` event, '' for anything else."""
+    if not isinstance(chunk, str) or '"delta"' not in chunk:
+        return ""
+    try:
+        payload = json.loads(chunk.strip()[len("data:") :].strip())
+    except Exception:
+        return ""
+    delta = payload.get("delta") if isinstance(payload, dict) else None
+    return delta if isinstance(delta, str) else ""
+
+
+async def stream_llm(url: str, model: str, *args, **kwargs):
+    with _inflight.track(url, model, "stream") as call:
+        async for chunk in _stream_llm_impl(url, model, *args, **kwargs):
+            if isinstance(chunk, str):
+                # A round that only calls tools streams no text, but its first
+                # tool-call event still ends the wait for the first output.
+                if call.first_output is None and '"type": "tool_call' in chunk:
+                    call.first_output = time.time()
+                call.output(_delta_text(chunk))
+            yield chunk
+
+
+stream_llm.__doc__ = _stream_llm_impl.__doc__
 
 
 def _summarize_stream_error(err_chunk: Optional[str]) -> str:

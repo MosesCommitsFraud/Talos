@@ -55,6 +55,7 @@ from src.llm_core import (
     stream_llm,
 )
 from src.model_capabilities import EFFORT_NAME_RE
+from src.monitoring import inflight as _inflight
 from src.prompt_security import untrusted_context_message
 from src.rag_config import effective_config
 from src.rag_gates import grounding_note
@@ -388,6 +389,9 @@ def setup_chat_routes(
         except KeyError:
             raise HTTPException(404, f"Session '{session}' not found")
         owner = get_current_user(request)
+        _inflight.set_request(
+            owner, session, incognito=bool(getattr(chat_request, "incognito", False))
+        )
         if _clear_orphaned_session_endpoint(sess, owner=owner):
             raise HTTPException(
                 400, "Selected model endpoint was removed. Pick another model in Settings."
@@ -623,6 +627,9 @@ def setup_chat_routes(
             _verify_session_owner(request, session)
             sess = session_manager.get_session(session)
             owner = get_current_user(request)
+            # Model calls of this turn (also the detached run and helper
+            # calls it starts) show under this user on the monitoring page.
+            _inflight.set_request(owner, session, incognito=incognito)
             if _clear_orphaned_session_endpoint(sess, owner=owner):
                 raise HTTPException(
                     400, "Selected model endpoint was removed. Pick another model in Settings."
