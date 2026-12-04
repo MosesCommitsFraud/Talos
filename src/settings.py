@@ -142,6 +142,10 @@ DEFAULT_SETTINGS = {
     # script took about a fifth fewer input tokens. Switch it off where such
     # tasks do not come up.
     "tool_scripts_enabled": True,
+    # MCP tools sent with full schemas on every request instead of through the
+    # tool catalog (find_tools/run_tool), as {server_id: [tool names]}. Set per
+    # tool in Settings → MCP servers; see src/tool_catalog.split_tools.
+    "mcp_always_loaded": {},
     # Tool calls one script may make before it is stopped (endless-loop guard).
     "tool_script_max_calls": 50,
     # How many rounds a goal may take before it stops and asks the user

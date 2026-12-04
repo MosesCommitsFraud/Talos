@@ -2518,7 +2518,12 @@ async def stream_agent_loop(
     _catalog_names: frozenset = frozenset()
     _catalog_text = ""
     if _catalog_mode:
-        from src.tool_catalog import catalog_prompt, set_current_catalog, split_tools
+        from src.tool_catalog import (
+            always_loaded_mcp_tools,
+            catalog_prompt,
+            set_current_catalog,
+            split_tools,
+        )
         from src.tool_execution import _ADMIN_TOOLS as _EXEC_ADMIN_TOOLS
         from src.tool_execution import _owner_is_admin
 
@@ -2529,7 +2534,10 @@ async def stream_agent_loop(
             _hidden |= _EXEC_ADMIN_TOOLS
         _mcp_all = mcp_mgr.get_all_openai_schemas(_mcp_disabled_map or {}) if mcp_mgr else []
         _core_schemas, _catalog = split_tools(
-            _prompt_style.styled_schemas(FUNCTION_TOOL_SCHEMAS), _mcp_all, _hidden
+            _prompt_style.styled_schemas(FUNCTION_TOOL_SCHEMAS),
+            _mcp_all,
+            _hidden,
+            always_loaded=always_loaded_mcp_tools(),
         )
         set_current_catalog(_catalog)
         _catalog_names = frozenset(

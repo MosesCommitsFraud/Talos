@@ -2042,6 +2042,8 @@ export interface McpServerTool {
   qualified_name: string;
   description: string;
   is_disabled: boolean;
+  /** Sent with its full schema on every request instead of via the tool catalog. */
+  always_loaded?: boolean;
 }
 
 export interface McpServerInput {
@@ -2104,6 +2106,9 @@ export const fetchMcpServerTools = (id: string) =>
 
 export const setMcpDisabledTools = (id: string, disabled: string[]) =>
   postJSON(`/api/mcp/servers/${encodeURIComponent(id)}/tools`, { disabled }, 'PATCH');
+
+export const setMcpAlwaysLoadedTools = (id: string, tools: string[]) =>
+  postJSON(`/api/mcp/servers/${encodeURIComponent(id)}/tools/always-loaded`, { tools }, 'PATCH');
 
 /* ── System: backup + danger zone ── */
 export const importData = (data: unknown) => postJSON<{ ok?: boolean; message?: string }>('/api/import', data);

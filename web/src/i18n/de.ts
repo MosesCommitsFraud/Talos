@@ -2222,6 +2222,8 @@ const de: typeof en = {
       toolCount: '{{enabled}}/{{total}} Werkzeuge',
       toolsTitle: 'Werkzeuge ({{enabled}}/{{total}} aktiv)',
       noTools: 'Dieser Server bietet keine Werkzeuge an.',
+      alwaysLoaded: 'immer geladen',
+      alwaysLoadedHint: 'Mit vollständiger Beschreibung bei jeder Anfrage mitschicken, statt über den Tool-Katalog (find_tools/run_tool). Für Werkzeuge, die ständig gebraucht werden.',
       toolsLoadFailed: 'Die Werkzeuge konnten nicht geladen werden ({{error}}).',
       toolsRetry: 'Erneut versuchen',
       toolsWhenConnected: 'Werkzeuge werden angezeigt, sobald der Server verbunden ist.',

@@ -456,6 +456,14 @@ def setup_mcp_routes(mcp_manager: McpManager):
         disabled_map = _load_disabled_map()
         return mcp_manager.get_all_tools(disabled_map)
 
+    def _always_loaded_for(server_id: str) -> list:
+        from src.settings import get_setting
+        from src.tool_catalog import ALWAYS_LOADED_SETTING
+
+        raw = get_setting(ALWAYS_LOADED_SETTING, {}) or {}
+        tools = raw.get(server_id) if isinstance(raw, dict) else None
+        return tools if isinstance(tools, list) else []
+
     @router.get("/servers/{server_id}/tools")
     def list_server_tools(server_id: str, request: Request):
         """List all tools for a specific MCP server with enabled/disabled state."""
@@ -472,9 +480,36 @@ def setup_mcp_routes(mcp_manager: McpManager):
 
         all_tools = mcp_manager.get_all_tools()
         server_tools = [t for t in all_tools if t["server_id"] == server_id]
+        always = set(_always_loaded_for(server_id))
         for t in server_tools:
             t["is_disabled"] = t["name"] in disabled_set
+            t["always_loaded"] = t["name"] in always
         return server_tools
+
+    @router.patch("/servers/{server_id}/tools/always-loaded")
+    async def update_always_loaded_tools(server_id: str, request: Request):
+        """Set which of a server's tools are sent with full schemas on every
+        request instead of through the tool catalog.
+
+        Expects JSON body: {"tools": ["tool_name_1", ...]}
+        """
+        require_admin(request)
+        body = await request.json()
+        tools = body.get("tools", [])
+        if not isinstance(tools, list) or not all(isinstance(t, str) for t in tools):
+            raise HTTPException(400, "tools must be a list of tool names")
+        from src.settings import load_settings, save_settings
+        from src.tool_catalog import ALWAYS_LOADED_SETTING
+
+        settings = dict(load_settings())
+        current = dict(settings.get(ALWAYS_LOADED_SETTING) or {})
+        if tools:
+            current[server_id] = sorted(set(tools))
+        else:
+            current.pop(server_id, None)
+        settings[ALWAYS_LOADED_SETTING] = current
+        save_settings(settings)
+        return {"id": server_id, "always_loaded": current.get(server_id, [])}
 
     @router.patch("/servers/{server_id}/tools")
     async def update_disabled_tools(server_id: str, request: Request):

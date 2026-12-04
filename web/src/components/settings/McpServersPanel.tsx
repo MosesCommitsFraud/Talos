@@ -10,6 +10,7 @@ import {
   fetchMcpServers,
   fetchMcpServerTools,
   reconnectMcpServer,
+  setMcpAlwaysLoadedTools,
   setMcpDisabledTools,
   setMcpServerEnabled,
   type McpServerInfo,
@@ -135,6 +136,17 @@ function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
   const disabled = list.filter((x) => x.is_disabled).map((x) => x.name);
   const toggle = (name: string) =>
     save(disabled.includes(name) ? disabled.filter((n) => n !== name) : [...disabled, name]);
+  const alwaysLoaded = list.filter((x) => x.always_loaded).map((x) => x.name);
+  const toggleAlwaysLoaded = (name: string) => {
+    setSaving(true);
+    const next = alwaysLoaded.includes(name)
+      ? alwaysLoaded.filter((n) => n !== name)
+      : [...alwaysLoaded, name];
+    void setMcpAlwaysLoadedTools(srv.id, next)
+      .then(() => void refetch())
+      .catch((e) => window.alert((e as Error).message))
+      .finally(() => setSaving(false));
+  };
 
   if (isLoading) return <p className="py-2 text-xs text-muted-foreground">{t('common.loading')}</p>;
   if (error && !tools) {
@@ -173,6 +185,26 @@ function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
                 <span className="line-clamp-2 block text-[11px] text-muted-foreground">{tool.description}</span>
               )}
             </span>
+            {!tool.is_disabled && (
+              <button
+                type="button"
+                disabled={saving}
+                title={t('settings.mcpServers.alwaysLoadedHint')}
+                aria-pressed={!!tool.always_loaded}
+                onClick={(e) => {
+                  e.preventDefault();
+                  toggleAlwaysLoaded(tool.name);
+                }}
+                className={cn(
+                  'shrink-0 rounded px-1.5 py-0.5 text-[11px]',
+                  tool.always_loaded
+                    ? 'bg-primary/15 text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t('settings.mcpServers.alwaysLoaded')}
+              </button>
+            )}
           </label>
         ))}
       </div>

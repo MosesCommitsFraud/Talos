@@ -113,22 +113,60 @@ def _summary(schema: Dict) -> str:
     return first if len(first) <= _SUMMARY_MAX else first[: _SUMMARY_MAX - 1].rstrip() + "…"
 
 
+# Setting: MCP tools an admin marked "always loaded", as {server_id: [tool]}.
+ALWAYS_LOADED_SETTING = "mcp_always_loaded"
+
+
+def always_loaded_mcp_tools() -> Set[str]:
+    """Qualified names (mcp__<server>__<tool>) of the MCP tools sent with full
+    schemas on every request instead of through find_tools/run_tool."""
+    try:
+        from src.settings import get_setting
+
+        raw = get_setting(ALWAYS_LOADED_SETTING, {}) or {}
+    except Exception:
+        return set()
+    if not isinstance(raw, dict):
+        return set()
+    return {
+        f"mcp__{server}__{tool}"
+        for server, tools in raw.items()
+        if isinstance(server, str) and isinstance(tools, list)
+        for tool in tools
+        if isinstance(tool, str) and tool
+    }
+
+
 def split_tools(
-    function_schemas: Iterable[Dict], mcp_schemas: Iterable[Dict], hidden: Set[str]
+    function_schemas: Iterable[Dict],
+    mcp_schemas: Iterable[Dict],
+    hidden: Set[str],
+    always_loaded: Optional[Set[str]] = None,
 ) -> Tuple[List[Dict], List[Dict]]:
     """Return (core schemas to send, catalog schemas), both in a stable order.
 
     `hidden` holds tools this owner never gets (privileges, admin settings) —
     those are omitted everywhere. Core keeps the registry order; the catalog is
     sorted by name, since MCP servers register in connection order.
+
+    `always_loaded` names MCP tools an admin wants in core: a tool the work
+    depends on all the time is then called directly, like a built-in one,
+    instead of costing a find_tools round and a nested run_tool call. They
+    follow the built-in tools, sorted by name, so the list stays stable.
     """
-    core, catalog = [], []
+    always_loaded = always_loaded or set()
+    core, catalog, pinned = [], [], []
     for schema in function_schemas:
         name = _name(schema)
         if not name or name in hidden:
             continue
         (core if name in CORE_TOOLS else catalog).append(schema)
-    catalog += [s for s in mcp_schemas if _name(s) and _name(s) not in hidden]
+    for schema in mcp_schemas:
+        name = _name(schema)
+        if not name or name in hidden:
+            continue
+        (pinned if name in always_loaded else catalog).append(schema)
+    core += sorted(pinned, key=_name)
     catalog.sort(key=_name)
     if catalog:
         core = core + META_TOOL_SCHEMAS
