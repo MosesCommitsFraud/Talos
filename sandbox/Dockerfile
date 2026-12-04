@@ -75,7 +75,6 @@ RUN set -eu; \
     sqlite3 \
     strace \
     sysstat \
-    sudo \
     telnet \
     tesseract-ocr \
     tesseract-ocr-deu \

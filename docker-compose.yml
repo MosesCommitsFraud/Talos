@@ -221,6 +221,12 @@ services:
     mem_limit: ${TALOS_SANDBOX_MEM:-6g}
     cpus: ${TALOS_SANDBOX_CPUS:-4}
     pids_limit: ${TALOS_SANDBOX_PIDS:-1024}
+    # Code from a workspace runs as its own sandbox account and must not get
+    # back to root through a setuid binary. The daemon itself starts as root
+    # (it creates the accounts and drops to them with gosu), which this does
+    # not affect. sudo is not in the image either.
+    security_opt:
+      - no-new-privileges:true
     networks:
       # ONLY the private internal network → the sandbox has NO internet/LAN
       # access. The app reaches it here; it can't initiate outbound connections.
