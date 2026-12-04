@@ -1,8 +1,65 @@
 # Modelltest
 
-Lässt einen festen Fragenkatalog gegen ein Modell in Talos laufen und trägt Metriken und
-Bewertung in die Testmappe ein (Blatt „Ergebnisse“). Damit wurden K1, K2 und K4 getestet:
-39 Fragen (Allgemein, Skills, AutoTS-Connector), je 3 Läufe.
+Talos hat eine eigene Modelltest-Suite: **Admin-Menü → Modelltests**. Der Server stellt
+die Fragen des Katalogs nacheinander an ein Modell, Claude bewertet jede Antwort und
+schreibt am Ende eine Gesamtbewertung mit Vergleich zu früheren Testläufen. Der Browser
+kann dabei geschlossen sein, ein VPN braucht es nicht. Code: `src/modeltest/`,
+`routes/modeltest_routes.py`, `web/src/components/modeltest/`.
+
+Die Dateien in diesem Ordner sind der frühere Weg (Browser-Harness, Bewertung von Hand);
+er steht unten als Notlösung.
+
+## Suite in Talos
+
+1. **Claude anmelden** (Tab „Einstellungen“, einmalig). „Mit Claude anmelden“ zeigt einen
+   Link. Im eigenen Browser öffnen, mit dem Konto anmelden, das die Tests nutzen soll
+   (Firmenaccount), den angezeigten Code in Talos einfügen. Talos führt dafür im Container
+   `claude setup-token` aus und speichert das Token verschlüsselt unter
+   `data/modeltest/claude_token.enc`. „Verbindung testen“ prüft es.
+   - Ersatzweg per SSH, wenn die Anmeldung in der Oberfläche hakt:
+
+     ```bash
+     docker exec -it talos sh -c '"$(python -c "from src.modeltest.claude_auth import cli_path; print(cli_path())")" setup-token'
+     ```
+
+     Das ausgegebene Token (`sk-ant-oat…`) unter „Stattdessen ein Token einfügen“ speichern.
+   - Die Claude-Code-CLI kommt mit dem Python-Paket `claude-agent-sdk` (keine eigene
+     Installation). Der Container muss `api.anthropic.com` und `claude.ai` erreichen.
+   - Hinweis: Laut Anthropic-Doku dürfen auf Claude Code aufbauende Produkte ohne Freigabe
+     kein claude.ai-Abo nutzen. Die Nutzung hier ist Entscheidung des Betreibers. Jede
+     Bewertung zählt gegen das Abo-Kontingent (bei 73 Fragen × 3 Läufen 219 Bewertungen
+     plus die Gesamtbewertung). Ist das Limit erreicht, pausiert die Bewertung bis zur
+     Rückstellzeit (höchstens „Max. Wartezeit bei Abo-Limit“), die Fragen laufen weiter.
+2. **Katalog** (Tab „Katalog“). „Mappe importieren“ liest die Testmappe (Blätter „Fragen
+   Allgemein/SQL/RAG/Skills/MCP-MAF“, Kopfzeile = Zeile mit „Frage-ID“ in Spalte A).
+   „Katalog ersetzen“ löscht dabei Fragen, die nicht in der Mappe stehen. Jede Frage lässt
+   sich bearbeiten: Text, Folgefragen, Schalter, Anhänge, erwartete Tools und Ergebnis,
+   Bewertungsart und alle weiteren Spalten der Mappe (Referenz-SQL, Toleranz, erwartete
+   Quelle …) als „Feld: Wert“-Zeilen. Die Fragen liegen nur in der Datenbank, nicht im Git.
+3. **Testlauf starten** (Tab „Testläufe“ → „Neuer Testlauf“). Konfig-ID (z. B. K5),
+   Endpoint und Modell, Kategorien, bei Bedarf eigene Zeitlimits. Nur ein Testlauf
+   gleichzeitig. Die Ansicht zeigt live die aktuelle Frage und den Lauf, jede Antwort mit
+   Metriken, Tool-Aufrufen und Claudes Bewertung samt Begründung. „Stoppen“ bricht den
+   laufenden Turn ab; die Ergebnisse bleiben. Nach einem Neustart von Talos macht der
+   Testlauf selbst weiter (der unterbrochene Lauf wird neu gestellt).
+4. **Ergebnis.** Excel (Blätter Ergebnisse im Spaltenlayout der Mappe, Zusammenfassung,
+   Setup, Antworten) oder CSV herunterladen. Tab „Vergleich“ stellt mehrere Testläufe
+   nebeneinander, je Kategorie und je Frage.
+
+Was die Suite selbst erledigt (siehe Fallstricke unten): Die Fragen laufen als eigener
+technischer Nutzer `modelltest`, dessen Memory vor jeder Frage geleert wird. Beim Start
+wird das Setup festgehalten (Schrittlimit, Prompt-Stil, abgeschaltete Tools und Skills)
+und vor jeder Frage verglichen; Abweichungen stehen am Ergebnis. `rounds_exhausted` wird
+vermerkt und von Claude nicht als Modellfehler gewertet.
+
+**Zeitlimits** (Tab „Einstellungen“, beim Start je Testlauf änderbar): Läufe je Frage,
+max. Dauer je Turn und je Frage, max. Gesamtdauer, Pausen zwischen Turns und Fragen
+(gegen SearXNG-Drosselung), Timeout je Bewertung, max. Wartezeit bei Abo-Limit.
+
+## Browser-Harness (Notlösung)
+
+Der frühere Weg: Die Fragen aus `plan.json` laufen im Browser-Tab, bewertet wird von Hand,
+eingetragen per Skript. Damit wurden K1, K2 und K4 getestet.
 
 | Datei | Wozu |
 |---|---|
@@ -10,7 +67,7 @@ Bewertung in die Testmappe ein (Blatt „Ergebnisse“). Damit wurden K1, K2 und
 | `harness.js` | Läuft im Browser-Tab von Talos, stellt die Fragen und sammelt die Metriken |
 | `write_results.py` | Hängt die Läufe in der Excel-Mappe an |
 
-## Ablauf
+### Ablauf
 
 1. **Vorbereiten.** In Talos als Admin anmelden. Alle Bibliotheks-Skills einschalten. Das
    Memory des Testnutzers leeren (siehe Fallstricke). Das Skript hält beim Start selbst
@@ -48,7 +105,7 @@ Bewertung in die Testmappe ein (Blatt „Ergebnisse“). Damit wurden K1, K2 und
    Braucht `openpyxl`. Das Skript hängt unten an und bricht ab, wenn es dieselben Läufe
    dieser Konfiguration schon gibt.
 
-## Fallstricke aus den bisherigen Läufen
+### Fallstricke aus den bisherigen Läufen
 
 - **Schrittlimit.** Ist in Talos ein Schrittlimit gesetzt (auf dem Dev-System 20), endet
   ein Turn dort mit `rounds_exhausted`, ohne Abschlussantwort und oft ohne Dateiübergabe.
