@@ -399,6 +399,26 @@ Zusätzlich `npm ls`/`node -e require(...)` erlauben oder in der Beschreibung vo
   - Vorher waren alle 30 blockiert, jetzt noch 11: 8 × npm, `sudo apt`, `dpkg`, `find /` über `/proc`.
   - Wirksam auf Dev erst nach dem nächsten Rebuild, auf Prod erst mit einem Release.
 
+## 5b. Umsetzungsstand (04.12.2026)
+
+| Punkt | Stand | Commit |
+|---|---|---|
+| 3.4 Bash-Policy: Fehlalarme bei Inline-Skripten, ehrliche Meldung | erledigt | f1d4aec |
+| 3.2 Eingriffe, die nie griffen (Intent-Hinweis, Repeat-Hinweise, KnowledgeProgress) | entfernt; Loop-Breaker und Leere-Runde-Hinweis bleiben | d13d215 |
+| 3.3 Skills: eine Liste, ein Ladeweg (`read_skill`), keine Keyword-Einblendung, ruhiger Ton; Worker-Subagenten mit Skills und dem Ausgabe-Budget des Chats | erledigt | 8221a57 |
+| 3.6 Dokument-, Formular-, Auswahl- und Workspace-Hinweise ruhig; altes `<<<FIND>>>`-Format raus; englischer Keyword-Trigger raus; doppelte Sicherheitsregel raus | erledigt | 5b782c3, 5fec27b |
+| 3.5 Einheitliche Parameternamen `old_string`/`new_string`/`replace_all`, alte Namen weiter angenommen | erledigt | daafb2f |
+| 3.10 Qwen-XML-Aufrufe (`<function=…>`) im Antworttext werden ausgeführt | erledigt | ea1809a |
+| 3.10 Sampling-Profil pro Modell im Endpoint-Editor (Automatisch / Qwen / Server-Standard) | erledigt | 3a9ce38 |
+| 3.12 Sandbox ohne `sudo`, `no-new-privileges` | erledigt; wirkt nach Rebuild des Sandbox-Images | 0d7b00d |
+| 3.7 Komprimierte Ausgaben zusätzlich als Datei im Workspace | erledigt. Korrektur zum Befund: Shell- und SQL-Ausgaben, die zu lang sind, landen schon länger in `.talos-data` (`shorten_output_to_workspace`); offen war es nur für die Kompression unter Kontextdruck | dc48009 |
+| 3.8 MCP-Tools „immer geladen“ pro Tool | erledigt | 60dea71 |
+| 3.9 Eigene Subagent-Typen als Markdown in `data/agents/` | erledigt, ohne eigene Oberfläche (Doku: `docs/backend/agent-types.md`) | 6c2c1c2 |
+
+Offen, weil Messung auf dem Spark nötig: 3.1 Reasoning-Passback (A/B), 3.11 RAG-Einblendung im Agent-Modus, Zusammenlegen von `python`/`run_cell`. Offen als größerer Umbau: eine Sandbox pro Nutzer statt Linux-Konten in einem Container. Nicht angefasst: die `browse_skills`-Implementierung bleibt für alte Aufrufe, wird aber nicht mehr angeboten; das automatische Rundenende bei Antwort plus Chart (3.2 Nr. 6) bleibt, bis es gemessen ist.
+
+Alle Änderungen wirken auf Dev erst nach Pull und Rebuild auf dem Spark.
+
 ## 6. Reihenfolge
 
 1. Messung 5.1 und Probe 3.1: nur lesen, sofort möglich.
