@@ -81,6 +81,19 @@ WORKER_TOOLS = RESEARCH_TOOLS | frozenset(
     {"python", "bash", "read_file", "write_file", "edit_file", "ls", "glob", "grep", "read_skill"}
 )
 AGENT_TYPES: Dict[str, frozenset] = {"research": RESEARCH_TOOLS, "worker": WORKER_TOOLS}
+
+
+def type_spec(kind: str) -> Optional[Dict[str, Any]]:
+    """What a subagent type runs with: its base (research/worker), tools,
+    default model size and extra instructions. Built-in or admin-defined
+    (src/agent_types.py); None for an unknown type."""
+    if kind in AGENT_TYPES:
+        return {"base": kind, "tools": AGENT_TYPES[kind], "model": "", "instructions": ""}
+    from src.agent_types import custom_types
+
+    return custom_types().get(kind)
+
+
 # Kept for callers that only know the original read-only set.
 SUBAGENT_TOOLS = RESEARCH_TOOLS
 
@@ -299,9 +312,16 @@ def parse_tasks(content: Any) -> List[Dict[str, str]]:
             continue
         title = str(item.get("title") or item.get("name") or "").strip()
         kind = str(item.get("type") or item.get("agent") or "research").strip().lower()
-        if kind not in AGENT_TYPES:
-            raise ValueError(f'Unknown subagent type "{kind}". Use "research" or "worker".')
-        size = str(item.get("model") or item.get("size") or "small").strip().lower()
+        spec = type_spec(kind)
+        if spec is None:
+            from src.agent_types import type_names
+
+            raise ValueError(
+                f'Unknown subagent type "{kind}". Use one of: {", ".join(type_names())}.'
+            )
+        size = (
+            str(item.get("model") or item.get("size") or spec["model"] or "small").strip().lower()
+        )
         if size not in ("small", "large"):
             raise ValueError(f'Unknown subagent model "{size}". Use "small" or "large".')
         context = item.get("context") or ""
@@ -332,8 +352,11 @@ def _first_message(
 ) -> str:
     """Shared head (cacheable) → type head → skill library (workers) → citation
     rule → the assignment."""
-    parts = [_BASE, _TYPE_HEAD[task["type"]]]
-    if task["type"] == "worker" and skill_menu:
+    spec = type_spec(task["type"]) or type_spec("research")
+    parts = [_BASE, _TYPE_HEAD[spec["base"]]]
+    if spec["instructions"]:
+        parts.append("\nYour role:\n" + spec["instructions"] + "\n")
+    if skill_menu and "read_skill" in spec["tools"]:
         parts.append("\n" + skill_menu + "\n\n")
     if deep:
         from src.deep_research import SUBAGENT_HEAD
@@ -343,7 +366,7 @@ def _first_message(
     parts.append("\nAssignment:\n\n" + task["prompt"])
     if task.get("context"):
         parts.append("\n\nContext from the main assistant:\n" + task["context"])
-    if task["type"] == "worker":
+    if spec["base"] == "worker":
         parts.append(f"\n\nYour working folder: subagents/{job_id}/")
     return "".join(parts)
 
@@ -477,7 +500,7 @@ async def _run_one(run: _Run, ctx: Dict[str, Any]) -> int:
             fallbacks=target.get("fallbacks"),
             force_db=bool(ctx.get("force_db")),
             use_rag=bool(ctx.get("use_rag")),
-            tool_allowlist=AGENT_TYPES[run.kind],
+            tool_allowlist=(type_spec(run.kind) or type_spec("research"))["tools"],
             subagent=True,
             wire_sink=sink,
             **_reasoning(),
@@ -711,7 +734,7 @@ async def run_tasks(
     group = f"g{int(time.time() * 1000)}"
     runs: List[_Run] = []
     worker_skill_menu = ""
-    if any(t["type"] == "worker" for t in tasks):
+    if any("read_skill" in (type_spec(t["type"]) or {}).get("tools", ()) for t in tasks):
         from src.skill_menu import menu_entries, menu_text, skills_enabled_for
 
         if skills_enabled_for(ctx.get("owner")):
@@ -733,7 +756,7 @@ async def run_tasks(
             rec["id"],
             background,
             bool(ctx.get("deep_research")),
-            skill_menu=worker_skill_menu if task["type"] == "worker" else "",
+            skill_menu=worker_skill_menu,
         )
         runs.append(
             _Run(rec, task["title"], task["type"], [{"role": "user", "content": message}], target)
@@ -772,7 +795,7 @@ async def continue_task(
             "one with delegate.",
             "exit_code": 1,
         }
-    kind = rec.get("agent_type") if rec.get("agent_type") in AGENT_TYPES else "research"
+    kind = rec.get("agent_type") if type_spec(rec.get("agent_type") or "") else "research"
     size = str(args.get("model") or rec.get("model_size") or "small").strip().lower()
     if size not in ("small", "large"):
         return {"error": 'Use "small" or "large" for `model`.', "exit_code": 1}

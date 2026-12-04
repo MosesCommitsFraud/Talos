@@ -166,11 +166,15 @@ LEAN_TOOL_DESCRIPTIONS: Dict[str, str] = {
 def styled_schemas(schemas: Iterable[Dict]) -> List[Dict]:
     """The tool schemas as the configured style words them.
 
-    Classic returns them unchanged. Lean swaps the description of the tools in
+    Both styles list the admin-defined subagent types in `delegate`
+    (src/agent_types.py; unchanged when there are none). Classic leaves the rest
+    as it is. Lean swaps the description of the tools in
     ``LEAN_TOOL_DESCRIPTIONS``; every other schema is passed through as the same
     object, and nothing is modified in place.
     """
-    schemas = list(schemas)
+    from src.agent_types import with_custom_types
+
+    schemas = with_custom_types(schemas)
     if not is_lean():
         return schemas
     out: List[Dict] = []
