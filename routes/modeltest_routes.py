@@ -1,13 +1,16 @@
 # routes/modeltest_routes.py
 """Model test suite: catalog, settings, test runs. Admins only.
 
-    /api/admin/model-tests/catalog            questions: list, create, update, delete
-    /api/admin/model-tests/catalog/import     the test workbook (.xlsx) in
-    /api/admin/model-tests/catalog/export     the catalog as workbook out
-    /api/admin/model-tests/catalog/{id}/attachments   files sent with a question
-    /api/admin/model-tests/config             time limits and grader options
+/api/admin/model-tests/catalog            questions: list, create, update, delete
+/api/admin/model-tests/catalog/import     the test workbook (.xlsx) in
+/api/admin/model-tests/catalog/export     the catalog as workbook out
+/api/admin/model-tests/catalog/{id}/attachments   files sent with a question
+/api/admin/model-tests/config             time limits and grader options
 
-Test runs and grading are added in their own sections below as they are built.
+/api/admin/model-tests/runs               test runs: start, list
+/api/admin/model-tests/runs/{id}          one run with all results (polled while it runs)
+/api/admin/model-tests/runs/{id}/results/{rid}   one answer: turns, tool calls, grade
+/api/admin/model-tests/runs/{id}/stop|resume     control
 """
 
 from __future__ import annotations
@@ -19,9 +22,16 @@ from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
 from core.middleware import require_admin
-from src.modeltest import catalog
+from src.auth_helpers import get_current_user
+from src.modeltest import catalog, runner
 from src.modeltest import config as mt_config
-from src.modeltest.db import CATEGORIES, ModelTestQuestion, SessionLocal
+from src.modeltest.db import (
+    CATEGORIES,
+    ModelTestQuestion,
+    ModelTestResult,
+    ModelTestRun,
+    SessionLocal,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +205,130 @@ def setup_modeltest_routes():
         except ValueError as e:
             raise HTTPException(400, str(e))
 
+    # ── Test runs ──────────────────────────────────────────────────────────
+
+    @router.get("/runs")
+    def list_runs(request: Request):
+        require_admin(request)
+        with SessionLocal() as db:
+            runs = db.query(ModelTestRun).order_by(ModelTestRun.created_at.desc()).all()
+            counts = _result_counts(db)
+            return {
+                "runs": [_run_summary(r, counts.get(r.id, {})) for r in runs],
+                "active": runner.active_run(),
+            }
+
+    @router.post("/runs")
+    def start_run(request: Request, body: Dict[str, Any]):
+        require_admin(request)
+        if runner.active_run():
+            raise HTTPException(409, "Es läuft schon ein Test. Erst stoppen oder abwarten.")
+        endpoint_id = str(body.get("endpoint_id") or "").strip()
+        model = str(body.get("model") or "").strip()
+        if not endpoint_id or not model:
+            raise HTTPException(400, "Endpoint und Modell wählen.")
+        ids = body.get("question_ids")
+        with SessionLocal() as db:
+            if not ids:
+                ids = [q.id for q in _ordered(db) if q.enabled]
+        try:
+            run_id = runner.create_run(
+                label=str(body.get("label") or ""),
+                endpoint_id=endpoint_id,
+                model=model,
+                question_ids=list(ids),
+                options=dict(body.get("options") or {}),
+                note=str(body.get("note") or ""),
+                started_by=get_current_user(request) or "",
+            )
+            runner.start(run_id)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(400, str(e))
+        return {"id": run_id}
+
+    @router.get("/runs/{run_id}")
+    def get_run(request: Request, run_id: str):
+        require_admin(request)
+        with SessionLocal() as db:
+            run = db.get(ModelTestRun, run_id)
+            if not run:
+                raise HTTPException(404, "Testlauf nicht gefunden.")
+            results = (
+                db.query(ModelTestResult)
+                .filter_by(run_id=run_id)
+                .order_by(ModelTestResult.run_no, ModelTestResult.id)
+                .all()
+            )
+            counts = _result_counts(db).get(run_id, {})
+            return {
+                **_run_summary(run, counts),
+                "options": run.options,
+                "setup_snapshot": run.setup_snapshot,
+                "setup_changes": run.setup_changes,
+                "assessment": run.assessment,
+                "results": [_result_row(r) for r in results],
+            }
+
+    @router.get("/runs/{run_id}/results/{result_id}")
+    def get_result(request: Request, run_id: str, result_id: int):
+        require_admin(request)
+        with SessionLocal() as db:
+            r = db.get(ModelTestResult, result_id)
+            if not r or r.run_id != run_id:
+                raise HTTPException(404, "Ergebnis nicht gefunden.")
+            q = db.get(ModelTestQuestion, r.question_id)
+            return {
+                **_result_row(r),
+                "turns": r.turns,
+                "tool_events": r.tool_events,
+                "metrics": r.metrics,
+                "grade_reason": r.grade_reason,
+                "question": catalog.to_dict(q) if q else None,
+            }
+
+    @router.post("/runs/{run_id}/stop")
+    async def stop_run(request: Request, run_id: str):
+        require_admin(request)
+        if not await runner.stop(run_id):
+            raise HTTPException(409, "Dieser Test läuft gerade nicht.")
+        return {"ok": True}
+
+    @router.post("/runs/{run_id}/resume")
+    def resume_run(request: Request, run_id: str):
+        require_admin(request)
+        with SessionLocal() as db:
+            run = db.get(ModelTestRun, run_id)
+            if not run:
+                raise HTTPException(404, "Testlauf nicht gefunden.")
+            if run.status not in ("stopped", "failed", "interrupted"):
+                raise HTTPException(
+                    409, "Nur gestoppte oder abgebrochene Tests lassen sich fortsetzen."
+                )
+            for r in db.query(ModelTestResult).filter_by(run_id=run_id, status="skipped"):
+                r.status = "pending"
+            db.commit()
+        try:
+            runner.start(run_id)
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        return {"ok": True}
+
+    @router.delete("/runs/{run_id}")
+    def delete_run(request: Request, run_id: str):
+        """Remove a test run and its results. The test chats stay with the
+        technical user."""
+        require_admin(request)
+        if runner.active_run() == run_id:
+            raise HTTPException(409, "Ein laufender Test lässt sich nicht löschen. Erst stoppen.")
+        with SessionLocal() as db:
+            run = db.get(ModelTestRun, run_id)
+            if not run:
+                raise HTTPException(404, "Testlauf nicht gefunden.")
+            db.query(ModelTestResult).filter_by(run_id=run_id).delete()
+            db.delete(run)
+            db.commit()
+        return {"ok": True}
+
     return router
 
 
@@ -211,3 +345,76 @@ def _prune_attachments(db) -> None:
         a.get("path", "") for q in db.query(ModelTestQuestion).all() for a in (q.attachments or [])
     ]
     catalog.delete_unused_attachments(paths)
+
+
+def _iso(dt) -> Optional[str]:
+    return dt.isoformat(timespec="seconds") + "Z" if dt else None
+
+
+def _result_counts(db) -> Dict[str, Dict[str, int]]:
+    out: Dict[str, Dict[str, int]] = {}
+    for run_id, status in db.query(ModelTestResult.run_id, ModelTestResult.status):
+        bucket = out.setdefault(run_id, {})
+        bucket[status] = bucket.get(status, 0) + 1
+    return out
+
+
+def _run_summary(run: ModelTestRun, counts: Dict[str, int]) -> Dict[str, Any]:
+    total = sum(counts.values())
+    return {
+        "id": run.id,
+        "label": run.label,
+        "note": run.note,
+        "endpoint_id": run.endpoint_id,
+        "model": run.model,
+        "runs": run.runs,
+        "questions": len(run.question_ids or []),
+        "status": run.status,
+        "status_note": run.status_note,
+        "current_question": run.current_question,
+        "current_run": run.current_run,
+        "grader_model": run.grader_model,
+        "grader_paused_until": _iso(run.grader_paused_until),
+        "started_by": run.started_by,
+        "created_at": _iso(run.created_at),
+        "started_at": _iso(run.started_at),
+        "finished_at": _iso(run.finished_at),
+        "progress": {
+            "total": total,
+            "asked": total - counts.get("pending", 0) - counts.get("running", 0),
+            "graded": counts.get("graded", 0),
+            "failed": counts.get("failed", 0),
+            "skipped": counts.get("skipped", 0),
+        },
+        "has_assessment": bool(run.assessment),
+    }
+
+
+def _result_row(r: ModelTestResult) -> Dict[str, Any]:
+    m = r.metrics or {}
+    return {
+        "id": r.id,
+        "question_id": r.question_id,
+        "run_no": r.run_no,
+        "status": r.status,
+        "session_id": r.session_id,
+        "started_at": _iso(r.started_at),
+        "finished_at": _iso(r.finished_at),
+        "duration_s": r.duration_s,
+        "metrics": {
+            k: m.get(k)
+            for k in (
+                "TTFT [s]",
+                "Antwortzeit [s]",
+                "Ausgabe-Tokens",
+                "Tokens/s",
+                "Runden",
+                "Tool-Calls",
+                "Fehlerhafte Tool-Calls",
+                "Sub-Agenten",
+            )
+        },
+        "notes": r.notes or [],
+        "grade": r.grade,
+        "grade_error": r.grade_error,
+    }

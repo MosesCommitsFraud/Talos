@@ -33,8 +33,6 @@ NUMBERS: Dict[str, tuple] = {
     "limit_max_wait_min": (300, 5, 1440),
     # Whole test run; 0 = no limit.
     "run_max_hours": (0, 0, 168),
-    # Agent rounds per turn during tests; 0 = no cap, -1 = keep Talos's setting.
-    "max_rounds": (-1, -1, 1000),
     "runs": (3, 1, 10),
 }
 CHOICES: Dict[str, tuple] = {

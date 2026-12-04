@@ -1326,6 +1326,13 @@ async def _startup_event():
 
     _startup_tasks.append(asyncio.create_task(_git_skills_loop()))
 
+    # Model test suite (src/modeltest): runs go through this app's own routes,
+    # and a test that was running when Talos stopped is continued.
+    from src.modeltest import runner as _modeltest_runner
+
+    _modeltest_runner.attach(app, auth_manager)
+    _startup_tasks.append(asyncio.create_task(_modeltest_runner.resume_unfinished()))
+
     logger.info("Application startup complete")
 
 

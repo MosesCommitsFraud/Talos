@@ -156,6 +156,7 @@ def client(monkeypatch, store):
     )
     create_tables(engine)
     monkeypatch.setattr(modeltest_routes, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(modeltest_routes.runner, "SessionLocal", sessionmaker(bind=engine))
     monkeypatch.setattr(mt_config, "CONFIG_PATH", str(store / "config.json"))
     app = FastAPI()
     role = {"user": "internal-tool"}
@@ -216,3 +217,30 @@ def test_non_admin_is_refused(client, monkeypatch):
     monkeypatch.setenv("AUTH_ENABLED", "true")
     client.role["user"] = "anna"
     assert client.get("/api/admin/model-tests/catalog").status_code == 403
+
+
+def test_run_routes(client, monkeypatch):
+    started = []
+    monkeypatch.setattr(modeltest_routes.runner, "start", started.append)
+    monkeypatch.setattr(modeltest_routes.runner, "active_run", lambda: None)
+    client.post("/api/admin/model-tests/catalog", json={"id": "ALG-01", "prompt": "?"})
+    assert client.post("/api/admin/model-tests/runs", json={"label": "K9"}).status_code == 400
+    r = client.post(
+        "/api/admin/model-tests/runs",
+        json={"label": "K9", "endpoint_id": "ep", "model": "m", "options": {"runs": 2}},
+    )
+    run_id = r.json()["id"]
+    assert started == [run_id]
+    listed = client.get("/api/admin/model-tests/runs").json()["runs"]
+    assert listed[0]["progress"] == {"total": 2, "asked": 0, "graded": 0, "failed": 0, "skipped": 0}
+    detail = client.get(f"/api/admin/model-tests/runs/{run_id}").json()
+    assert [(x["question_id"], x["run_no"]) for x in detail["results"]] == [
+        ("ALG-01", 1),
+        ("ALG-01", 2),
+    ]
+    rid = detail["results"][0]["id"]
+    one = client.get(f"/api/admin/model-tests/runs/{run_id}/results/{rid}").json()
+    assert one["question"]["id"] == "ALG-01" and one["turns"] == []
+    assert client.post(f"/api/admin/model-tests/runs/{run_id}/resume").status_code == 409
+    assert client.delete(f"/api/admin/model-tests/runs/{run_id}").status_code == 200
+    assert client.get(f"/api/admin/model-tests/runs/{run_id}").status_code == 404
