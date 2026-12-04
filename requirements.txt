@@ -26,6 +26,8 @@ plotly
 scikit-learn
 statsmodels
 autots==1.0.4
+# Model test suite grader: Claude Code through the Agent SDK (bundles the claude CLI).
+claude-agent-sdk==0.2.189
 chromadb-client
 qdrant-client
 fastembed

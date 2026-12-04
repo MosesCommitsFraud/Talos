@@ -23,7 +23,7 @@ from fastapi.responses import Response
 
 from core.middleware import require_admin
 from src.auth_helpers import get_current_user
-from src.modeltest import catalog, runner
+from src.modeltest import catalog, claude_auth, grader, runner
 from src.modeltest import config as mt_config
 from src.modeltest.db import (
     CATEGORIES,
@@ -328,6 +328,89 @@ def setup_modeltest_routes():
             db.delete(run)
             db.commit()
         return {"ok": True}
+
+    @router.post("/runs/{run_id}/grade")
+    async def grade_run(request: Request, run_id: str, body: Optional[Dict[str, Any]] = None):
+        """Grade answers that have no grade yet (e.g. after signing in), or with
+        `all` every answer again."""
+        require_admin(request)
+        with SessionLocal() as db:
+            if not db.get(ModelTestRun, run_id):
+                raise HTTPException(404, "Testlauf nicht gefunden.")
+        count = await grader.regrade(run_id, include_graded=bool((body or {}).get("all")))
+        return {"queued": count}
+
+    @router.post("/runs/{run_id}/assessment")
+    async def rewrite_assessment(request: Request, run_id: str):
+        require_admin(request)
+        with SessionLocal() as db:
+            run = db.get(ModelTestRun, run_id)
+            if not run:
+                raise HTTPException(404, "Testlauf nicht gefunden.")
+        try:
+            text = await grader.write_assessment(run_id)
+        except (grader.GraderError, grader.UsageLimited) as e:
+            raise HTTPException(503, str(e))
+        return {"assessment": text}
+
+    # ── Claude sign-in for the grader ──────────────────────────────────────
+
+    @router.get("/claude/status")
+    async def claude_status(request: Request):
+        require_admin(request)
+        return {**(await claude_auth.auth_status()), "login": claude_auth.login_state()}
+
+    @router.post("/claude/login")
+    async def claude_login(request: Request):
+        require_admin(request)
+        import asyncio
+
+        try:
+            return await asyncio.to_thread(claude_auth.start_login)
+        except RuntimeError as e:
+            raise HTTPException(400, str(e))
+
+    @router.post("/claude/login/code")
+    async def claude_login_code(request: Request, body: Dict[str, Any]):
+        require_admin(request)
+        import asyncio
+
+        try:
+            return await asyncio.to_thread(claude_auth.submit_code, str(body.get("code") or ""))
+        except (RuntimeError, ValueError) as e:
+            raise HTTPException(400, str(e))
+
+    @router.post("/claude/login/cancel")
+    def claude_login_cancel(request: Request):
+        require_admin(request)
+        claude_auth.cancel_login()
+        return {"ok": True}
+
+    @router.put("/claude/token")
+    def claude_set_token(request: Request, body: Dict[str, Any]):
+        require_admin(request)
+        try:
+            claude_auth.set_token(str(body.get("token") or ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @router.delete("/claude/token")
+    def claude_logout(request: Request):
+        require_admin(request)
+        return {"removed": claude_auth.clear_token()}
+
+    @router.post("/claude/test")
+    async def claude_test(request: Request, body: Optional[Dict[str, Any]] = None):
+        require_admin(request)
+        model = str((body or {}).get("model") or mt_config.load()["grader_model"])
+        try:
+            reply = await grader.test_connection(model)
+        except grader.UsageLimited as e:
+            raise HTTPException(429, str(e))
+        except Exception as e:
+            raise HTTPException(503, f"Claude antwortet nicht: {e}"[:400])
+        return {"reply": reply, "model": model}
 
     return router
 
