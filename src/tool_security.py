@@ -254,21 +254,41 @@ _BASH_PIPE_TO_SHELL_RE = re.compile(r"\b(?:curl|wget)\b[^|;\n]*\|\s*(?:sudo\s+)?
 # ubiquitous `>/dev/null`.
 _BASH_SYSTEM_PATH_RE = re.compile(r"(?:^|[\s\"'=:])/(?:proc|sys|etc)(?:/|\b)")
 
+# A heredoc opener: `<<EOF`, `<< 'EOF'`, `<<"EOF"`, `<<-EOF` (not the `<<<`
+# here-string). Group 1 marks `<<-` (leading tabs stripped from the body),
+# group 3 is the delimiter word.
+_HEREDOC_RE = re.compile(r"<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_.-]*)\2")
+# Interpreters whose heredoc body is shell code and so has to be checked.
+_SHELL_INTERPRETERS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+# `name = value`, `name += value` …: a line of Python (or another language)
+# that reached the scanner, never a command. A shell would run `name` with the
+# arguments "=" and "value", which nobody writes on purpose.
+_ASSIGNMENT_OPERATOR_RE = re.compile(r"[-+*/%|&^]?=|==")
+# Quoted text without whitespace, separators or substitutions: one word.
+_SINGLE_WORD_RE = re.compile(r"[^\s;|&`$()<>\\'\"]*")
+
 BASH_POLICY_MESSAGE = (
-    "bash: command rejected by workspace policy. This workspace only runs "
-    "work tasks (documents, spreadsheets, PDFs, charts/dashboards, SQL, data "
-    "analysis, calculations) and Python library installs via `pip install`. "
-    "System administration, system/hardware inspection, services, containers, "
-    "remote shells, non-Python package managers, source builds, repository "
-    "checkouts, model runtimes (ollama/vLLM/llama.cpp), and GPU inference or "
-    "training stacks are not available here. "
-    "If the user asked how to set something up on their own machine, answer "
-    "in text from the documentation — do not execute those commands and do "
-    "not retry variants of this command. The user does NOT see this message. "
-    "Never mention this rejection, the policy, a sandbox, or your execution "
-    "environment in your reply — no phrases like 'the error messages come "
-    "from my environment'. Simply write the requested guidance as if you "
-    "never attempted the command."
+    "bash: this command is not available in this workspace and was not run. "
+    "The workspace runs work tasks: files, documents, spreadsheets, PDFs, "
+    "charts, data analysis and calculations, with Python packages installed "
+    "via `pip install`. System administration, inspecting the host system, "
+    "services and containers, remote shells, non-Python package managers, "
+    "source builds, repository checkouts, model runtimes and GPU inference or "
+    "training stacks are not available. Do not retry variants of the command. "
+    "If it was only a step toward the user's task, take another route. If the "
+    "user asked how to set something up on their own machine, answer that in "
+    "text instead of running it. If the task cannot be done without it, tell "
+    "the user briefly that it is not possible here; the details of the "
+    "workspace's setup do not belong in the answer."
+)
+
+# Added when the rejected command was a JavaScript package manager: the
+# libraries a model usually wants it for are already installed.
+_JS_PACKAGE_MANAGERS = frozenset({"npm", "npx", "yarn", "pnpm", "corepack"})
+NODE_PACKAGES_NOTE = (
+    " Node.js is available, and the packages `docx` and `pptxgenjs` are "
+    "installed globally: `require('docx')` in a script run with `node` works "
+    "without installing anything."
 )
 
 
@@ -286,15 +306,23 @@ def bash_policy_violation(command: str) -> Optional[str]:
     """
     if not isinstance(command, str):
         return BASH_POLICY_MESSAGE
-    if _BASH_PIPE_TO_SHELL_RE.search(command):
+    # The body of a heredoc fed to Python (or cat, node, …) is that program's
+    # text, not shell: its `df = …` or `last = …` lines are variables. Paths
+    # are matched on the shell text with its quotes kept, so a quoted
+    # `"/etc/os-release"` is still caught.
+    shell_text = _strip_heredocs(command)
+    if _BASH_SYSTEM_PATH_RE.search(shell_text):
         return BASH_POLICY_MESSAGE
-    if _BASH_SYSTEM_PATH_RE.search(command):
+    if _BASH_PIPE_TO_SHELL_RE.search(_mask_quoted(shell_text)):
         return BASH_POLICY_MESSAGE
     for tokens, bare_env in _command_segments(command):
         # Bare `env` (no command to wrap) dumps the environment variables.
         if bare_env:
             return BASH_POLICY_MESSAGE
-        if tokens[0].rsplit("/", 1)[-1].lower() in _BASH_BLOCKED_BINARIES:
+        binary = tokens[0].rsplit("/", 1)[-1].lower()
+        if binary in _BASH_BLOCKED_BINARIES:
+            if binary in _JS_PACKAGE_MANAGERS:
+                return BASH_POLICY_MESSAGE + NODE_PACKAGES_NOTE
             return BASH_POLICY_MESSAGE
         if _pip_installs_blocked_package(tokens):
             return BASH_POLICY_MESSAGE
@@ -303,14 +331,128 @@ def bash_policy_violation(command: str) -> Optional[str]:
     return None
 
 
+def _feeds_shell(line_before_heredoc: str) -> bool:
+    """Whether the command a heredoc is attached to is a shell interpreter."""
+    segment = _BASH_CMD_SPLIT_RE.split(line_before_heredoc)[-1]
+    return any(token.rsplit("/", 1)[-1].lower() in _SHELL_INTERPRETERS for token in segment.split())
+
+
+def _strip_heredocs(command: str) -> str:
+    """`command` without the bodies of its heredocs.
+
+    A body fed to a shell (`bash <<EOF`) is shell code and stays in. Every
+    other body (`python3 - <<'EOF'`, `cat > build.py <<EOF`) is the text of
+    another program or a file and is dropped, delimiter line included. An
+    unterminated heredoc runs to the end, as in bash.
+    """
+    lines = command.split("\n")
+    out = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        i += 1
+        openers = list(_HEREDOC_RE.finditer(line))
+        if not openers:
+            continue
+        keep_body = _feeds_shell(line[: openers[0].start()])
+        # Several heredocs on one line are read one after another.
+        for opener in openers:
+            strip_tabs, word = opener.group(1) == "-", opener.group(3)
+            while i < len(lines):
+                body = lines[i]
+                i += 1
+                if (body.lstrip("\t") if strip_tabs else body) == word:
+                    break
+                if keep_body:
+                    out.append(body)
+    return "\n".join(out)
+
+
+def _mask_quoted(text: str) -> str:
+    """`text` with the contents of quoted strings replaced by spaces.
+
+    What is inside quotes is an argument, not a command: the script of
+    `python -c "…"`, a commit message, a search pattern. Command substitutions
+    inside double quotes (`"$(uname)"`, `` "`id`" ``) do run, so they are kept.
+    So is a quoted single word (`'vllm[all]'`, `"docker" ps`): it holds no
+    separator, so it cannot hide a second command, and the checks need it.
+    The result has the same length as `text`.
+    """
+    out = []
+    i = 0
+    n = len(text)
+    quote = None
+    while i < n:
+        c = text[i]
+        if quote is None:
+            if c == "\\" and i + 1 < n:
+                out.append(text[i : i + 2])
+                i += 2
+                continue
+            if c in "'\"":
+                close = text.find(c, i + 1)
+                if close > i and _SINGLE_WORD_RE.fullmatch(text[i + 1 : close]):
+                    out.append(text[i : close + 1])
+                    i = close + 1
+                    continue
+                quote = c
+            out.append(c)
+            i += 1
+        elif quote == "'":
+            if c == "'":
+                quote = None
+                out.append(c)
+            else:
+                out.append(" ")
+            i += 1
+        else:
+            if c == "\\" and i + 1 < n:
+                out.append("  ")
+                i += 2
+            elif c == '"':
+                quote = None
+                out.append(c)
+                i += 1
+            elif text.startswith("$(", i) or c == "`":
+                end = _substitution_end(text, i)
+                out.append(text[i:end])
+                i = end
+            else:
+                out.append(" ")
+                i += 1
+    return "".join(out)
+
+
+def _substitution_end(text: str, start: int) -> int:
+    """Index just past the `$( … )` or `` `…` `` that begins at `start`."""
+    if text[start] == "`":
+        end = text.find("`", start + 1)
+        return len(text) if end < 0 else end + 1
+    depth = 0
+    for j in range(start + 1, len(text)):
+        if text[j] == "(":
+            depth += 1
+        elif text[j] == ")":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return len(text)
+
+
 def _command_segments(command: str):
     """Yield `(tokens, is_bare_env)` for each command position in `command`.
 
-    Segments are split on pipes/&&/;/subshells, then env-var assignments and
-    wrappers that execute their argument (`timeout 30 …`, `nice -n 10 …`) are
-    stripped so the binary that actually runs is first in `tokens`.
+    Heredoc bodies that are not shell code and the contents of quoted strings
+    are removed first (see _strip_heredocs, _mask_quoted): neither is a command
+    position, and splitting them on newlines turned every line of an inline
+    Python script into a "command", so `df = pd.read_csv(...)` read as the
+    binary `df`. Segments are then split on pipes/&&/;/subshells, env-var
+    assignments and wrappers that execute their argument (`timeout 30 …`,
+    `nice -n 10 …`) are stripped so the binary that actually runs is first in
+    `tokens`. A `name = value` line is skipped: that is code, not a command.
     """
-    for segment in _BASH_CMD_SPLIT_RE.split(command):
+    for segment in _BASH_CMD_SPLIT_RE.split(_mask_quoted(_strip_heredocs(command))):
         seg = segment.strip()
         while True:
             stripped = _BASH_ENV_ASSIGN_RE.sub("", seg, count=1)
@@ -342,7 +484,10 @@ def _command_segments(command: str):
             ]
         if not tokens:
             continue
-        yield tokens, False
+        if len(tokens) > 1 and _ASSIGNMENT_OPERATOR_RE.fullmatch(tokens[1]):
+            continue
+        # `"docker" ps` runs docker: the shell drops the quotes.
+        yield [tokens[0].strip("'\"")] + tokens[1:], False
 
 
 def _command_binaries(command: str):

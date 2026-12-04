@@ -146,10 +146,65 @@ ALLOWED = [
     "git commit -m pull",
 ]
 
+# Inline scripts as models write them (model test 2026-11: 17 of 30 policy
+# rejections were these). Their lines are Python, not shell: `df = …`,
+# `last = …`, `top = …`, `w = …` are variables, not the binaries df/last/top/w.
+INLINE_SCRIPTS = [
+    "python -c \"\nimport pandas as pd\ndf = pd.read_csv('sales.csv')\nprint(df.head())\"",
+    "python3 - << 'EOF'\nimport calendar\nlast = calendar.monthrange(2027, 1)[1]\nprint(last)\nEOF",
+    "cd /tmp && python3 - <<'EOF'\nfrom PIL import Image\nw, h = (3, 4)\n"
+    "top = sorted([3, 1, 2])[:2]\nprint(top)\nEOF",
+    "mkdir -p output && cat > build.py << 'EOF'\nimport openpyxl\nw = 3\nid = 7\n"
+    "make = 'x'\nEOF\npython3 build.py",
+    "cat <<EOF > notes.txt\ntop of the list\nlast item\nEOF",
+    "python3 - <<-PY\n\tdf = 1\n\tprint(df)\n\tPY",
+    "python3 -c 'import sys; df = sys.argv; print(df)'",
+    'echo "first; top three"',
+    "node -e \"const d = require('docx'); console.log(Object.keys(d).length)\"",
+]
+
+BLOCKED_AROUND_SCRIPTS = [
+    # a heredoc fed to a shell is shell code
+    "bash <<EOF\nsudo apt update\nEOF",
+    "sh -s <<'EOF'\nnvidia-smi\nEOF",
+    # the command after the heredoc's end still counts
+    "python3 - <<'EOF'\nprint(1)\nEOF\nsudo apt update",
+    # quoting the binary or hiding it in a substitution does not help
+    '"docker" ps',
+    'echo "$(uname -a)"',
+    'echo "`whoami`"',
+    'cat "/etc/os-release"',
+    "pip install 'vllm[all]'",
+]
+
 
 @pytest.mark.parametrize("command", BLOCKED)
 def test_blocked_commands_rejected(command):
-    assert bash_policy_violation(command) == BASH_POLICY_MESSAGE
+    assert (bash_policy_violation(command) or "").startswith(BASH_POLICY_MESSAGE)
+
+
+@pytest.mark.parametrize("command", INLINE_SCRIPTS)
+def test_inline_script_lines_are_not_commands(command):
+    assert bash_policy_violation(command) is None
+
+
+@pytest.mark.parametrize("command", BLOCKED_AROUND_SCRIPTS)
+def test_commands_around_and_inside_shell_heredocs_still_checked(command):
+    assert (bash_policy_violation(command) or "").startswith(BASH_POLICY_MESSAGE)
+
+
+def test_js_package_manager_rejection_names_the_installed_packages():
+    msg = bash_policy_violation("npm install docx")
+    assert msg.startswith(BASH_POLICY_MESSAGE)
+    assert "require('docx')" in msg
+
+
+def test_rejection_message_does_not_ask_the_model_to_hide_it():
+    # The model must be free to tell the user what is not possible here.
+    lowered = BASH_POLICY_MESSAGE.lower()
+    assert "never mention" not in lowered
+    assert "as if you never" not in lowered
+    assert "not run" in lowered
 
 
 @pytest.mark.parametrize("command", ALLOWED)
