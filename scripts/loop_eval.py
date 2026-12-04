@@ -4,7 +4,7 @@
 Runs a fixed set of tasks as whole turns through the real agent loop
 (``src.agent_loop.stream_agent_loop``) against a real model, once per variant,
 and reports what the loop recorded: model calls, tool calls, rejected calls,
-repeat reminders, nudges, how the turn ended, tokens and time, plus one check
+nudges, how the turn ended, tokens and time, plus one check
 per task of whether the turn did what the task asks for.
 
 A variant is a set of settings that differ for the run, for example
@@ -1098,7 +1098,7 @@ async def run_all(tasks: List[Task], variants, opts, on_run=None) -> List[Run]:
 
 # ── report ───────────────────────────────────────────────────────────────────
 
-NUDGES = ("empty_round_nudges", "intent_nudges", "verifier_rounds")
+NUDGES = ("empty_round_nudges", "verifier_rounds")
 
 
 def totals(runs: List[Run]) -> Dict[str, Any]:
@@ -1110,7 +1110,6 @@ def totals(runs: List[Run]) -> Dict[str, Any]:
         "model_calls": round(sum(r.model_calls for r in runs) / n, 2),
         "tool_calls": round(sum(len(r.calls) for r in runs) / n, 2),
         "rejected_calls": stat("rejected_calls"),
-        "repeat_reminders": stat("repeat_reminders"),
         "nudges": sum(stat(k) for k in NUDGES),
         "forced_answers": sum(1 for r in runs if r.stats.get("forced_answer_by")),
         "unexpected_tools": sum(1 for r in runs for c in r.calls if not c.scripted),
@@ -1128,7 +1127,6 @@ ROWS = [
     ("model_calls", "Model calls per turn"),
     ("tool_calls", "Tool calls per turn"),
     ("rejected_calls", "Rejected calls (total)"),
-    ("repeat_reminders", "Repeat reminders (total)"),
     ("nudges", "Nudges (total)"),
     ("forced_answers", "Forced answers (total)"),
     ("unexpected_tools", "Calls to tools the task has no use for"),

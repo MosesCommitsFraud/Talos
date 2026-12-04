@@ -47,7 +47,6 @@ from src.context_compactor import (
 )
 from src.context_optimizer import optimize_tool_output
 from src.history_replay import HEAD_KEY
-from src.knowledge_progress import STOP_SEARCHING_NOTE, KnowledgeProgress
 from src.llm_core import (
     CONTEXT_OVERFLOW_CODE,
     _detect_provider,
@@ -57,7 +56,7 @@ from src.llm_core import (
 )
 from src.model_context import estimate_tokens
 from src.prompt_security import untrusted_context_message
-from src.repeat_guard import RepeatGuard, call_signature
+from src.repeat_guard import call_signature
 from src.settings import get_setting, get_user_setting
 from src.tool_catalog import RUN_TOOL, unwrap_run_tool
 from src.tool_schemas import TRUNCATED_CALL_ERROR
@@ -3075,38 +3074,16 @@ async def stream_agent_loop(
     # the conversation got the turn going again.
     _overflow_streak = 0
     _overflow_recoveries = 0
-    # Advice before that backstop: a reminder after the 3rd and 5th identical
-    # call in a row (see src/repeat_guard.py).
-    _repeat_guard = RepeatGuard()
+    # No reminders, intent nudges or "stop searching" notes: in the model tests
+    # of November 2026 (707 answers) they fired 0 times, so they only cost
+    # prompt surface. The model decides when to change course or finish; the
+    # loop-breaker below and the empty-round guard are the backstops.
     _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
     _force_answer = False  # set by loop-breaker → next round runs with NO tools
-    _knowledge_progress = KnowledgeProgress()
-    # Supervisor: how many times we've nudged the model after it announced
-    # an action without emitting the tool call. Capped to prevent a model
-    # that *can't* call the tool from looping forever.
-    _intent_nudge_count = 0
-    _MAX_INTENT_NUDGES = 2
     # Consecutive rounds that returned neither text nor a tool call. Reset by
     # any productive round; see the empty-round guard in the no-tools branch.
     _empty_rounds = 0
     _MAX_EMPTY_ROUNDS = 2
-
-    # "I said I would, then didn't" detector. The pattern that breaks debug
-    # loops on weak models (deepseek-v4-flash mid-2026): the model writes
-    # "Let me tail the output to see the error" and then ends the turn with
-    # no tool_calls. The intent is sincere but the function call gets dropped.
-    # Match the common phrasings + an action verb that maps to an available
-    # tool, so we don't nudge on harmless transitional text like "let me
-    # know what you think".
-    _INTENT_RE = re.compile(
-        r"(?:^|\n)\s*(?:let me|i'?ll|i will|going to|let's)\s+"
-        r"(?:tail|check|investigate|look at|see|tail|read|fetch|inspect|"
-        r"verify|diagnose|examine|debug|capture|grab|pull|view|run|call|"
-        r"trigger|launch|start|kick off|stop|kill|restart|adopt|serve|"
-        r"register|adopt|list|search|find|query|hit|ping|test)"
-        r"\b[^.\n]{0,140}",
-        re.IGNORECASE,
-    )
     _awaiting_user = False  # set by ask_user → end the turn and wait for a choice
     _sql_kb_seconds = 0.0  # the mini RAG search's duration, reported in the round profile
 
@@ -3123,8 +3100,8 @@ async def stream_agent_loop(
     round_response = ""
 
     # max_rounds <= 0 means no cap: the turn runs until the model is done or a
-    # guard below ends it (repeated calls, lookups that find nothing new, empty
-    # rounds, the tool budget, the user's stop).
+    # guard below ends it (repeated calls, empty rounds, the tool budget, the
+    # user's stop).
     for round_num in range(1, max_rounds + 1) if max_rounds > 0 else itertools.count(1):
         round_response = ""
         if wire_sink is not None:
@@ -3141,7 +3118,6 @@ async def stream_agent_loop(
                 if _queued_msg is not None:
                     _queued_pins.append(_queued_msg)
                 queued_messages.append({**_queued, "round": round_num})
-                _repeat_guard.reset()
                 if wire_sink is not None:
                     wire_sink["queued_messages"] = queued_messages
                 yield f"data: {json.dumps({'type': 'queued_message', **_queued})}\n\n"
@@ -4031,47 +4007,6 @@ async def stream_agent_loop(
                     # never re-verify an unchanged state in a loop.
                     _effectful_used = False
                     continue
-            # ── Intent-without-action supervisor ─────────────────────
-            # Catch "Let me tail the output" / "I'll check the logs" /
-            # "Let me investigate" patterns where the model announces an
-            # action but emits no tool_call. The bug shows up most on
-            # smaller models trained to verbalize plans before acting.
-            # We inject one sharp nudge ("you said you would X — call the
-            # actual tool now") and loop again. Capped at
-            # _MAX_INTENT_NUDGES so a model that genuinely cannot use the
-            # tool doesn't pin us in a forever loop.
-            _intent_text = _THINK_RE.sub("", cleaned_round).strip()
-            _intent_match = _INTENT_RE.search(_intent_text) if _intent_text else None
-            # Only nudge when the round REALLY looks like an unfinished
-            # promise: short response (<400 chars), no fenced code/answer,
-            # and an action-intent phrase was matched. Long answers that
-            # happen to contain "let me know" are not stalls.
-            _looks_like_promise = (
-                _intent_match is not None
-                and len(_intent_text) < 400
-                and "```" not in _intent_text
-                and _intent_nudge_count < _MAX_INTENT_NUDGES
-            )
-            if _looks_like_promise:
-                _intent_nudge_count += 1
-                _matched_phrase = _intent_match.group(0).strip()
-                logger.info(
-                    f"[agent] intent-without-action nudge #{_intent_nudge_count} on round {round_num}: {_matched_phrase!r}"
-                )
-                messages.append(
-                    {
-                        "role": "system",
-                        "content": (
-                            f'You wrote "{_matched_phrase}" and ended the turn '
-                            "without making that call. Make the call now. If you "
-                            "decided against it, say so in one sentence instead of "
-                            "repeating the plan."
-                        ),
-                    }
-                )
-                # Visible signal in the stream so the user knows we caught it.
-                yield f"data: {json.dumps({'type': 'agent_step', 'round': round_num + 1})}\n\n"
-                continue
             # The turn ends here, on whatever the model wrote last. It used to
             # be made to write its whole answer again when that was a short
             # closing line after the real answer (which sat in an earlier round,
@@ -4254,7 +4189,6 @@ async def stream_agent_loop(
                 "round_num": round_num,
                 "round_reasoning": round_reasoning,
             }
-        _round_reminders: List[str] = []
         budget_hit = False
         for i, block in enumerate(tool_blocks):
             # --- Tool budget check ---
@@ -4383,13 +4317,8 @@ async def stream_agent_loop(
                 yield f"data: {json.dumps({'type': 'goal', 'data': result['goal']})}\n\n"
                 _force_answer = True
 
-            _knowledge_progress.observe(block.tool_type, result)
             if isinstance(block, RejectedToolCall) and not block.skipped:
                 _rejected_calls += 1
-            _reminder = _repeat_guard.observe(block)
-            if _reminder:
-                logger.info("[agent] round %d: repeat reminder for %s", round_num, block.tool_type)
-                _round_reminders.append(_reminder)
 
             # search_knowledge retrieved sources mid-turn. On the auto-inject
             # path the turn's sources are known before generation; here they
@@ -4685,10 +4614,6 @@ async def stream_agent_loop(
         )
         if wire_sink is not None:
             wire_sink["in_flight"] = None
-        # After the results, at the end of the prompt: the model reads the advice
-        # right where it decides on its next call, and nothing before it changes.
-        if _round_reminders:
-            messages.append({"role": "system", "content": "\n\n".join(_round_reminders)})
 
         # The answer ended on a question and what it hands over is delivered:
         # the turn ends here (see the question guard above). If a hand-over call
@@ -4716,14 +4641,6 @@ async def stream_agent_loop(
                 wire_sink["round_text"] = ""
                 wire_sink["round_reasoning"] = ""
             break
-
-        # Reworded searches never repeat a call, so the loop-breaker above can't
-        # see them: stop when the lookups stop delivering anything new.
-        if _knowledge_progress.end_round() and not _force_answer:
-            logger.warning(f"[agent] round {round_num}: knowledge lookups found nothing new")
-            _force_answer = True
-            _forced_answer_by = "knowledge_lookups"
-            messages.append({"role": "system", "content": STOP_SEARCHING_NOTE})
 
         # Tool output just landed in the message list — that's the single
         # biggest jump in occupancy a turn makes, so refresh the meter now
@@ -4816,9 +4733,7 @@ async def stream_agent_loop(
         "rejected_calls": _rejected_calls,
         "truncated_rounds": sum(1 for r in round_profile if r.get("truncated")),
         "retries": sum(int(r.get("retries") or 0) for r in round_profile),
-        "repeat_reminders": _repeat_guard.reminders_sent,
         "empty_round_nudges": _empty_round_nudges,
-        "intent_nudges": _intent_nudge_count,
         "verifier_rounds": _verifier_rounds,
         "compactions": _mid_turn_compactions + int(_precompacted),
         "overflow_recoveries": _overflow_recoveries,

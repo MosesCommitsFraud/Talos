@@ -16,7 +16,7 @@ counterparts (``prompt_security.LEAN_SYSTEM_PROMPT``,
 
 ``agent_prompt_style`` selects the style: "lean" (default) or "classic". Both
 stay available so one can be measured against the other with the loop figures
-each turn records (rejected calls, repeat reminders, rounds). Switching changes
+each turn records (rejected calls, rounds, how the turn ended). Switching changes
 the head of the prompt, so the server's prefix cache is rebuilt once per chat.
 """
 

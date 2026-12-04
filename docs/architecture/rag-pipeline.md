@@ -146,9 +146,11 @@ Within a turn, a few rules keep lookups from running in circles:
 - **Each passage comes once.** A chunk this conversation already holds this turn comes back
   as its citation number instead of its text. Compaction and trimming reset this, and a
   subagent keeps its own record because it doesn't share its parent's messages.
-- **Lookups stop when they stop helping.** After three rounds without a new passage or text
-  (`src/knowledge_progress.py`), the model must answer from what it has. This catches
-  reworded searches, which the loop-breaker for identical calls can't see.
+- **The model decides when to stop looking.** A search that only finds passages it already
+  has gets their citation numbers back (see above), so it can see that rewording brings
+  nothing new. There is no forced stop for reworded searches any more: the rule that made
+  the model answer after three rounds without a new passage never fired in the model tests
+  of November 2026 (707 answers) and was removed.
 - **Two checks can judge the result** (`src/rag_gates.py`), set with `sufficiency_gate` and
   `grounding_gate`. `sufficiency_gate` asks whether the passages cover the question,
   `grounding_gate` whether the answer says more than its sources. `off` skips the check,
