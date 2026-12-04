@@ -13,7 +13,17 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse, urlunparse
 
 import httpx
-from fastapi import APIRouter, Body, Form, HTTPException, Query, Request, Response
+from fastapi import (
+    APIRouter,
+    Body,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -39,6 +49,13 @@ from src.model_capabilities import (
 from src.model_capabilities import (
     invalidate_records as invalidate_capability_records,
 )
+from src.model_icons import UPLOAD_DIR as ICON_UPLOAD_DIR
+from src.model_icons import UPLOAD_NAME_RE as _ICON_UPLOAD_NAME_RE
+from src.model_icons import available_keys as available_icon_keys
+from src.model_icons import avatar_path as icon_avatar_path
+from src.model_icons import brand_icon_path, icon_for
+from src.model_icons import media_type as icon_media_type
+from src.model_icons import save_upload as save_icon_upload
 from src.settings import load_settings as _load_settings
 from src.settings import save_settings as _save_settings
 from src.tls_overrides import llm_verify
@@ -1244,6 +1261,13 @@ def setup_model_routes(model_discovery):
                     if m not in curated:
                         curated.append(m)
                 extra = [m for m in extra if m not in pinned]
+                caps = parse_model_capabilities(getattr(ep, "model_capabilities", None))
+                icons = {}
+                for m in curated + extra:
+                    try:
+                        icons[m] = icon_for(chat_url, m, (caps.get(m) or {}).get("icon"))
+                    except Exception:
+                        icons[m] = None
                 items.append(
                     {
                         "host": "custom",
@@ -1253,6 +1277,9 @@ def setup_model_routes(model_discovery):
                         "models_display": [mid.split("/")[-1] for mid in curated],
                         "models_extra": extra,
                         "models_extra_display": [mid.split("/")[-1] for mid in extra],
+                        # Brand icon per model (src/model_icons.py); None while
+                        # unknown — the picker then shows its neutral icon.
+                        "model_icons": icons,
                         "endpoint_id": ep.id,
                         "endpoint_name": ep.name,
                         "category": category,
@@ -1973,6 +2000,55 @@ def setup_model_routes(model_discovery):
             yield f"data: {json.dumps({'type': 'probe_done', 'total': len(all_models), 'ok': ok_count, 'hidden': len(failed)})}\n\n"
 
         return StreamingResponse(_stream(), media_type="text/event-stream")
+
+    # ---- Model icons (src/model_icons.py) ----
+
+    def _icon_file(path: Optional[str]) -> Response:
+        if not path or not os.path.isfile(path):
+            raise HTTPException(404, "No such icon")
+        with open(path, "rb") as fh:
+            data = fh.read()
+        return Response(
+            content=data,
+            media_type=icon_media_type(path),
+            headers={
+                "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+                # An SVG opened directly must not run anything.
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+            },
+        )
+
+    @router.get("/model-icons/brand/{key}")
+    def model_icon_brand(key: str):
+        return _icon_file(brand_icon_path(key))
+
+    @router.get("/model-icons/avatar/{org}")
+    def model_icon_avatar(org: str):
+        return _icon_file(icon_avatar_path(org))
+
+    @router.get("/model-icons/upload/{name}")
+    def model_icon_upload(name: str):
+        if not _ICON_UPLOAD_NAME_RE.match(name or ""):
+            raise HTTPException(404, "No such icon")
+        return _icon_file(os.path.join(ICON_UPLOAD_DIR, name))
+
+    @router.get("/model-icons/keys")
+    def model_icon_keys(request: Request):
+        """Keys of the shipped brand icons, for the editor's icon picker."""
+        require_admin(request)
+        return {"keys": sorted(available_icon_keys())}
+
+    @router.post("/model-icons/upload")
+    async def model_icon_upload_new(request: Request, file: UploadFile = File(...)):
+        """Store an icon image; returns the value to pin in model_capabilities."""
+        require_admin(request)
+        data = await file.read(256 * 1024 + 1)
+        try:
+            pinned = save_icon_upload(data, file.content_type or "")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"icon": pinned, "url": "/api/model-icons/upload/" + pinned.split(":", 1)[1]}
 
     @router.post("/model-endpoints/{ep_id}/capabilities/measure")
     def measure_model_capabilities(ep_id: str, request: Request, body: dict = Body(...)):

@@ -9,6 +9,8 @@ build/
 # MkDocs static output (built by `mkdocs build`, served by app.py at /docs)
 docs_build/
 web/storybook-static/
+# Brand icons copied from @lobehub/icons-static-svg by web/scripts/copy-model-icons.mjs
+web/public/model-icons/
 venv/
 .venv/
 *.egg
