@@ -27,26 +27,26 @@
     },
     "edits": {
      "type": "array",
-     "description": "Repair mode: patch the code from the previous python run instead of resending it. Each item is {target, replacement} where target matches that code exactly. Use this to fix a traceback.",
+     "description": "Repair mode: patch the code from the previous python run instead of resending it. Each item is {old_string, new_string}, old_string matching that code exactly. Use this to fix a traceback.",
      "items": {
       "type": "object",
       "properties": {
-       "target": {
+       "old_string": {
         "type": "string",
         "description": "Exact text from the previous run's code (including indentation)"
        },
-       "replacement": {
+       "new_string": {
         "type": "string",
         "description": "Replacement text"
        },
-       "allow_multiple": {
+       "replace_all": {
         "type": "boolean",
-        "description": "Allow replacing multiple matches of this target"
+        "description": "Replace every match of old_string"
        }
       },
       "required": [
-       "target",
-       "replacement"
+       "old_string",
+       "new_string"
       ]
      }
     },
@@ -70,26 +70,26 @@
     },
     "edits": {
      "type": "array",
-     "description": "Repair mode: patch the previous cell's code instead of resending it. Each item is {target, replacement} where target matches that code exactly.",
+     "description": "Repair mode: patch the previous cell's code instead of resending it. Each item is {old_string, new_string}, old_string matching that code exactly.",
      "items": {
       "type": "object",
       "properties": {
-       "target": {
+       "old_string": {
         "type": "string",
         "description": "Exact text from the previous cell (including indentation)"
        },
-       "replacement": {
+       "new_string": {
         "type": "string",
         "description": "Replacement text"
        },
-       "allow_multiple": {
+       "replace_all": {
         "type": "boolean",
-        "description": "Allow replacing multiple matches of this target"
+        "description": "Replace every match of old_string"
        }
       },
       "required": [
-       "target",
-       "replacement"
+       "old_string",
+       "new_string"
       ]
      }
     },
@@ -493,7 +493,7 @@
  },
  {
   "name": "edit_file",
-  "description": "Change a file on disk by exact string replacement; shows a diff. This is the way to change an existing file: `write_file` is for creating one, and `edit_document` is for documents in the editor panel. Either one edit with `old_string`/`new_string`, or several in one call with `edits` (a list of {target, replacement}). Each target must match the file exactly and be unique, unless `replace_all`/`allow_multiple` is set.",
+  "description": "Change a file on disk by exact string replacement; shows a diff. This is the way to change an existing file: `write_file` is for creating one, and `edit_document` is for documents in the editor panel. Either one edit with `old_string`/`new_string`, or several in one call with `edits` (a list of {old_string, new_string}). Each old_string must match the file exactly and be unique, unless `replace_all` is set.",
   "parameters": {
    "type": "object",
    "properties": {
@@ -519,11 +519,11 @@
      "items": {
       "type": "object",
       "properties": {
-       "target": {
+       "old_string": {
         "type": "string",
         "description": "Exact text to find (match the file exactly, including indentation)"
        },
-       "replacement": {
+       "new_string": {
         "type": "string",
         "description": "Replacement text"
        },
@@ -535,14 +535,14 @@
         "type": "integer",
         "description": "Optional 1-indexed inclusive line to end the search"
        },
-       "allow_multiple": {
+       "replace_all": {
         "type": "boolean",
-        "description": "Allow replacing multiple matches of this target"
+        "description": "Replace every match of old_string"
        }
       },
       "required": [
-       "target",
-       "replacement"
+       "old_string",
+       "new_string"
       ]
      }
     }
@@ -585,22 +585,22 @@
    "properties": {
     "edits": {
      "type": "array",
-     "description": "List of find/replace edits (first match only per edit)",
+     "description": "List of edits, each replacing the first match of old_string",
      "items": {
       "type": "object",
       "properties": {
-       "find": {
+       "old_string": {
         "type": "string",
         "description": "Exact text to find in the document"
        },
-       "replace": {
+       "new_string": {
         "type": "string",
         "description": "Text to replace it with"
        }
       },
       "required": [
-       "find",
-       "replace"
+       "old_string",
+       "new_string"
       ]
      }
     }

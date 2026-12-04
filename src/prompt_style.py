@@ -87,8 +87,8 @@ LEAN_TOOL_DESCRIPTIONS: Dict[str, str] = {
         "way to change an existing file: `write_file` is for creating one, and "
         "`edit_document` is for documents in the editor panel. Either one edit with "
         "`old_string`/`new_string`, or several in one call with `edits` (a list of "
-        "{target, replacement}). Each target must match the file exactly and be "
-        "unique, unless `replace_all`/`allow_multiple` is set."
+        "{old_string, new_string}). Each old_string must match the file exactly and be "
+        "unique, unless `replace_all` is set."
     ),
     "create_document": (
         "Create a new document in the editor panel, for code, scripts or other longer "

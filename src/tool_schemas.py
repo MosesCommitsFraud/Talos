@@ -51,24 +51,24 @@ FUNCTION_TOOL_SCHEMAS = [
                     },
                     "edits": {
                         "type": "array",
-                        "description": "Repair mode: patch the code from the previous python run instead of resending it. Each item is {target, replacement} where target matches that code exactly. Use this to fix a traceback.",
+                        "description": "Repair mode: patch the code from the previous python run instead of resending it. Each item is {old_string, new_string}, old_string matching that code exactly. Use this to fix a traceback.",
                         "items": {
                             "type": "object",
                             "properties": {
-                                "target": {
+                                "old_string": {
                                     "type": "string",
                                     "description": "Exact text from the previous run's code (including indentation)",
                                 },
-                                "replacement": {
+                                "new_string": {
                                     "type": "string",
                                     "description": "Replacement text",
                                 },
-                                "allow_multiple": {
+                                "replace_all": {
                                     "type": "boolean",
-                                    "description": "Allow replacing multiple matches of this target",
+                                    "description": "Replace every match of old_string",
                                 },
                             },
-                            "required": ["target", "replacement"],
+                            "required": ["old_string", "new_string"],
                         },
                     },
                     "code_id": {
@@ -94,24 +94,24 @@ FUNCTION_TOOL_SCHEMAS = [
                     },
                     "edits": {
                         "type": "array",
-                        "description": "Repair mode: patch the previous cell's code instead of resending it. Each item is {target, replacement} where target matches that code exactly.",
+                        "description": "Repair mode: patch the previous cell's code instead of resending it. Each item is {old_string, new_string}, old_string matching that code exactly.",
                         "items": {
                             "type": "object",
                             "properties": {
-                                "target": {
+                                "old_string": {
                                     "type": "string",
                                     "description": "Exact text from the previous cell (including indentation)",
                                 },
-                                "replacement": {
+                                "new_string": {
                                     "type": "string",
                                     "description": "Replacement text",
                                 },
-                                "allow_multiple": {
+                                "replace_all": {
                                     "type": "boolean",
-                                    "description": "Allow replacing multiple matches of this target",
+                                    "description": "Replace every match of old_string",
                                 },
                             },
-                            "required": ["target", "replacement"],
+                            "required": ["old_string", "new_string"],
                         },
                     },
                     "code_id": {
@@ -1039,7 +1039,7 @@ FUNCTION_TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "edit_file",
-            "description": "Edit a file ON DISK by exact string replacement — the right way to FIX or change code/files without rewriting them (PREFER this over write_file for any change to an existing file; it's faster and shows a diff). NOT edit_document (that's for editor-panel docs). Two modes: (1) single edit via old_string/new_string, or (2) MULTIPLE edits in one call via `edits` (an array of {target, replacement}) — use this to fix several spots at once. Each target must match the file exactly and be unique unless you set replace_all/allow_multiple. Use write_file only to CREATE a new file.",
+            "description": "Edit a file ON DISK by exact string replacement — the right way to FIX or change code/files without rewriting them (PREFER this over write_file for any change to an existing file; it's faster and shows a diff). NOT edit_document (that's for editor-panel docs). Two modes: (1) single edit via old_string/new_string, or (2) MULTIPLE edits in one call via `edits` (an array of {old_string, new_string}) — use this to fix several spots at once. Each old_string must match the file exactly and be unique unless you set replace_all. Use write_file only to CREATE a new file.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -1062,11 +1062,11 @@ FUNCTION_TOOL_SCHEMAS = [
                         "items": {
                             "type": "object",
                             "properties": {
-                                "target": {
+                                "old_string": {
                                     "type": "string",
                                     "description": "Exact text to find (match the file exactly, including indentation)",
                                 },
-                                "replacement": {
+                                "new_string": {
                                     "type": "string",
                                     "description": "Replacement text",
                                 },
@@ -1078,12 +1078,12 @@ FUNCTION_TOOL_SCHEMAS = [
                                     "type": "integer",
                                     "description": "Optional 1-indexed inclusive line to end the search",
                                 },
-                                "allow_multiple": {
+                                "replace_all": {
                                     "type": "boolean",
-                                    "description": "Allow replacing multiple matches of this target",
+                                    "description": "Replace every match of old_string",
                                 },
                             },
-                            "required": ["target", "replacement"],
+                            "required": ["old_string", "new_string"],
                         },
                     },
                 },
@@ -1123,20 +1123,20 @@ FUNCTION_TOOL_SCHEMAS = [
                 "properties": {
                     "edits": {
                         "type": "array",
-                        "description": "List of find/replace edits (first match only per edit)",
+                        "description": "List of edits, each replacing the first match of old_string",
                         "items": {
                             "type": "object",
                             "properties": {
-                                "find": {
+                                "old_string": {
                                     "type": "string",
                                     "description": "Exact text to find in the document",
                                 },
-                                "replace": {
+                                "new_string": {
                                     "type": "string",
                                     "description": "Text to replace it with",
                                 },
                             },
-                            "required": ["find", "replace"],
+                            "required": ["old_string", "new_string"],
                         },
                     }
                 },
@@ -1901,9 +1901,12 @@ def function_call_to_tool_block(name: str, arguments: str) -> Optional[ToolBlock
     elif tool_type == "edit_document":
         blocks = []
         for edit in args.get("edits", []):
-            blocks.append(
-                f"<<<FIND>>>\n{edit.get('find', '')}\n<<<REPLACE>>>\n{edit.get('replace', '')}\n<<<END>>>"
-            )
+            if not isinstance(edit, dict):
+                continue
+            # old_string/new_string as in edit_file; find/replace is the older name.
+            find = edit.get("old_string", edit.get("find", ""))
+            replace = edit.get("new_string", edit.get("replace", ""))
+            blocks.append(f"<<<FIND>>>\n{find}\n<<<REPLACE>>>\n{replace}\n<<<END>>>")
         content = "\n".join(blocks)
     elif tool_type == "suggest_document":
         blocks = []

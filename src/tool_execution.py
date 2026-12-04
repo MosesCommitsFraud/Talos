@@ -794,6 +794,33 @@ def _split_bg_marker(content: str):
 # the two never drift apart — see the guard in `execute_tool_block`.
 _CODE_PATCH_KEYS = frozenset({"edits"})
 
+# Names a find/replace item may use, mapped to the sandbox's own
+# ({target, replacement, allow_multiple}). The tools offer old_string /
+# new_string / replace_all everywhere, the shape edit tools commonly take
+# (Claude Code, Qwen Code); the other names are older Talos ones and stay
+# accepted so a call in either form works.
+_EDIT_ITEM_ALIASES = {
+    "target": ("old_string", "target", "find"),
+    "replacement": ("new_string", "replacement", "replace"),
+    "allow_multiple": ("replace_all", "allow_multiple"),
+}
+
+
+def normalize_edit_items(edits) -> list[dict]:
+    """Find/replace items in the sandbox's shape, whichever names they used."""
+    out = []
+    for item in edits if isinstance(edits, list) else []:
+        if not isinstance(item, dict):
+            continue
+        norm = {k: v for k, v in item.items() if k in ("start_line", "end_line")}
+        for key, names in _EDIT_ITEM_ALIASES.items():
+            for name in names:
+                if name in item:
+                    norm[key] = item[name]
+                    break
+        out.append(norm)
+    return out
+
 
 def _parse_code_edits(content: str) -> tuple[list[dict], str]:
     """Pull a repair patch out of a python/run_cell call.
@@ -813,7 +840,7 @@ def _parse_code_edits(content: str) -> tuple[list[dict], str]:
     edits = args.get("edits")
     if not isinstance(edits, list) or not edits:
         return [], ""
-    return [e for e in edits if isinstance(e, dict)], str(args.get("code_id") or "")
+    return normalize_edit_items(edits), str(args.get("code_id") or "")
 
 
 def _repair_hint(tool: str, code_id: str) -> str:
@@ -826,7 +853,7 @@ def _repair_hint(tool: str, code_id: str) -> str:
         return ""
     return (
         f"[The code you just ran is retained as {code_id}. To fix it, call `{tool}` again with "
-        f'`edits`: [{{"target": "<exact snippet from that code>", "replacement": "<fixed>"}}] '
+        f'`edits`: [{{"old_string": "<exact snippet from that code>", "new_string": "<fixed>"}}] '
         f"and NO `code` field. Do not resend the whole script.]"
     )
 
@@ -976,7 +1003,7 @@ def _parse_sandbox_file_payload(tool: str, content: str) -> tuple[str, dict[str,
             "old_string": args.get("old_string", ""),
             "new_string": args.get("new_string", ""),
             "replace_all": bool(args.get("replace_all", False)),
-            "edits": _edits if isinstance(_edits, list) else [],
+            "edits": normalize_edit_items(_edits),
         }
     if tool == "grep":
         try:
