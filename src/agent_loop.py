@@ -925,39 +925,27 @@ def _build_system_prompt(
 
         if _is_form_backed:
             doc_ctx = (
-                f"ACTIVE PDF FORM (open in editor — the user is looking at this right now)\n"
+                f"Active PDF form, open in the editor: the user is looking at it now.\n"
                 f'Title: "{active_document.title}"\n'
                 f"```\n{active_document.current_content}\n```\n\n"
-                f"The ENTIRE form is in the markdown above. Every field, on every "
-                f"page, is a bullet line you can see now.\n\n"
-                f'DO NOT try to "read the file", "open the PDF", or call '
-                f"filesystem / read_file / mcp__filesystem__read_file / any "
-                f"file-reading tool. The form IS the document above. Just edit it.\n\n"
-                f"DO NOT ask the user to upload, share, or re-attach. The form is "
-                f"already loaded.\n\n"
-                f"TO EDIT: call `edit_document` with FIND/REPLACE matching whole "
-                f"bullet lines. The trailing HTML comment "
-                f"`<!-- field=NAME type=TYPE -->` is the ground truth anchor — "
-                f"match it to pick the correct bullet.\n\n"
-                f"RULES:\n"
-                f"1. FIND the WHOLE bullet line including the trailing comment. "
-                f"REPLACE keeps the bullet structure and the comment exactly; "
-                f"only the value text after the label changes.\n"
-                f"2. Text bullets — `- **label:** value <!--field=NAME-->` — "
-                f"replace `value`.\n"
-                f"3. Choice bullets — `- **label** [opt1 / opt2 / opt3]: value <!--field=NAME-->` — "
-                f"replace `value` with one of the listed options verbatim.\n"
-                f"4. Checkbox bullets — `- [ ] **label** <!--field=NAME-->` — "
-                f"toggle `[ ]` ↔ `[x]`.\n"
-                f"5. NEVER invent values. If the user gives no value, ASK. Never "
-                f'write fake names, addresses, emails, or "NaN"/"N/A"/"TBD".\n'
-                f"6. NEVER edit the front-matter `<!-- pdf_form_source ... -->` "
-                f"or the `## Page N` section headers.\n"
-                f"7. NEVER touch signature fields (type=signature) — the user "
-                f"signs those by clicking on the rendered PDF.\n"
-                f'8. Bulk requests are scoped by field type. "All included" means '
-                f"every choice field with that option. Do NOT touch text fields.\n"
-                f"9. The user has an Export button — do NOT try to export."
+                f"This is the whole form: every field on every page is one of the bullet "
+                f"lines above. It lives in the editor, not on disk, so there is nothing to "
+                f"open, read or ask the user to upload; change it directly.\n\n"
+                f"How to fill it: `edit_document`, each edit replacing one whole bullet line "
+                f"including its trailing comment. The comment `<!-- field=NAME type=TYPE -->` "
+                f"identifies the field; keep it and the bullet's structure as they are and "
+                f"change only the value after the label.\n"
+                f"- Text field `- **label:** value <!--field=NAME-->`: replace `value`.\n"
+                f"- Choice field `- **label** [opt1 / opt2 / opt3]: value <!--field=NAME-->`: "
+                f"replace `value` with one of the listed options, spelled as listed.\n"
+                f"- Checkbox `- [ ] **label** <!--field=NAME-->`: toggle `[ ]` and `[x]`.\n\n"
+                f"Fill in only values the user gave or that are clear from the conversation; "
+                f'for anything else ask, rather than writing a placeholder name, "N/A" or "TBD". '
+                f"The front matter `<!-- pdf_form_source ... -->` and the `## Page N` headers "
+                f"stay as they are. Signature fields (type=signature) are for the user, who "
+                f"signs on the rendered PDF. A bulk request applies to the fields it names: "
+                f'"all included" means every choice field with that option, not text fields. '
+                f"Exporting is the user's Export button, not a tool call."
             )
         else:
             _doc_raw = active_document.current_content or ""
@@ -965,50 +953,24 @@ def _build_system_prompt(
                 f"{_i}\t{_ln}" for _i, _ln in enumerate(_doc_raw.split("\n"), 1)
             )
             doc_ctx = (
-                f"ACTIVE DOCUMENT (open in the editor — the user is looking at it right now)\n"
+                f"Active document, open in the editor: the user is looking at it now.\n"
                 f'Title: "{active_document.title}" | Language: {active_document.language or "text"}\n'
-                f"Below is the full text. Each line is prefixed with its line number and a TAB, "
-                f'purely so you can locate references like "[Doc edit: L25]" — the number and tab '
-                f"are NOT part of the document.\n"
+                f"The full text follows. Each line starts with its number and a tab, only so "
+                f'that references like "[Doc edit: L25]" can be found; neither is part of the '
+                f"document.\n"
                 f"```\n{_doc_numbered}\n```\n"
-                f"You ALREADY HAVE this document — it is right above. Do NOT ask the user to paste "
-                f"it, and do NOT use read_file, bash, cat, or any tool to fetch it: it lives in the "
-                f"editor, NOT on disk, so those attempts will fail. Every request is about THIS "
-                f"document unless the user clearly says otherwise.\n"
-                f'A "[Doc edit: L25]" prefix means the user is pointing at that line — use the '
-                f"numbers above to find the text they mean.\n"
-                f"To edit: use edit_document with <<<FIND>>>...<<<REPLACE>>>...<<<END>>>. The FIND "
-                f"text must match the document EXACTLY and must NOT include the leading line-number "
-                f"or tab (those are reference-only). To rewrite entirely: update_document."
+                f"This is the whole document. It lives in the editor, not on disk, so file "
+                f"tools cannot open it and there is nothing to ask the user to paste. Requests "
+                f"refer to this document unless the user says otherwise. A "
+                f'"[Doc edit: L25]" prefix points at that line.\n'
+                f"Change it with `edit_document` (exact find/replace pairs, without the line "
+                f"numbers); replace it as a whole with `update_document` only when most of it "
+                f"changes. For suggestions the user can accept or reject, use "
+                f"`suggest_document`."
             )
         _doc_message = untrusted_context_message("active editor document", doc_ctx)
         _doc_message["_protected"] = True
 
-        # Auto-detect suggestion mode for an actual active editor document.
-        _last_user_msg = ""
-        for msg in reversed(messages):
-            if msg.get("role") == "user":
-                _content = msg.get("content", "")
-                if isinstance(_content, list):
-                    _content = " ".join(b.get("text", "") for b in _content if isinstance(b, dict))
-                _last_user_msg = _content.lower()
-                break
-        _suggest_keywords = [
-            "suggest",
-            "review",
-            "improve",
-            "feedback",
-            "critique",
-            "proofread",
-            "check my",
-            "look over",
-        ]
-        if any(kw in _last_user_msg for kw in _suggest_keywords):
-            _doc_message["content"] += (
-                "\n\nTrusted instruction for this turn: the user appears to want "
-                "suggestions for the active editor document. Use suggest_document "
-                "with <<<FIND>>>...<<<SUGGEST>>>...<<<REASON>>>...<<<END>>> blocks."
-            )
     elif not keep_active_document:
         set_active_document(None)
 
@@ -1035,24 +997,25 @@ def _build_system_prompt(
             )
         elif _is_binary:
             _edit_rules = (
-                "This is an EDIT of an existing binary artifact; all document-creation recipes elsewhere "
-                "are inapplicable. Do not use pandas.to_excel, xlsxwriter, Document(), Presentation(), or "
-                "any workflow that starts from a blank package. "
-                "Use sandboxed Python, directly or through Bash, to inspect and patch the existing artifact at the exact path above. "
-                "You may create helper scripts and temporary files in the workspace. Being open in Preview NEVER locks the source file. "
-                "Do not claim a lock unless the save or replace operation itself returns a permission/locking error; Python exceptions such as "
-                "NameError and TypeError are coding errors that must be corrected using the literal traceback. "
-                "Open the EXISTING file with a format-native library and mutate only the selected "
-                "object/range in place. Preserve all other pages, slides, sheets, formulas, styles, "
-                "themes, media, metadata, relationships, and layout. Never reconstruct the artifact "
-                "from extracted text. For DOCX/PPTX, do not assign paragraph.text, cell.text, shape.text, "
-                "or text_frame.text when formatted runs exist; update existing text nodes/runs while "
-                "retaining run, paragraph, cell, table, shape, and theme properties. For XLSX, retain cell "
-                "style indices, formulas outside scope, table definitions, conditional formatting, merged "
-                "ranges, dimensions, drawings, and relationships. A sibling temporary file is allowed only "
-                "for validated atomic replacement at the SAME artifact path; never create a second visible "
-                "artifact. Reopen the saved artifact and verify the selected content plus surrounding styles. "
-                "If this exact edit cannot be performed safely in place, explain the limitation instead of recreating it."
+                "This is a change to an existing file, so the recipes for creating documents "
+                "from scratch (pandas.to_excel, xlsxwriter, Document(), Presentation(), any "
+                "blank package) do not fit: everything outside the selection has to survive. "
+                "Open the existing file at the path above with a format-native library in "
+                "sandboxed Python and change only the selected object or range in place; "
+                "helper scripts and temporary files in the workspace are fine. Keep all other "
+                "pages, slides, sheets, formulas, styles, themes, media, metadata, "
+                "relationships and layout, and do not rebuild the file from extracted text. "
+                "In DOCX/PPTX, setting paragraph.text, cell.text, shape.text or "
+                "text_frame.text drops the formatting of existing runs, so update the runs "
+                "themselves. In XLSX, keep cell style indices, formulas outside the selection, "
+                "table definitions, conditional formatting, merged ranges, dimensions, "
+                "drawings and relationships. Save to the same path (a sibling temporary file "
+                "for an atomic replace is fine) rather than creating a second visible file, "
+                "then reopen it and check the selection and its surroundings. The file being "
+                "open in the preview does not lock it: a lock is only real when the save "
+                "itself reports one, and errors like NameError or TypeError are bugs in the "
+                "script to fix from the traceback. If the change cannot be made safely in "
+                "place, say so instead of recreating the file."
             )
         else:
             _edit_rules = (
@@ -2609,20 +2572,17 @@ async def stream_agent_loop(
         keep_active_document=subagent,
     )
     if workspace:
-        # PREPEND (not append) so it dominates the large base prompt — appended
-        # at the end, small models ignored it and asked the user for code. The
-        # folder IS the project; the agent must explore it, not ask.
+        # Prepended rather than appended: at the end of the large base prompt,
+        # small models overlooked it and asked the user for code.
         _ws_note = (
-            f"## ACTIVE WORKSPACE — READ FIRST\n"
+            f"## Workspace folder\n"
             f"The user is working in this folder: {workspace}\n"
-            f"It IS the project. bash/python run with cwd set here and "
-            f"read_file/write_file are confined to it (paths outside are rejected).\n"
-            f'When the user says "the code" / "this project" / "the workspace" '
-            f"or asks to review/find/edit something WITHOUT a path, they mean THIS "
-            f"folder. Do NOT ask the user for code or a path, and do NOT read a file "
-            f'literally named "workspace". ALWAYS start by exploring it yourself: '
-            f"run `bash` → `git ls-files` (or `ls -R`) to see the files, then "
-            f"read_file the relevant ones by path RELATIVE to the workspace."
+            f"It is the project: bash and python run with this folder as the working "
+            f"directory, and the file tools are confined to it. When the user speaks of "
+            f'"the code", "this project" or "the workspace", or asks to review, find or '
+            f"change something without giving a path, they mean this folder, so look "
+            f"around in it yourself (for example `git ls-files` or `ls -R`, then "
+            f"read_file with paths relative to it) rather than asking for code or a path."
         )
         if messages and messages[0].get("role") == "system":
             messages[0]["content"] = _ws_note + "\n\n" + (messages[0].get("content") or "")

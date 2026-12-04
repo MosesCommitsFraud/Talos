@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from src import agent_loop, agent_runs, prompt_style, settings
-from src.prompt_security import UNTRUSTED_CONTEXT_POLICY, system_policy
+from src.prompt_security import system_policy
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 UPDATE = os.environ.get("TALOS_UPDATE_SNAPSHOTS") == "1"
@@ -47,7 +47,6 @@ def first_request(monkeypatch):
         monkeypatch.setattr(agent_loop, "_cached_base_prompt", None)
         messages = [
             {"role": "system", "content": system_policy()},
-            {"role": "system", "content": UNTRUSTED_CONTEXT_POLICY},
             {"role": "user", "content": "Hallo"},
         ]
         async for _ in agent_loop.stream_agent_loop(

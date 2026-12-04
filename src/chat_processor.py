@@ -5,7 +5,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-from src.prompt_security import UNTRUSTED_CONTEXT_POLICY, untrusted_context_message
+from src.prompt_security import untrusted_context_message
 from src.rag_structure import DEFAULT_CANDIDATE_TOP_K, DEFAULT_CONTEXT_MAX_CHARS
 from src.turn_context import FIGURE_RULE_SOURCE
 
@@ -948,12 +948,8 @@ class ChatProcessor:
         # every minute and the preface precedes the whole history, so it would
         # void the prefix cache for the entire chat. Callers put it in the turn
         # context right before the question (see src/turn_context.py).
-        preface.append(
-            {
-                "role": "system",
-                "content": UNTRUSTED_CONTEXT_POLICY,
-            }
-        )
+        # The rule on outside content is part of the policy above (its "Trust"
+        # section); it used to follow it a second time as its own message.
 
         # RAG: search if enabled and rag_manager available, inject only above threshold.
         #
