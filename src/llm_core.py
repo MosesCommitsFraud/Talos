@@ -881,17 +881,35 @@ def _is_self_hosted(url: str) -> bool:
     return bool(host) and _provider_label(url) in ("local endpoint", host)
 
 
-def reasoning_passback_enabled(url: str, provider: str = "") -> bool:
-    """Whether earlier steps' reasoning is sent back to this endpoint (setting
-    `reasoning_passback`, self-hosted OpenAI-compatible servers only)."""
-    if provider in ("anthropic", "ollama") or not _is_self_hosted(url):
-        return False
+def passback_wanted(url: str, model: str = "") -> bool:
+    """Whether reasoning should go back for this (url, model): as pinned for the
+    model in the endpoint editor, otherwise the global setting
+    `reasoning_passback`. Per model, so one model can be measured with it and
+    another without, and a model whose template renders it can have it while
+    the default stays off."""
+    if url and model:
+        try:
+            from src.model_capabilities import manual_capabilities
+
+            pinned = manual_capabilities(url, model).get("passback")
+            if isinstance(pinned, bool):
+                return pinned
+        except Exception as e:
+            logger.debug("passback lookup failed for %s: %s", model, e)
     try:
         from src.settings import get_setting
 
         return bool(get_setting("reasoning_passback", False))
     except Exception:
         return False
+
+
+def reasoning_passback_enabled(url: str, provider: str = "", model: str = "") -> bool:
+    """Whether earlier steps' reasoning is sent back to this endpoint
+    (passback_wanted; self-hosted OpenAI-compatible servers only)."""
+    if provider in ("anthropic", "ollama") or not _is_self_hosted(url):
+        return False
+    return passback_wanted(url, model)
 
 
 def _sanitize_llm_messages(messages: List[Dict], keep_reasoning: bool = False) -> List[Dict]:
@@ -1686,7 +1704,7 @@ async def _stream_llm_impl(
     provider = _detect_provider(url)
     # Earlier steps' reasoning goes back to the model only where a setting
     # asks for it and the server's chat template can render it.
-    keep_reasoning = reasoning_passback_enabled(url, provider)
+    keep_reasoning = reasoning_passback_enabled(url, provider, model)
     messages_copy = _sanitize_llm_messages(messages, keep_reasoning=keep_reasoning)
 
     # One leading system turn; later system notes stay in place (cache-safe).

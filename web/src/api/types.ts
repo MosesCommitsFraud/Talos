@@ -37,6 +37,8 @@ export interface PinnedModelCapabilities {
   /** 'qwen': Qwen's sampling profile; 'server': none, the server's defaults.
    *  Absent: Qwen profile when the model name contains "qwen". */
   sampling?: 'qwen' | 'server';
+  /** Send earlier steps' reasoning back to the model. Absent: the global setting. */
+  passback?: boolean;
 }
 
 /** The last measurement of one model (no probe runs to produce it). */

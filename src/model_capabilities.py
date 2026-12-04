@@ -238,8 +238,10 @@ def parse_model_capabilities(raw: Any) -> Dict[str, Dict[str, Any]]:
 
     Per model: ``vision`` (bool, or absent/None for auto), ``efforts`` (list of
     levels; ``[]`` turns the slider off; absent/None for auto),
-    ``effort_default`` (str), ``icon`` (str) and ``sampling`` (one of
-    SAMPLING_PROFILES; absent for auto). Junk is dropped, never raised.
+    ``effort_default`` (str), ``icon`` (str), ``sampling`` (one of
+    SAMPLING_PROFILES; absent for auto) and ``passback`` (bool: send earlier
+    steps' reasoning back; absent = the global setting). Junk is dropped, never
+    raised.
     """
     if not raw:
         return {}
@@ -272,6 +274,8 @@ def parse_model_capabilities(raw: Any) -> Dict[str, Dict[str, Any]]:
             clean["icon"] = icon.strip()[:200]
         if caps.get("sampling") in SAMPLING_PROFILES:
             clean["sampling"] = caps["sampling"]
+        if isinstance(caps.get("passback"), bool):
+            clean["passback"] = caps["passback"]
         if clean:
             out[model] = clean
     return out

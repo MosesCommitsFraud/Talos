@@ -2926,9 +2926,12 @@ async def stream_agent_loop(
     _rejected_calls = 0
     _empty_round_nudges = 0
     _forced_answer_by = ""
-    # Whether earlier steps keep their reasoning for the next request (setting
-    # `reasoning_passback`; the request builder has the final say per endpoint).
-    _keep_reasoning = bool(get_setting("reasoning_passback", False))
+    # Whether earlier steps keep their reasoning for the next request (per model
+    # in the endpoint editor, else the setting `reasoning_passback`; the request
+    # builder has the final say per endpoint).
+    from src.llm_core import passback_wanted
+
+    _keep_reasoning = passback_wanted(endpoint_url or "", model or "")
     # Rounds in a row the server refused as too long, and how often shrinking
     # the conversation got the turn going again.
     _overflow_streak = 0

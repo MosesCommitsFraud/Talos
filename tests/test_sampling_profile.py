@@ -40,3 +40,19 @@ def test_server_profile_sends_no_sampling_values(monkeypatch):
         "openai", "inkling-2-mini", False, with_sampling=True, url="http://h:8000/v1"
     )
     assert extras["presence_penalty"] == 1.5 and extras["top_k"] == 20
+
+
+def test_passback_follows_the_pin_then_the_global_setting(monkeypatch):
+    import src.settings as settings
+
+    monkeypatch.setattr(
+        settings,
+        "get_setting",
+        lambda key, default=None: False if key == "reasoning_passback" else default,
+    )
+    _pin(monkeypatch, {})
+    assert not llm_core.passback_wanted("http://h:8000/v1", "qwen4-35b-a3b")
+    _pin(monkeypatch, {"passback": True})
+    assert llm_core.passback_wanted("http://h:8000/v1", "qwen4-35b-a3b")
+    assert mc.parse_model_capabilities({"m": {"passback": "yes"}}) == {}
+    assert mc.parse_model_capabilities({"m": {"passback": False}}) == {"m": {"passback": False}}

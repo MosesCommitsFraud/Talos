@@ -211,6 +211,22 @@ function ModelRow({
         />
       </div>
 
+      {/* Reasoning passback */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-28 shrink-0 text-xs text-muted-foreground">{t('settings.models.caps.passback')}</span>
+        <Select
+          size="sm"
+          className="w-56"
+          value={pinned.passback === true ? 'on' : pinned.passback === false ? 'off' : 'auto'}
+          onChange={(v) => onChange({ passback: v === 'on' ? true : v === 'off' ? false : undefined })}
+          options={[
+            { value: 'auto', label: t('settings.models.caps.passbackAuto') },
+            { value: 'on', label: t('settings.models.caps.passbackOn') },
+            { value: 'off', label: t('settings.models.caps.passbackOff') },
+          ]}
+        />
+      </div>
+
       {/* Effort levels */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="w-28 shrink-0 text-xs text-muted-foreground">{t('settings.models.caps.effort')}</span>

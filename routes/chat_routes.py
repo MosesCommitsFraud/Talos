@@ -104,11 +104,13 @@ def _turn_wire_record(sess, sink, stopped: bool = False) -> Optional[Dict[str, A
     question = next((m for m in reversed(sess.history) if m.role == "user"), None)
     if question is None:
         return None
-    from src.settings import get_setting
+    from src.llm_core import passback_wanted
 
     # With reasoning sent back to the model, each step's reasoning is part of
     # the prompt and has to be replayed with the turn.
-    keep_reasoning = bool(get_setting("reasoning_passback", False))
+    keep_reasoning = passback_wanted(
+        getattr(sess, "endpoint_url", "") or "", getattr(sess, "model", "") or ""
+    )
     turn = collect_turn_messages(
         sink["messages"],
         sink.get("round_text") or "",
