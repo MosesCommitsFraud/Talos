@@ -242,5 +242,12 @@ def test_run_routes(client, monkeypatch):
     one = client.get(f"/api/admin/model-tests/runs/{run_id}/results/{rid}").json()
     assert one["question"]["id"] == "ALG-01" and one["turns"] == []
     assert client.post(f"/api/admin/model-tests/runs/{run_id}/resume").status_code == 409
+    xlsx = client.get(f"/api/admin/model-tests/runs/{run_id}/export")
+    assert "spreadsheetml" in xlsx.headers["content-type"]
+    assert "Modelltest_K9_m_" in xlsx.headers["content-disposition"]
+    csv = client.get(f"/api/admin/model-tests/runs/{run_id}/export?format=csv")
+    assert csv.text.lstrip("﻿").startswith("Datum;Tester")
+    compared = client.get(f"/api/admin/model-tests/compare?ids={run_id},nope").json()["runs"]
+    assert [c["id"] for c in compared] == [run_id] and "by_category" in compared[0]["stats"]
     assert client.delete(f"/api/admin/model-tests/runs/{run_id}").status_code == 200
     assert client.get(f"/api/admin/model-tests/runs/{run_id}").status_code == 404

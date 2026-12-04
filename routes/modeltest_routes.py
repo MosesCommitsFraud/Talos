@@ -353,6 +353,68 @@ def setup_modeltest_routes():
             raise HTTPException(503, str(e))
         return {"assessment": text}
 
+    @router.get("/runs/{run_id}/export")
+    def export_run(request: Request, run_id: str, format: str = "xlsx"):
+        require_admin(request)
+        from src.modeltest import export
+
+        with SessionLocal() as db:
+            run = db.get(ModelTestRun, run_id)
+            if not run:
+                raise HTTPException(404, "Testlauf nicht gefunden.")
+            if format == "csv":
+                body = export.csv_text(db, run_id).encode("utf-8-sig")
+                media, ext = "text/csv; charset=utf-8", "csv"
+            else:
+                body = export.workbook(db, run_id)
+                media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ext = "xlsx"
+            name = export.filename(run, ext)
+        return Response(
+            body,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @router.get("/compare")
+    def compare_runs(request: Request, ids: str = ""):
+        """Figures per category and the score per question, for several runs."""
+        require_admin(request)
+        from src.modeltest import stats
+
+        wanted = [i for i in ids.split(",") if i][:12]
+        with SessionLocal() as db:
+            cats = {q.id: q.category for q in db.query(ModelTestQuestion).all()}
+            out = []
+            for run_id in wanted:
+                run = db.get(ModelTestRun, run_id)
+                if not run:
+                    continue
+                rows = [
+                    {
+                        "question_id": r.question_id,
+                        "status": r.status,
+                        "grade": r.grade,
+                        "metrics": r.metrics,
+                    }
+                    for r in db.query(ModelTestResult).filter_by(run_id=run_id)
+                ]
+                per_q: Dict[str, List[float]] = {}
+                for x in rows:
+                    score = (x.get("grade") or {}).get("score")
+                    if score is not None:
+                        per_q.setdefault(x["question_id"], []).append(float(score))
+                out.append(
+                    {
+                        **_run_summary(run, _result_counts(db).get(run_id, {})),
+                        "stats": stats.summarize(rows, cats),
+                        "score_per_question": {
+                            k: round(sum(v) / len(v), 2) for k, v in per_q.items()
+                        },
+                    }
+                )
+        return {"runs": out}
+
     # ── Claude sign-in for the grader ──────────────────────────────────────
 
     @router.get("/claude/status")
