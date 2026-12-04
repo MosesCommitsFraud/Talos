@@ -577,6 +577,13 @@ def probe_efforts(
             lv for lv, (state, value) in rendered.items() if state == "ok" and value != sentinel
         ]
         ambiguous = sentinel == baseline
+    if use_tokenize:
+        # Two names with the same token ids are one level (Qwen3.8 accepts
+        # "high" but renders it exactly like "xhigh"); keep the later name.
+        # Prompt-token counts can't tell this apart from two real levels of
+        # equal length, so only real token ids are merged.
+        last_name = {rendered[lv][1]: lv for lv in valid}
+        valid = [lv for lv in valid if last_name[rendered[lv][1]] == lv]
     default = next((lv for lv in valid if rendered[lv][1] == baseline), None)
     if len(valid) < 2:
         valid, default = [], None

@@ -137,6 +137,21 @@ def test_efforts_template_that_rejects_unknown_levels(server):
     assert result["ambiguous_default"] is False
 
 
+def test_efforts_aliases_collapse_to_one_level(server):
+    # Qwen3.8 accepts "high" but renders it exactly like "xhigh".
+    levels = {
+        None: [1, 2, 3],
+        "low": [1, 9, 3],
+        "medium": [1, 2, 3],
+        "high": [1, 7, 7, 3],
+        "xhigh": [1, 7, 7, 3],
+    }
+    server.post_routes["/tokenize"] = _tokenize_route(lambda lv: levels[lv])
+    result = mc.probe_efforts(CHAT, "m", use_tokenize=True)
+    assert result["efforts"] == ["low", "medium", "xhigh"]
+    assert result["default"] == "medium"
+
+
 def test_efforts_template_that_falls_back_to_default(server):
     # Qwen4-like if unknown values silently render as the default "high":
     # "high" can't be told apart from unknown names, so it's left off and
