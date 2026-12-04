@@ -413,7 +413,8 @@ Zusätzlich `npm ls`/`node -e require(...)` erlauben oder in der Beschreibung vo
 | 3.12 Sandbox ohne `sudo`, `no-new-privileges` | erledigt; wirkt nach Rebuild des Sandbox-Images | 0d7b00d |
 | 3.7 Komprimierte Ausgaben zusätzlich als Datei im Workspace | erledigt. Korrektur zum Befund: Shell- und SQL-Ausgaben, die zu lang sind, landen schon länger in `.talos-data` (`shorten_output_to_workspace`); offen war es nur für die Kompression unter Kontextdruck | dc48009 |
 | 3.8 MCP-Tools „immer geladen“ pro Tool | erledigt | 60dea71 |
-| 3.9 Eigene Subagent-Typen als Markdown in `data/agents/` | erledigt, ohne eigene Oberfläche (Doku: `docs/backend/agent-types.md`) | 6c2c1c2 |
+| 3.9 Eigene Subagent-Typen als Markdown in `data/agents/` | erledigt (Doku: `docs/backend/agent-types.md`), Editor unter Einstellungen → KI-Standards | 6c2c1c2, 5317a03 |
+| 3.1 Vorbereitung A/B: Reasoning-Passback pro Modell im Endpoint-Editor (Automatisch = globale Einstellung, An, Aus) | erledigt; Standard unverändert aus | 0a76d18 |
 
 Offen, weil Messung auf dem Spark nötig: 3.1 Reasoning-Passback (A/B), 3.11 RAG-Einblendung im Agent-Modus, Zusammenlegen von `python`/`run_cell`. Offen als größerer Umbau: eine Sandbox pro Nutzer statt Linux-Konten in einem Container. Nicht angefasst: die `browse_skills`-Implementierung bleibt für alte Aufrufe, wird aber nicht mehr angeboten; das automatische Rundenende bei Antwort plus Chart (3.2 Nr. 6) bleibt, bis es gemessen ist.
 
