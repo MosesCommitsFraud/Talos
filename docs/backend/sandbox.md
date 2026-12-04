@@ -31,7 +31,10 @@ Each account's container
   another's daemon,
 - runs with `no-new-privileges`, a reduced capability set, memory, CPU and
   process limits, and optionally another runtime such as gVisor,
-- joins `sandbox-net` (internal, no internet), where the app reaches it.
+- gets an internal network of its own (no internet), with only itself and the
+  app on it: one sandbox cannot reach another at all, not even a server a user
+  starts in it. The manager connects the app to each of these networks, also
+  again after the app container was recreated.
 
 Requests from anywhere on that network to the app are refused
 (`core/net_trust.is_sandbox_peer`).
@@ -62,6 +65,8 @@ per-user values)
 | `TALOS_SANDBOX_IDLE_MINUTES` | `0` (never) | stop a sandbox unused for that long (at least 5); files stay, background jobs end |
 | `TALOS_SANDBOX_RUNTIME` | empty | e.g. `runsc` for gVisor, when installed on the host |
 | `TALOS_SANDBOX_IMAGE` | the published image | image of manager and sandboxes |
+| `TALOS_SANDBOX_NETWORK_MODE` | `per-sandbox` | `shared` puts all sandboxes on `sandbox-net` instead |
+| `TALOS_SANDBOX_SUBNET_POOL` | `10.213.0.0/16` | range the per-sandbox networks are cut from (a /28 each, 4,096 in all); must not be used in the host's LAN or VPN |
 | `TALOS_SANDBOX_REPLACE_OUTDATED` | `true` | when the manager starts, remove sandboxes on an older image (files stay; the next use starts the new image) |
 
 **Updating the image:** pull or build the new image and recreate the manager
@@ -77,14 +82,40 @@ sandbox is removed when the session expires.
 
 **Known limits**
 
-- All sandboxes share `sandbox-net`. Their daemons need their own key, but a
-  server a user starts inside one sandbox (say a dev server on a port) could be
-  reached from another sandbox. A network per sandbox would close that; it needs
-  the app to join each of them.
+- The per-sandbox networks take their addresses from `TALOS_SANDBOX_SUBNET_POOL`.
+  If that range is in use in the company network or a VPN, the host can no
+  longer reach those addresses: choose a free one before the first start.
 - The shared `talos-sandbox` keeps running in this mode (the app's compose file
   depends on it) but holds no workspaces.
 - Existing workspaces are not moved: after switching, every account starts with
   an empty sandbox. Files from the shared sandbox can be downloaded there first.
+
+## Storage per account
+
+Settings → Sandboxes lists every user and project with the storage it uses
+and its limit (stopped sandboxes report their volume size without being
+started). Opening one shows its workspaces, named by their chat (a workspace
+whose chat was deleted shows as such), with search, sorting and paging for long
+lists. An admin can
+
+- open a workspace's files, download one file, a workspace or everything as a
+  zip, and delete a file, a workspace or everything (processes end, the account
+  starts empty on its next use),
+- set the storage limit for everyone and, per user or project, an own limit
+  (empty = the default, 0 = none).
+
+The limit is enforced by the daemon (`quota_refusal` in `sandbox/sandboxd.py`)
+and is soft: above it no code runs and no files are written or uploaded, and
+the model is told to delete files first; deleting is always possible. A single
+run can still go past it, since hard limits need filesystem quotas the host may
+not have. The app sends each account's limit to its daemon on use
+(`src/sandbox_client._sync_quota`) and at once when an admin changes it. It
+works in both modes.
+
+API (admin): `GET /api/admin/sandboxes`, `GET …/{account}/storage`,
+`GET …/{account}/files?workspace=`, `GET …/{account}/download`,
+`GET …/{account}/zip`, `DELETE …/{account}/storage`, `PUT …/{account}/quota`,
+`PUT /api/admin/sandboxes/settings` (`routes/sandbox_admin_routes.py`).
 
 ## Manager API
 
@@ -95,5 +126,5 @@ All calls need `X-Talos-Sandbox-Manager-Key` except `/health`.
 | `POST /sandboxes/{account}` | start if needed; returns `{url, key}` |
 | `DELETE /sandboxes/{account}?volumes=true` | remove the container (and its files) |
 | `POST /sandboxes/cleanup` `{prefix, keep}` | remove accounts starting with `prefix` except `keep` |
-| `GET /sandboxes` | list containers and their state |
-| `GET /info` | the sandbox network and its subnets |
+| `GET /sandboxes?sizes=true` | list containers, their state and (with sizes) the bytes in their home volume |
+| `GET /info` | the address range sandboxes are on (refused as a source by the app) |

@@ -1967,6 +1967,87 @@ _AGENT_TEMPLATE = (
 )
 
 
+# Settings -> Sandboxes: storage per user and project.
+_SBX_DEFAULT_MB = {"value": 2048}
+_SBX_OWN_MB: dict[str, int] = {"anna": 5120}
+_SBX_FILES: dict[str, dict[str, dict[str, int]]] = {
+    "preview": {
+        "a1b2c3d4e5f6a7b8c9d0e1f2": {"output/umsatz.xlsx": 48213, "analyse.py": 2311},
+        "0f1e2d3c4b5a69788796a5b4": {"bericht.pdf": 912334},
+    },
+    "anna": {"c0ffee00c0ffee00c0ffee00": {"daten.csv": 734003200}},
+}
+_SBX_NAMES = {
+    "a1b2c3d4e5f6a7b8c9d0e1f2": "Umsatzanalyse Q3",
+    "c0ffee00c0ffee00c0ffee00": "Rohdaten Export",
+}
+# A long list for the layout: many workspaces, one with hundreds of files.
+_SBX_FILES["preview"]["b16b00b5b16b00b5b16b00b5"] = {
+    f"output/monat_{m:02d}/kostenstelle_{k:03d}.xlsx": 1000 * (k + 3 * m)
+    for m in range(1, 13)
+    for k in range(25)
+}
+_SBX_NAMES["b16b00b5b16b00b5b16b00b5"] = "Kostenstellen-Export 2026"
+for _i in range(10):
+    _ws = f"{_i:02d}" * 12
+    _SBX_FILES["preview"][_ws] = {f"notiz_{_i}.md": 400 + _i}
+    _SBX_NAMES[_ws] = f"Chat Nummer {_i + 1}"
+_SBX_EXTRA_USERS = [(f"user{_n:02d}", f"Mitarbeiter {_n:02d}") for _n in range(1, 61)]
+
+
+def _sbx_usage(account: str) -> int:
+    return sum(sum(f.values()) for f in _SBX_FILES.get(account, {}).values())
+
+
+def _sbx_quota(account: str) -> int:
+    return _SBX_OWN_MB.get(account, _SBX_DEFAULT_MB["value"]) * 1024 * 1024
+
+
+def _sbx_overview() -> dict:
+    rows = []
+    for account, label, kind in (
+        ("preview", "preview", "user"),
+        ("anna", "Anna Becker", "user"),
+        ("project:messe", "Messe 2027", "project"),
+        *[(a, lbl, "user") for a, lbl in _SBX_EXTRA_USERS],
+    ):
+        rows.append(
+            {
+                "account": account,
+                "kind": kind,
+                "label": label,
+                "state": "running" if account in _SBX_FILES else "none",
+                "usage_bytes": _sbx_usage(account)
+                if account in _SBX_FILES
+                else (int(account[4:]) * 37_000_000 if account.startswith("user") else None),
+                "quota_bytes": _sbx_quota(account),
+            }
+        )
+    return {
+        "enabled": True,
+        "mode": "per-account",
+        "accounts": rows,
+        "default_mb": _SBX_DEFAULT_MB["value"],
+        "per_account_mb": dict(_SBX_OWN_MB),
+    }
+
+
+def _sbx_storage(account: str) -> dict:
+    row = next(r for r in _sbx_overview()["accounts"] if r["account"] == account)
+    workspaces = [
+        {
+            "id": ws,
+            "name": _SBX_NAMES.get(ws, ""),
+            "orphaned": ws not in _SBX_NAMES,
+            "bytes": sum(files.values()),
+            "files": len(files),
+            "modified": 1796400000,
+        }
+        for ws, files in _SBX_FILES.get(account, {}).items()
+    ]
+    return {**row, "usage_bytes": _sbx_usage(account), "workspaces": workspaces}
+
+
 def _agent_types_listing() -> dict:
     research = ["expand_output", "get_news", "grep_knowledge", "list_knowledge", "query_sql"]
     research += ["read_knowledge", "search_knowledge", "web_fetch", "web_search"]
@@ -4013,6 +4094,32 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if path == "/api/agent-types":
             self._send_json(_agent_types_listing())
             return
+        if path == "/api/admin/sandboxes":
+            self._send_json(_sbx_overview())
+            return
+        if path.startswith("/api/admin/sandboxes/"):
+            account, _, tail = unquote(path[len("/api/admin/sandboxes/") :]).rpartition("/")
+            q = parse_qs(urlparse(self.path).query)
+            ws = (q.get("workspace") or [""])[0]
+            if tail == "storage":
+                self._send_json(_sbx_storage(account))
+                return
+            if tail == "files":
+                files = _SBX_FILES.get(account, {}).get(ws, {})
+                self._send_json(
+                    {
+                        "workspace": ws,
+                        "files": [
+                            {"path": k, "bytes": v, "modified": 1796400000}
+                            for k, v in sorted(files.items())
+                        ],
+                        "truncated": False,
+                    }
+                )
+                return
+            if tail in ("download", "zip"):
+                self._send(200, b"preview file contents\n")
+                return
         if path == "/api/mcp/presets":
             added = any(s["id"] == "autots" for s in _MCP_SERVERS)
             self._send_json([{"id": "autots", "name": "AutoTS", "available": True, "added": added}])
@@ -4544,6 +4651,19 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         body = self._read_body()
         path = urlparse(self.path).path
+        if path == "/api/admin/sandboxes/settings":
+            _SBX_DEFAULT_MB["value"] = int(json.loads(body or b"{}").get("default_mb") or 0)
+            self._send_json({"ok": True})
+            return
+        if path.startswith("/api/admin/sandboxes/") and path.endswith("/quota"):
+            account = unquote(path[len("/api/admin/sandboxes/") : -len("/quota")])
+            mb = json.loads(body or b"{}").get("mb")
+            if mb is None:
+                _SBX_OWN_MB.pop(account, None)
+            else:
+                _SBX_OWN_MB[account] = int(mb)
+            self._send_json({"account": account, "mb": mb, "applied": True})
+            return
         if path.startswith("/api/agent-types/"):
             name = path[len("/api/agent-types/") :]
             content = str(json.loads(body or b"{}").get("content") or "")
@@ -4696,6 +4816,19 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/admin/sandboxes/") and path.endswith("/storage"):
+            account = unquote(path[len("/api/admin/sandboxes/") : -len("/storage")])
+            q = parse_qs(parsed.query)
+            ws = (q.get("workspace") or [""])[0]
+            fp = (q.get("path") or [""])[0]
+            if not ws:
+                _SBX_FILES.pop(account, None)
+            elif fp:
+                _SBX_FILES.get(account, {}).get(ws, {}).pop(fp, None)
+            else:
+                _SBX_FILES.get(account, {}).pop(ws, None)
+            self._send_json({"ok": True})
+            return
         if path.startswith("/api/agent-types/"):
             _AGENT_TYPES.pop(path[len("/api/agent-types/") :], None)
             self._send_json({"ok": True})

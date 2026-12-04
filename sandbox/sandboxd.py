@@ -947,6 +947,9 @@ async def upload_file_route(user_id: str, chat_id: str, file: UploadFile = File(
     # Use _workspace so the workspace dir is owned by the sandbox user — otherwise
     # an upload would leave it root-owned and the agent couldn't write files later.
     name, workspace = _workspace(user_id, chat_id)
+    full = quota_refusal(user_id)
+    if full:
+        raise HTTPException(507, full)
     filename = Path(file.filename or "upload.bin").name.replace("/", "_").replace("\\", "_")
     target = workspace / filename
     _unshare_file(name, target)
@@ -1349,6 +1352,9 @@ except BaseException as exc:
 @app.post("/users/{user_id}/workspaces/{chat_id}/exec", response_model=ExecResponse)
 async def exec_route(user_id: str, chat_id: str, req: ExecRequest, scope: str = "") -> ExecResponse:
     name, workspace = _workspace(user_id, chat_id)
+    full = quota_refusal(user_id)
+    if full:
+        return ExecResponse(user_id=user_id, chat_id=chat_id, linux_user=name, workspace=str(workspace), stdout="", stderr=full, exit_code=1)
     artifacts_before = _artifact_snapshot(workspace)
     # timeout <= 0 means "run as long as it needs" (no limit). Otherwise it's the
     # wall-clock budget in seconds, uncapped.
@@ -1489,6 +1495,9 @@ async def kernel_execute_route(
     user_id: str, chat_id: str, req: CellRequest, scope: str = ""
 ) -> ExecResponse:
     name, workspace = _workspace(user_id, chat_id)
+    full = quota_refusal(user_id)
+    if full:
+        return ExecResponse(user_id=user_id, chat_id=chat_id, linux_user=name, workspace=str(workspace), stdout="", stderr=full, exit_code=1)
     artifacts_before = _artifact_snapshot(workspace)
     src, err = _resolve_cell_code(user_id, chat_id, req.code, req.edits, req.code_id, scope)
     if err is not None:
@@ -1628,6 +1637,9 @@ def read_file_route(user_id: str, chat_id: str, req: FileReadRequest) -> dict[st
 @app.post("/users/{user_id}/workspaces/{chat_id}/files/write")
 def write_file_route(user_id: str, chat_id: str, req: FileWriteRequest) -> dict[str, Any]:
     name, workspace = _workspace(user_id, chat_id)
+    full = quota_refusal(user_id)
+    if full:
+        return {"error": full, "exit_code": 1}
     path = _safe_path(workspace, req.path)
     old = ""
     try:
@@ -2143,6 +2155,9 @@ def unpack_route(user_id: str, chat_id: str, req: FileUnpackRequest) -> dict[str
     import zipfile
 
     name, workspace = _workspace(user_id, chat_id)
+    full = quota_refusal(user_id)
+    if full:
+        return {"error": full, "exit_code": 1}
     dest = _safe_path(workspace, req.path)
     try:
         data = base64.b64decode(req.zip_b64, validate=True)
@@ -2214,3 +2229,258 @@ def zip_workspace_route(user_id: str, chat_id: str):
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="workspace.zip"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Storage per account: quota, overview, files, download, delete
+# ---------------------------------------------------------------------------
+# The quota is soft: the daemon refuses to run code or write files for an
+# account above it, with a message the model can act on (delete files), but a
+# single run can still go past it. Hard limits need filesystem quotas the
+# host may not have. Deleting is always allowed.
+
+QUOTA_PATH = STATE_PATH.parent / "quotas.json"
+_USAGE_TTL = 20.0
+_usage_cache: dict[str, tuple[float, int]] = {}
+_quota_lock = threading.Lock()
+_WORKSPACE_ID_RE = re.compile(r"^[0-9a-f]{24}$")
+
+
+def _load_quotas() -> dict[str, int]:
+    try:
+        data = json.loads(QUOTA_PATH.read_text(encoding="utf-8"))
+        return {str(k): int(v) for k, v in data.items() if int(v) > 0}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _save_quotas(quotas: dict[str, int]) -> None:
+    QUOTA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = QUOTA_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(quotas), encoding="utf-8")
+    os.replace(tmp, QUOTA_PATH)
+
+
+def _tree_bytes(root: Path) -> tuple[int, int, float]:
+    """(bytes, files, newest mtime) under root. Hard links count once (a
+    forked chat shares its files with the source), symlinks are not followed."""
+    seen: set[tuple[int, int]] = set()
+    total = files = 0
+    newest = 0.0
+    if not root.exists() or root.is_symlink():
+        return 0, 0, 0.0
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        for fname in filenames:
+            try:
+                st = os.lstat(os.path.join(dirpath, fname))
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            key = (st.st_dev, st.st_ino)
+            if key in seen:
+                continue
+            seen.add(key)
+            total += st.st_size
+            files += 1
+            newest = max(newest, st.st_mtime)
+    return total, files, newest
+
+
+def account_usage(user_id: str, fresh: bool = False) -> int:
+    now = time.monotonic()
+    hit = _usage_cache.get(user_id)
+    if hit and not fresh and now - hit[0] < _USAGE_TTL:
+        return hit[1]
+    used = _tree_bytes(user_home(user_id))[0]
+    _usage_cache[user_id] = (now, used)
+    return used
+
+
+def _human(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n} B"
+
+
+def quota_refusal(user_id: str) -> str:
+    """The message to refuse new work with when the account is over its quota,
+    or "" when it is not (or has none)."""
+    quota = _load_quotas().get(user_id, 0)
+    if not quota:
+        return ""
+    used = account_usage(user_id)
+    if used < quota:
+        return ""
+    used = account_usage(user_id, fresh=True)
+    if used < quota:
+        return ""
+    return (
+        f"The workspace storage is full ({_human(used)} of {_human(quota)}), so this "
+        "was not run. Delete files that are no longer needed (old outputs, caches, "
+        "downloaded data) and try again; if they might still matter, ask the user "
+        "first. An administrator can also raise the limit."
+    )
+
+
+def _account_home(user_id: str) -> Path | None:
+    """The account's home without creating it: storage routes only look."""
+    home = user_home(user_id)
+    if not home.exists() or home.is_symlink():
+        return None
+    return home
+
+
+def _workspace_dir(user_id: str, workspace_id: str) -> Path:
+    if not _WORKSPACE_ID_RE.match(workspace_id or ""):
+        raise HTTPException(400, "workspace must be a workspace id")
+    home = _account_home(user_id)
+    if home is None:
+        raise HTTPException(404, "No such account")
+    ws = home / "workspaces" / workspace_id
+    if ws.is_symlink() or not ws.is_dir():
+        raise HTTPException(404, "No such workspace")
+    return ws
+
+
+class QuotaRequest(BaseModel):
+    # Bytes; 0 = no limit.
+    bytes: int = 0
+
+
+@app.put("/users/{user_id}/quota")
+def set_quota_route(user_id: str, req: QuotaRequest) -> dict[str, Any]:
+    with _quota_lock:
+        quotas = _load_quotas()
+        if req.bytes > 0:
+            quotas[user_id] = int(req.bytes)
+        else:
+            quotas.pop(user_id, None)
+        _save_quotas(quotas)
+    return {"user_id": user_id, "quota_bytes": quotas.get(user_id, 0)}
+
+
+@app.get("/users/{user_id}/storage")
+def storage_route(user_id: str) -> dict[str, Any]:
+    """Usage, quota and the account's workspaces (by id: the hash of the chat
+    id, which the app recomputes to name them)."""
+    home = _account_home(user_id)
+    quota = _load_quotas().get(user_id, 0)
+    if home is None:
+        return {"user_id": user_id, "usage_bytes": 0, "quota_bytes": quota, "workspaces": []}
+    rows = []
+    root = home / "workspaces"
+    if root.is_dir() and not root.is_symlink():
+        for ws in sorted(root.iterdir()):
+            if ws.is_symlink() or not ws.is_dir() or not _WORKSPACE_ID_RE.match(ws.name):
+                continue
+            size, files, newest = _tree_bytes(ws)
+            rows.append({"id": ws.name, "bytes": size, "files": files, "modified": newest})
+    used = _tree_bytes(home)[0]
+    _usage_cache[user_id] = (time.monotonic(), used)
+    return {"user_id": user_id, "usage_bytes": used, "quota_bytes": quota, "workspaces": rows}
+
+
+@app.get("/users/{user_id}/storage/files")
+def storage_files_route(user_id: str, workspace: str) -> dict[str, Any]:
+    ws = _workspace_dir(user_id, workspace)
+    out = []
+    for dirpath, dirnames, filenames in os.walk(ws, followlinks=False):
+        for fname in filenames:
+            full = Path(dirpath) / fname
+            try:
+                st = os.lstat(full)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            out.append(
+                {"path": full.relative_to(ws).as_posix(), "bytes": st.st_size, "modified": st.st_mtime}
+            )
+            if len(out) >= 5000:
+                break
+    out.sort(key=lambda r: r["path"])
+    return {"workspace": workspace, "files": out, "truncated": len(out) >= 5000}
+
+
+@app.get("/users/{user_id}/storage/download")
+def storage_download_route(user_id: str, workspace: str, path: str):
+    from fastapi.responses import FileResponse
+
+    ws = _workspace_dir(user_id, workspace)
+    target = _safe_path(ws, path)
+    if target.is_symlink() or not target.is_file():
+        raise HTTPException(404, "No such file")
+    return FileResponse(str(target), filename=target.name)
+
+
+@app.get("/users/{user_id}/storage/zip")
+def storage_zip_route(user_id: str, workspace: str = ""):
+    """One workspace, or every workspace of the account, as a zip."""
+    import io
+    import zipfile
+
+    from fastapi.responses import Response
+
+    if workspace:
+        roots = [(workspace, _workspace_dir(user_id, workspace))]
+    else:
+        home = _account_home(user_id)
+        if home is None:
+            raise HTTPException(404, "No such account")
+        base = home / "workspaces"
+        roots = [
+            (ws.name, ws)
+            for ws in sorted(base.iterdir())
+            if base.is_dir() and ws.is_dir() and not ws.is_symlink()
+        ] if base.is_dir() else []
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for label, root in roots:
+            for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+                for fname in filenames:
+                    full = Path(dirpath) / fname
+                    try:
+                        if full.is_symlink() or not full.is_file():
+                            continue
+                        rel = full.relative_to(root)
+                        zf.write(full, (Path(label) / rel).as_posix() if not workspace else rel.as_posix())
+                    except (OSError, ValueError):
+                        continue
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="sandbox.zip"'},
+    )
+
+
+@app.delete("/users/{user_id}/storage")
+def storage_delete_route(user_id: str, workspace: str = "", path: str = "") -> dict[str, Any]:
+    """Delete one file, one workspace, or (neither given) everything of the
+    account: its processes end, its files and its Linux account go, and the next
+    use starts it empty."""
+    if not workspace:
+        name = linux_user(user_id)
+        existed = (HOME_ROOT / name).exists()
+        _remove_account(name, {user_id})
+        _usage_cache.pop(user_id, None)
+        return {"ok": True, "deleted": "account" if existed else ""}
+    ws = _workspace_dir(user_id, workspace)
+    if path:
+        target = _safe_path(ws, path)
+        if target == ws.resolve():
+            raise HTTPException(400, "Name a file, or leave path out for the whole workspace")
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target, ignore_errors=True)
+        elif target.exists() or target.is_symlink():
+            target.unlink()
+        else:
+            raise HTTPException(404, "No such file")
+        deleted = "file"
+    else:
+        shutil.rmtree(ws, ignore_errors=True)
+        deleted = "workspace"
+    _usage_cache.pop(user_id, None)
+    return {"ok": True, "deleted": deleted}

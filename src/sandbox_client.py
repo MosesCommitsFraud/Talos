@@ -37,6 +37,60 @@ _resolve_lock = threading.Lock()
 _async_locks: dict[str, asyncio.Lock] = {}
 
 
+# What quota was last sent to which account's daemon, keyed by (base, account),
+# so a recreated sandbox gets it again.
+_quota_sent: dict[tuple[str, str], int] = {}
+
+
+def quota_bytes(account: str) -> int:
+    """The storage limit for an account: its own, else the default. 0 = none."""
+    try:
+        from src.settings import get_setting
+
+        per = get_setting("sandbox_quota_mb", {}) or {}
+        mb = per.get(account) if isinstance(per, dict) else None
+        if mb is None:
+            mb = get_setting("sandbox_quota_default_mb", 0) or 0
+        return max(0, int(float(mb) * 1024 * 1024))
+    except (TypeError, ValueError):
+        return 0
+    except Exception:
+        return 0
+
+
+async def _sync_quota(account: str, base: str, headers: dict[str, str]) -> None:
+    """Send the account's quota to its daemon when it changed. Best-effort: a
+    daemon without the route (older image) just has no limit."""
+    want = quota_bytes(account)
+    if _quota_sent.get((base, account)) == want:
+        return
+    try:
+        async with httpx.AsyncClient(
+            headers=headers, timeout=httpx.Timeout(10.0, connect=5.0)
+        ) as c:
+            resp = await c.put(
+                f"{base}/users/{quote(account, safe='')}/quota", json={"bytes": want}
+            )
+            if resp.status_code < 400:
+                _quota_sent[(base, account)] = want
+    except Exception:
+        pass
+
+
+def push_quota(account: str) -> bool:
+    """Send an account's quota now (after an admin changed it)."""
+    want = quota_bytes(account)
+    try:
+        base, headers = sandbox_for(account)
+        with httpx.Client(headers=headers, timeout=httpx.Timeout(15.0, connect=5.0)) as c:
+            resp = c.put(f"{base}/users/{quote(account, safe='')}/quota", json={"bytes": want})
+            resp.raise_for_status()
+        _quota_sent[(base, account)] = want
+        return True
+    except Exception:
+        return False
+
+
 def per_account_sandboxes() -> bool:
     return bool(MANAGER_URL)
 
@@ -144,6 +198,7 @@ async def _workspace(owner: str | None, session_id: str) -> tuple[str, dict[str,
     """(workspace URL, headers): the account's sandbox, started if needed."""
     account, path = _workspace_path(owner, session_id)
     base, headers = await sandbox_for_async(account)
+    await _sync_quota(account, base, headers)
     return f"{base}{path}", headers
 
 

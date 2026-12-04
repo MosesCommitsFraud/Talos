@@ -146,6 +146,13 @@ DEFAULT_SETTINGS = {
     # tool catalog (find_tools/run_tool), as {server_id: [tool names]}. Set per
     # tool in Settings → MCP servers; see src/tool_catalog.split_tools.
     "mcp_always_loaded": {},
+    # Storage limit of a sandbox account's files in MB (0 = none), and limits
+    # for single accounts ({account: MB}; a user name, or a project's
+    # workspace ref). Enforced by the sandbox daemon as a soft limit: above it,
+    # no new code runs and no files are written until something is deleted.
+    # Set in Settings → Sandboxes.
+    "sandbox_quota_default_mb": 0,
+    "sandbox_quota_mb": {},
     # Tool calls one script may make before it is stopped (endless-loop guard).
     "tool_script_max_calls": 50,
     # How many rounds a goal may take before it stops and asks the user

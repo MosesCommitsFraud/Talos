@@ -8,6 +8,7 @@ import {
   DownloadIcon,
   FileTextIcon,
   GlobeIcon,
+  HardDriveIcon,
   KeyboardIcon,
   Link2Icon,
   LogOutIcon,
@@ -100,6 +101,7 @@ import { SearchInput } from './ui/search';
 import { useAuth } from './auth/AuthGate';
 import { UsersPanel } from './settings/UsersPanel';
 import { AgentTypesSection } from './settings/AgentTypesSection';
+import { SandboxesPanel } from './settings/SandboxesPanel';
 import { Segmented, useActiveBox } from './ui/segmented';
 import { toast, toastSaved, toastText } from './ui/toast';
 import { UsagePanel } from './settings/UsagePanel';
@@ -112,7 +114,7 @@ import { effortName } from './EffortPicker';
 
 export type Panel =
   | 'appearance' | 'personalization' | 'memory' | 'shortcuts' | 'account' | 'usage'
-  | 'models' | 'ai' | 'assistants' | 'integrations' | 'web' | 'mcp' | 'mcpServers' | 'tools' | 'skills'
+  | 'models' | 'ai' | 'assistants' | 'integrations' | 'web' | 'mcp' | 'mcpServers' | 'tools' | 'skills' | 'sandboxes'
   | 'rag' | 'users' | 'tickets' | 'memories' | 'system';
 
 /* ── Shared layout (Claude settings design) ──
@@ -2361,6 +2363,7 @@ export function SettingsDialog({
     { id: 'mcp', label: t('settings.nav.mcp'), icon: <NetworkIcon /> },
     { id: 'tools', label: t('settings.nav.tools'), icon: <WrenchIcon /> },
     { id: 'skills', label: t('settings.nav.skills'), icon: <FileTextIcon /> },
+    { id: 'sandboxes', label: t('settings.nav.sandboxes'), icon: <HardDriveIcon /> },
     { id: 'system', label: t('settings.nav.system'), icon: <SettingsIcon /> },
   ];
   // Advanced — entries that open a dedicated surface rather than an in-dialog
@@ -2534,6 +2537,7 @@ export function SettingsDialog({
               {panel === 'mcp' && <McpPanel />}
               {panel === 'mcpServers' && <McpServersPanel />}
               {panel === 'tools' && <ToolsPanel />}
+              {panel === 'sandboxes' && <SandboxesPanel />}
               {panel === 'users' && <UsersPanel currentUser={auth?.username} />}
               {panel === 'system' && <SystemPanel />}
             </div>

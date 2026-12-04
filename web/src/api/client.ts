@@ -2107,6 +2107,75 @@ export const fetchMcpServerTools = (id: string) =>
 export const setMcpDisabledTools = (id: string, disabled: string[]) =>
   postJSON(`/api/mcp/servers/${encodeURIComponent(id)}/tools`, { disabled }, 'PATCH');
 
+/* ── Sandboxes: storage per user and project (routes/sandbox_admin_routes.py) ── */
+
+export interface SandboxAccountRow {
+  account: string;
+  kind: 'user' | 'project';
+  label: string;
+  /** per-account mode: running, exited, none; shared mode: shared */
+  state?: string;
+  usage_bytes?: number | null;
+  quota_bytes: number;
+}
+
+export interface SandboxOverview {
+  enabled: boolean;
+  mode?: 'per-account' | 'shared';
+  accounts: SandboxAccountRow[];
+  default_mb: number;
+  per_account_mb: Record<string, number>;
+}
+
+export interface SandboxWorkspace {
+  id: string;
+  name: string;
+  orphaned: boolean;
+  bytes: number;
+  files: number;
+  modified: number;
+}
+
+export interface SandboxStorage extends SandboxAccountRow {
+  usage_bytes: number;
+  workspaces: SandboxWorkspace[];
+}
+
+export interface SandboxFiles {
+  workspace: string;
+  files: Array<{ path: string; bytes: number; modified: number }>;
+  truncated: boolean;
+}
+
+const sbx = (account: string) => `/api/admin/sandboxes/${encodeURIComponent(account)}`;
+
+export const fetchSandboxOverview = () => getJSON<SandboxOverview>('/api/admin/sandboxes');
+
+export const fetchSandboxStorage = (account: string) => getJSON<SandboxStorage>(`${sbx(account)}/storage`);
+
+export const fetchSandboxFiles = (account: string, workspace: string) =>
+  getJSON<SandboxFiles>(`${sbx(account)}/files?workspace=${encodeURIComponent(workspace)}`);
+
+export const sandboxDownloadUrl = (account: string, workspace: string, path: string) =>
+  `${sbx(account)}/download?workspace=${encodeURIComponent(workspace)}&path=${encodeURIComponent(path)}`;
+
+export const sandboxZipUrl = (account: string, workspace?: string) =>
+  `${sbx(account)}/zip${workspace ? `?workspace=${encodeURIComponent(workspace)}` : ''}`;
+
+export const deleteSandboxStorage = (account: string, workspace?: string, path?: string) => {
+  const q = new URLSearchParams();
+  if (workspace) q.set('workspace', workspace);
+  if (path) q.set('path', path);
+  const qs = q.toString();
+  return postJSON(`${sbx(account)}/storage${qs ? `?${qs}` : ''}`, undefined, 'DELETE');
+};
+
+export const setSandboxQuota = (account: string, mb: number | null) =>
+  postJSON(`${sbx(account)}/quota`, { mb }, 'PUT');
+
+export const setSandboxDefaultQuota = (mb: number) =>
+  postJSON('/api/admin/sandboxes/settings', { default_mb: mb }, 'PUT');
+
 /* ── Subagent types (data/agents/*.md, src/agent_types.py) ── */
 
 export interface AgentTypeFile {

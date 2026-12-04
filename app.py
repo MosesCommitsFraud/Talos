@@ -707,6 +707,11 @@ from routes.monitoring_routes import setup_monitoring_routes
 
 app.include_router(setup_monitoring_routes())
 
+# Admin view of the code sandboxes: storage, files, limits per account
+from routes.sandbox_admin_routes import setup_sandbox_admin_routes
+
+app.include_router(setup_sandbox_admin_routes(auth_manager, session_manager))
+
 # Subagent types defined as Markdown files (src/agent_types.py)
 from routes.agent_types_routes import setup_agent_types_routes
 
