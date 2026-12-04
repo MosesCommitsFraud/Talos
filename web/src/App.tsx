@@ -19,6 +19,7 @@ import { CustomizeWorkspace } from './components/pages/CustomizeWorkspace';
 import { CreateProjectDialog } from './components/CreateProjectDialog';
 import { UsersWorkspace } from './components/users/UsersWorkspace';
 import { ModelTestWorkspace } from './components/modeltest/ModelTestWorkspace';
+import { MonitoringWorkspace } from './components/monitoring/MonitoringWorkspace';
 import { TicketsWorkspace } from './components/tickets/TicketsWorkspace';
 import { TicketDialog } from './components/tickets/TicketDialog';
 import { MemoriesWorkspace } from './components/memories/MemoriesWorkspace';
@@ -131,6 +132,8 @@ export default function App() {
               <CustomizeWorkspace />
             ) : view === 'modeltest' ? (
               <ModelTestWorkspace />
+            ) : view === 'monitoring' ? (
+              <MonitoringWorkspace />
             ) : (
               // One positioning box for chat + panels, so a full-screen preview
               // can cover exactly the chat column and leave the sidebar alone.

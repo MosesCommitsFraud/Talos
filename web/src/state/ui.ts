@@ -10,7 +10,7 @@ import type { ArtifactSelection } from '@/api/types';
  *  admin support-ticket workspace (`#/tickets`), `memories` in the admin page for
  *  the model's notes on the databases (`#/memories`), and `projects` / `artifacts`
  *  / `customize` in the three pages the sidebar's primary nav opens. */
-export type AppView = 'chat' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest';
+export type AppView = 'chat' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring';
 
 export interface PreviewFile {
   sessionId: string;
@@ -35,7 +35,7 @@ function viewFromHash(): AppView {
   // (`#/rag/<id>`, `#/rag/global`) to deep-link one base, and all of them still
   // resolve to the `rag` view.
   const slug = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest'
+  return slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring'
     ? slug
     : 'chat';
 }

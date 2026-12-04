@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActivityIcon,
   ArchiveIcon,
   ArrowLeftIcon,
   BrainIcon,
@@ -1011,6 +1012,9 @@ function AccountMenu({
                 </MenuItem>
                 <MenuItem onSelect={() => setView('modeltest')}>
                   <FlaskConicalIcon /> {t('sidebar.menu.modelTest')}
+                </MenuItem>
+                <MenuItem onSelect={() => setView('monitoring')}>
+                  <ActivityIcon /> {t('sidebar.menu.monitoring')}
                 </MenuItem>
                 <MenuItem onSelect={() => setView('tickets')}>
                   <TicketIcon /> {t('sidebar.menu.tickets')}

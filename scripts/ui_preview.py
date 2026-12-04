@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ui_preview_modeltest as _mock_modeltest  # noqa: E402
+import ui_preview_monitoring as _mock_monitoring  # noqa: E402
 
 STATIC = ROOT / "static"
 # New React UI bundle — served at "/" when built (mirrors app.py's strangler
@@ -3290,6 +3291,14 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def _modeltest_request(self, method: str) -> bool:
         parsed = urlparse(self.path)
+        if parsed.path.startswith(_mock_monitoring.BASE):
+            if method != "GET":
+                self._read_body()
+            status, payload = _mock_monitoring.handle(
+                method, parsed.path, parse_qs(parsed.query), {}
+            )
+            self._send_json(payload, status)
+            return True
         if not parsed.path.startswith(_mock_modeltest.BASE):
             return False
         body = self._read_body() if method != "GET" else b""
