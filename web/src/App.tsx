@@ -18,6 +18,7 @@ import { ArtifactsWorkspace } from './components/pages/ArtifactsWorkspace';
 import { CustomizeWorkspace } from './components/pages/CustomizeWorkspace';
 import { CreateProjectDialog } from './components/CreateProjectDialog';
 import { UsersWorkspace } from './components/users/UsersWorkspace';
+import { ModelTestWorkspace } from './components/modeltest/ModelTestWorkspace';
 import { TicketsWorkspace } from './components/tickets/TicketsWorkspace';
 import { TicketDialog } from './components/tickets/TicketDialog';
 import { MemoriesWorkspace } from './components/memories/MemoriesWorkspace';
@@ -128,6 +129,8 @@ export default function App() {
               <ArtifactsWorkspace />
             ) : view === 'customize' ? (
               <CustomizeWorkspace />
+            ) : view === 'modeltest' ? (
+              <ModelTestWorkspace />
             ) : (
               // One positioning box for chat + panels, so a full-screen preview
               // can cover exactly the chat column and leave the sidebar alone.

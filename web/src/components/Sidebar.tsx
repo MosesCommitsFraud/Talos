@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
   DatabaseIcon,
   EllipsisIcon,
+  FlaskConicalIcon,
   FolderIcon,
   FolderMinusIcon,
   GaugeIcon,
@@ -1007,6 +1008,9 @@ function AccountMenu({
                 </MenuItem>
                 <MenuItem onSelect={() => setView('memories')}>
                   <BrainIcon /> {t('memories.title')}
+                </MenuItem>
+                <MenuItem onSelect={() => setView('modeltest')}>
+                  <FlaskConicalIcon /> {t('sidebar.menu.modelTest')}
                 </MenuItem>
                 <MenuItem onSelect={() => setView('tickets')}>
                   <TicketIcon /> {t('sidebar.menu.tickets')}

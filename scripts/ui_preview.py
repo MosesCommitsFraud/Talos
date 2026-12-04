@@ -26,6 +26,9 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 # The inline-UI routes reuse the real CSP/tile helpers (stdlib-only module).
 sys.path.insert(0, str(ROOT))
+
+import ui_preview_modeltest as _mock_modeltest  # noqa: E402
+
 STATIC = ROOT / "static"
 # New React UI bundle — served at "/" when built (mirrors app.py's strangler
 # routing: new UI at /, legacy at /legacy).
@@ -3285,10 +3288,23 @@ class PreviewHandler(BaseHTTPRequestHandler):
         status, payload = _project_api(method, urlparse(self.path).path, data)
         self._send_json(payload, status)
 
+    def _modeltest_request(self, method: str) -> bool:
+        parsed = urlparse(self.path)
+        if not parsed.path.startswith(_mock_modeltest.BASE):
+            return False
+        body = self._read_body() if method != "GET" else b""
+        content_type = self.headers.get("Content-Type", "")
+        data = json.loads(body or b"{}") if "json" in content_type else {}
+        status, payload = _mock_modeltest.handle(method, parsed.path, parse_qs(parsed.query), data)
+        self._send_json(payload, status)
+        return True
+
     def do_OPTIONS(self):
         self._send(204, b"")
 
     def do_GET(self):
+        if self._modeltest_request("GET"):
+            return
         if urlparse(self.path).path.startswith("/api/projects"):
             self._project_request("GET")
             return
@@ -3960,6 +3976,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self._serve_file(STATIC / path.lstrip("/"))
 
     def do_POST(self):
+        if self._modeltest_request("POST"):
+            return
         if urlparse(self.path).path.startswith("/api/projects"):
             self._project_request("POST")
             return
@@ -4456,6 +4474,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self._send_json({"error": "not found"}, 404)
 
     def do_PUT(self):
+        if self._modeltest_request("PUT"):
+            return
         body = self._read_body()
         path = urlparse(self.path).path
         if path == "/api/prefs/memories_enabled":
@@ -4592,6 +4612,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": True})
 
     def do_DELETE(self):
+        if self._modeltest_request("DELETE"):
+            return
         if urlparse(self.path).path.startswith("/api/projects"):
             self._project_request("DELETE")
             return

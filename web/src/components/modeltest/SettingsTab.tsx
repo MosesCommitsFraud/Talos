@@ -1,0 +1,276 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ExternalLinkIcon, LogInIcon, LogOutIcon, PlugZapIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  cancelClaudeLogin,
+  fetchClaudeStatus,
+  fetchConfig,
+  removeClaudeToken,
+  saveClaudeToken,
+  saveConfig,
+  sendClaudeCode,
+  startClaudeLogin,
+  testClaude,
+  type Config,
+  type ConfigSchema,
+  type Grade,
+} from '@/api/modeltest';
+import { Button } from '../ui/button';
+import { Field, FormGrid, Input, Switch } from '../ui/misc';
+import { Select } from '../ui/select';
+import { toastText } from '../ui/toast';
+
+export const GRADE_KEYS: (keyof Grade)[] = [
+  'solved',
+  'score',
+  'completeness',
+  'expected_tools_used',
+  'hallucination',
+  'rule_violations',
+  'loop',
+  'skill_followed',
+  'rag_source_found',
+  'rag_citations_correct',
+  'rag_coverage',
+  'maf_correct',
+  'note',
+];
+
+const LIMIT_KEYS = [
+  'runs',
+  'turn_timeout_min',
+  'question_timeout_min',
+  'run_max_hours',
+  'pause_between_turns_s',
+  'pause_between_questions_s',
+  'grade_timeout_min',
+  'limit_max_wait_min',
+];
+
+/** Number fields for the time limits, shared with the start dialog. */
+export function LimitFields({
+  schema,
+  values,
+  onChange,
+}: {
+  schema: ConfigSchema;
+  values: Config;
+  onChange: (key: string, value: number | string | boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <FormGrid>
+      {LIMIT_KEYS.filter((k) => schema.numbers[k]).map((k) => (
+        <Field key={k} label={t(`modelTest.fields.${k}`)} hint={`${schema.numbers[k].min}–${schema.numbers[k].max}`}>
+          <Input
+            type="number"
+            min={schema.numbers[k].min}
+            max={schema.numbers[k].max}
+            value={String(values[k] ?? schema.numbers[k].default)}
+            onChange={(e) => onChange(k, Number(e.target.value))}
+          />
+        </Field>
+      ))}
+      <Field label={t('modelTest.fields.reasoning_effort')}>
+        <Select
+          value={String(values.reasoning_effort ?? 'low')}
+          onChange={(v) => onChange('reasoning_effort', v)}
+          options={(schema.choices.reasoning_effort?.options ?? []).map((o) => ({ value: o, label: o }))}
+        />
+      </Field>
+    </FormGrid>
+  );
+}
+
+/** Claude sign-in for the grader, grader options and time limits. */
+export function SettingsTab() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data: config } = useQuery({ queryKey: ['modeltest-config'], queryFn: fetchConfig });
+  const [draft, setDraft] = useState<Config>({});
+  useEffect(() => {
+    if (config) setDraft(config.values);
+  }, [config]);
+  const save = useMutation({
+    mutationFn: () => saveConfig(draft),
+    onSuccess: (r) => {
+      qc.setQueryData(['modeltest-config'], r);
+      toastText(t('modelTest.settings.saved'));
+    },
+    onError: (e: Error) => toastText(e.message, 'error'),
+  });
+  const set = (k: string, v: number | string | boolean) => setDraft((prev) => ({ ...prev, [k]: v }));
+  return (
+    <div className="space-y-8">
+      <ClaudeCard model={String(draft.grader_model ?? 'opus')} />
+      {config && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.grader')}</h2>
+          </div>
+          <FormGrid>
+            <Field label={t('modelTest.settings.graderModel')}>
+              <Select
+                value={String(draft.grader_model ?? 'opus')}
+                onChange={(v) => set('grader_model', v)}
+                options={(config.schema.choices.grader_model?.options ?? []).map((o) => ({ value: o, label: o }))}
+              />
+            </Field>
+            <Field label={t('modelTest.settings.graderEffort')}>
+              <Select
+                value={String(draft.grader_effort ?? 'medium')}
+                onChange={(v) => set('grader_effort', v)}
+                options={(config.schema.choices.grader_effort?.options ?? []).map((o) => ({ value: o, label: o }))}
+              />
+            </Field>
+          </FormGrid>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={!!draft.grader_enabled} onCheckedChange={(v) => set('grader_enabled', v)} />
+            {t('modelTest.settings.graderEnabled')}
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <Switch checked={!!draft.grader_web_check} onCheckedChange={(v) => set('grader_web_check', v)} />
+            <span>
+              {t('modelTest.settings.webCheck')}
+              <span className="block text-xs text-muted-foreground">{t('modelTest.settings.webCheckHint')}</span>
+            </span>
+          </label>
+          <div>
+            <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.limits')}</h2>
+            <p className="text-sm text-muted-foreground">{t('modelTest.settings.limitsHint')}</p>
+          </div>
+          <LimitFields schema={config.schema} values={draft} onChange={set} />
+          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+            {t('common.save')}
+          </Button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ClaudeCard({ model }: { model: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data: status } = useQuery({
+    queryKey: ['modeltest-claude'],
+    queryFn: fetchClaudeStatus,
+    refetchInterval: (q) => (['starting', 'waiting_code', 'checking'].includes(q.state.data?.login.state ?? '') ? 2000 : false),
+  });
+  const [code, setCode] = useState('');
+  const [token, setToken] = useState('');
+  const refresh = () => qc.invalidateQueries({ queryKey: ['modeltest-claude'] });
+  const onError = (e: Error) => {
+    toastText(e.message, 'error');
+    refresh();
+  };
+  const login = useMutation({ mutationFn: startClaudeLogin, onSuccess: refresh, onError });
+  const send = useMutation({
+    mutationFn: () => sendClaudeCode(code),
+    onSuccess: (s) => {
+      setCode('');
+      refresh();
+      if (s.state === 'done') toastText(t('modelTest.settings.signedIn'));
+      else if (s.state === 'failed') toastText(s.error || t('modelTest.settings.loginFailed'), 'error');
+    },
+    onError,
+  });
+  const cancel = useMutation({ mutationFn: cancelClaudeLogin, onSuccess: refresh });
+  const paste = useMutation({
+    mutationFn: () => saveClaudeToken(token),
+    onSuccess: () => {
+      setToken('');
+      refresh();
+      toastText(t('modelTest.settings.signedIn'));
+    },
+    onError,
+  });
+  const logout = useMutation({ mutationFn: removeClaudeToken, onSuccess: refresh });
+  const test = useMutation({
+    mutationFn: () => testClaude(model),
+    onSuccess: (r) => toastText(t('modelTest.settings.testOk', { reply: r.reply, model: r.model })),
+    onError: (e: Error) => toastText(e.message, 'error'),
+  });
+
+  const signedIn = !!status?.token.present;
+  const loginState = status?.login.state ?? 'idle';
+  const info = status?.status as Record<string, unknown> | undefined;
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <div>
+        <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.claude')}</h2>
+        <p className="text-sm text-muted-foreground">{t('modelTest.settings.claudeHint')}</p>
+      </div>
+      {status && !status.cli && <p className="text-sm text-destructive-foreground">{t('modelTest.settings.cliMissing')}</p>}
+      <p className="text-sm">
+        {signedIn ? (
+          <>
+            <span className="font-medium text-success">{t('modelTest.settings.signedIn')}</span>
+            {info && (info.email || info.subscriptionType) ? (
+              <span className="text-muted-foreground">
+                {' '}
+                · {[info.email, info.subscriptionType, info.orgName].filter(Boolean).join(' · ')}
+              </span>
+            ) : null}
+            {status?.token.source && <span className="text-muted-foreground"> · {status.token.source}</span>}
+          </>
+        ) : (
+          <span className="text-muted-foreground">{t('modelTest.settings.notSignedIn')}</span>
+        )}
+      </p>
+
+      {loginState === 'waiting_code' || loginState === 'checking' ? (
+        <div className="space-y-2 rounded-lg bg-foreground/[0.03] p-3 text-sm">
+          <p>{t('modelTest.settings.openLink')}</p>
+          {status?.login.url && (
+            <a href={status.login.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 break-all text-primary underline">
+              <ExternalLinkIcon className="size-4 shrink-0" /> {t('modelTest.settings.linkLabel')}
+            </a>
+          )}
+          <Field label={t('modelTest.settings.codeLabel')}>
+            <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
+          </Field>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => send.mutate()} disabled={!code.trim() || send.isPending || loginState === 'checking'}>
+              {t('modelTest.settings.sendCode')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => cancel.mutate()}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => login.mutate()} disabled={login.isPending}>
+            <LogInIcon className="size-4" /> {signedIn ? t('modelTest.settings.signInAgain') : t('modelTest.settings.signIn')}
+          </Button>
+          {signedIn && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => test.mutate()} disabled={test.isPending}>
+                <PlugZapIcon className="size-4" /> {t('modelTest.settings.test')}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => logout.mutate()}>
+                <LogOutIcon className="size-4" /> {t('modelTest.settings.signOut')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {loginState === 'failed' && status?.login.error && (
+        <p className="text-sm text-destructive-foreground">{status.login.error}</p>
+      )}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted-foreground">{t('modelTest.settings.pasteToken')}</summary>
+        <p className="mt-2 text-muted-foreground">{t('modelTest.settings.pasteTokenHint')}</p>
+        <div className="mt-2 flex gap-2">
+          <Input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="sk-ant-oat01-…" autoComplete="off" />
+          <Button size="sm" variant="outline" onClick={() => paste.mutate()} disabled={!token.trim()}>
+            {t('common.save')}
+          </Button>
+        </div>
+      </details>
+      <p className="text-xs text-muted-foreground">{t('modelTest.settings.notice')}</p>
+    </section>
+  );
+}
