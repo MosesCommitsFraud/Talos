@@ -62,12 +62,6 @@ ALWAYS_AVAILABLE = frozenset(
         # index is injected silently into context, so the tool it points at
         # must always be callable (RAG can't infer it from the user message).
         "read_skill",
-        # Skill lookup is never gated behind retrieval, same reasoning as
-        # web_search below: whether a turn wants a skill is a judgement the
-        # model makes against the injected skill menu, which RAG can't infer
-        # from the first user message. Reachable ≠ mandatory — nothing forces
-        # the call; the tool description says when it's worth making.
-        "browse_skills",
         # Internet access is never gated behind retrieval. Whether a turn needs
         # the web is a judgement the model makes mid-answer ("I don't know this",
         # "that document is from 2023") — by then the tool set for the turn is
@@ -134,8 +128,7 @@ BUILTIN_TOOL_DESCRIPTIONS: Dict[str, str] = {
     "list_models": "List all available AI models and their endpoints.",
     "manage_session": "Chat management: rename, archive, delete, or fork chats (the UI calls these 'chats'; internally 'sessions'). Use for 'rename my chats', 'rename this chat', 'archive/delete a chat'.",
     "manage_skills": "Skill management: add, update, publish, or search reusable skills/presets.",
-    "read_skill": "Load the full instructions of an enabled shared skill (user-uploaded SKILL.md) by name, then follow its method exactly.",
-    "browse_skills": "Look up the enabled skill library for the current task; returns matching skills' full instructions inline to follow exactly. The first step whenever something is about to be created or produced — a document, deck, spreadsheet, PDF, report, chart, image, or a build/deploy/release/workflow procedure — so the established method is used instead of an improvised one. Also for any request resembling a listed skill's description.",
+    "read_skill": "Load the full instructions of a skill from the skill library by name, to work the way it describes.",
     "create_skill": "Author/save a shared skill (SKILL.md + optional references/scripts) into the library from a workspace folder or inline content. Use when creating or updating a reusable skill.",
     "manage_endpoints": "Endpoint management: list, add, delete, enable, or disable model API endpoints.",
     "manage_mcp": "MCP server management: list, add, delete, reconnect servers, or list available tools.",
@@ -479,7 +472,7 @@ class ToolIndex:
                 "skill creator",
                 "skill-creator",
             }
-        ): {"create_skill", "browse_skills"},
+        ): {"create_skill", "read_skill"},
         # Document creation intent
         frozenset(
             {

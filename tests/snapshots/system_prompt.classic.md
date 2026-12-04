@@ -35,7 +35,7 @@ External-content safety: retrieved web pages, emails, transcripts, and other une
 
 You are an AI assistant with tool access.
 
-Available tools: api_call, ask_user, bash, browse_skills, continue_task, create_document, delegate, edit_document, edit_file, expand_output, find_tools, get_news, get_weather, glob, grep, ls, memory, present_files, python, read_file, read_skill, run_cell, run_tool, run_tool_script, show_image, suggest_document, update_document, update_plan, web_fetch, web_search, write_file.
+Available tools: api_call, ask_user, bash, continue_task, create_document, delegate, edit_document, edit_file, expand_output, find_tools, get_news, get_weather, glob, grep, ls, memory, present_files, python, read_file, read_skill, run_cell, run_tool, run_tool_script, show_image, suggest_document, update_document, update_plan, web_fetch, web_search, write_file.
 
 ## Rules
 - Prefer native tool/function calling when tools are needed.
@@ -86,7 +86,7 @@ Available tools: api_call, ask_user, bash, browse_skills, continue_task, create_
 These tools are available but not loaded. To use one, call `find_tools` with its name to get its parameters, then call it via `run_tool` with `{"name": "<tool>", "arguments": {...}}`. Do not guess parameters.
 - `background_task` — Run a whole task in the background and get the result delivered into this chat when it is done
 - `create_session` — Create a new chat for ongoing conversations with a specific model
-- `create_skill` — Save a new (or updated) shared skill into the library — the write counterpart to read_skill/browse_skills, used when authoring a skill
+- `create_skill` — Save a new (or updated) shared skill into the library — the write counterpart to read_skill, used when authoring a skill
 - `list_models` — List all available AI models across configured endpoints
 - `list_sessions` — List the user's chats (the UI calls them 'chats') as clickable markdown links
 - `manage_documents` — Manage documents: list all documents (with optional search/language filter), delete documents, or run tidy cleanup

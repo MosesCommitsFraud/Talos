@@ -1530,7 +1530,7 @@ FUNCTION_TOOL_SCHEMAS = [
             "name": "create_skill",
             "description": (
                 "Save a new (or updated) shared skill into the library — the write "
-                "counterpart to read_skill/browse_skills, used when authoring a "
+                "counterpart to read_skill, used when authoring a "
                 "skill. Normally you first build a folder in the workspace holding "
                 "SKILL.md (YAML frontmatter with name + description, then the body) "
                 "plus any references/scripts, then call this with source_dir set to "
@@ -1557,37 +1557,12 @@ FUNCTION_TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
-            "name": "browse_skills",
-            "description": (
-                "Review the user's enabled skill library for the current task. "
-                "Returns the list of available skills and, for any that fit the "
-                "request, their full step-by-step instructions inline. Call this "
-                "at the START of a task when skills are available, then follow any "
-                "returned skill's method exactly."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "description": "The user's task in a few words, used to pick matching skills.",
-                    },
-                },
-                "required": [],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "read_skill",
             "description": (
-                "Load the full instructions of an enabled skill from the shared "
-                "skill library. The skills available to you (name + description) "
-                "are listed in your context. When the user's request matches a "
-                "skill's description, call this FIRST to load its method, then "
-                "follow that method exactly as written — no deviating, no "
-                "substituting your own approach."
+                "Load the full instructions of a skill from your skill library, which "
+                "is listed (name and description) in your context. When a request "
+                "falls under a skill's description, load it before you start: it "
+                "carries the established method, format and pitfalls for that work."
             ),
             "parameters": {
                 "type": "object",

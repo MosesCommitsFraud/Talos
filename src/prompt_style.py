@@ -155,16 +155,10 @@ LEAN_TOOL_DESCRIPTIONS: Dict[str, str] = {
         "`description` that names its trade-off. Not for confirming destructive "
         "actions that have their own confirmation flow."
     ),
-    "browse_skills": (
-        "Look through the user's enabled skill library for the current task. Returns "
-        "the available skills and, for those that fit, their full instructions. "
-        "Useful at the start of work a skill may cover; then work the way the skill "
-        "describes."
-    ),
     "read_skill": (
-        "Load the full instructions of an enabled skill by name; the skills (name and "
-        "description) are listed in your context. When a request matches a skill, "
-        "load it before you start and work the way it describes."
+        "Load the full instructions of a skill by name; your skill library (name and "
+        "description of each skill) is listed in your context. When a request falls "
+        "under a skill, load it before you start and work the way it describes."
     ),
 }
 

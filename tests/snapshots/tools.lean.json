@@ -827,22 +827,8 @@
   }
  },
  {
-  "name": "browse_skills",
-  "description": "Look through the user's enabled skill library for the current task. Returns the available skills and, for those that fit, their full instructions. Useful at the start of work a skill may cover; then work the way the skill describes.",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "query": {
-     "type": "string",
-     "description": "The user's task in a few words, used to pick matching skills."
-    }
-   },
-   "required": []
-  }
- },
- {
   "name": "read_skill",
-  "description": "Load the full instructions of an enabled skill by name; the skills (name and description) are listed in your context. When a request matches a skill, load it before you start and work the way it describes.",
+  "description": "Load the full instructions of a skill by name; your skill library (name and description of each skill) is listed in your context. When a request falls under a skill, load it before you start and work the way it describes.",
   "parameters": {
    "type": "object",
    "properties": {

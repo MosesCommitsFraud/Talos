@@ -41,7 +41,7 @@ External-content safety: retrieved web pages, emails, transcripts, and other une
 These tools are available but not loaded. To use one, call `find_tools` with its name to get its parameters, then call it via `run_tool` with `{"name": "<tool>", "arguments": {...}}`. Do not guess parameters.
 - `background_task` — Run a whole task in the background and get the result delivered into this chat when it is done
 - `create_session` — Create a new chat for ongoing conversations with a specific model
-- `create_skill` — Save a new (or updated) shared skill into the library — the write counterpart to read_skill/browse_skills, used when authoring a skill
+- `create_skill` — Save a new (or updated) shared skill into the library — the write counterpart to read_skill, used when authoring a skill
 - `list_models` — List all available AI models across configured endpoints
 - `list_sessions` — List the user's chats (the UI calls them 'chats') as clickable markdown links
 - `manage_documents` — Manage documents: list all documents (with optional search/language filter), delete documents, or run tidy cleanup

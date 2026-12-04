@@ -74,9 +74,11 @@ RESEARCH_TOOLS = frozenset(
     }
 )
 # Research plus the chat's sandbox: files and one-shot Python/bash. Not the
-# persistent kernel (run_cell) — parallel subagents would share its state.
+# persistent kernel (run_cell) — parallel subagents would share its state. And
+# the skill library: a worker that builds a DOCX needs the docx skill as much
+# as the main assistant does.
 WORKER_TOOLS = RESEARCH_TOOLS | frozenset(
-    {"python", "bash", "read_file", "write_file", "edit_file", "ls", "glob", "grep"}
+    {"python", "bash", "read_file", "write_file", "edit_file", "ls", "glob", "grep", "read_skill"}
 )
 AGENT_TYPES: Dict[str, frozenset] = {"research": RESEARCH_TOOLS, "worker": WORKER_TOOLS}
 # Kept for callers that only know the original read-only set.
@@ -321,9 +323,18 @@ def parse_tasks(content: Any) -> List[Dict[str, str]]:
     return out
 
 
-def _first_message(task: Dict[str, str], job_id: str, background: bool, deep: bool = False) -> str:
-    """Shared head (cacheable) → type head → citation rule → the assignment."""
+def _first_message(
+    task: Dict[str, str],
+    job_id: str,
+    background: bool,
+    deep: bool = False,
+    skill_menu: str = "",
+) -> str:
+    """Shared head (cacheable) → type head → skill library (workers) → citation
+    rule → the assignment."""
     parts = [_BASE, _TYPE_HEAD[task["type"]]]
+    if task["type"] == "worker" and skill_menu:
+        parts.append("\n" + skill_menu + "\n\n")
     if deep:
         from src.deep_research import SUBAGENT_HEAD
 
@@ -457,7 +468,9 @@ async def _run_one(run: _Run, ctx: Dict[str, Any]) -> int:
             headers=target.get("headers"),
             context_length=target.get("context_length") or 0,
             max_rounds=max_rounds,
-            max_tokens=ctx.get("max_tokens") or 4096,
+            # The chat's own output budget; 0 = none, the server's limit applies.
+            # A fixed 4096 cut off workers writing longer text into files.
+            max_tokens=int(ctx.get("max_tokens") or 0),
             session_id=ctx.get("session_id"),
             disabled_tools=set(ctx.get("disabled_tools") or ()),
             owner=ctx.get("owner"),
@@ -697,6 +710,12 @@ async def run_tasks(
     targets = await asyncio.to_thread(_targets, ctx, [t["model"] for t in tasks])
     group = f"g{int(time.time() * 1000)}"
     runs: List[_Run] = []
+    worker_skill_menu = ""
+    if any(t["type"] == "worker" for t in tasks):
+        from src.skill_menu import menu_entries, menu_text, skills_enabled_for
+
+        if skills_enabled_for(ctx.get("owner")):
+            worker_skill_menu = menu_text(menu_entries(ctx.get("owner")))
     for task in tasks:
         target = targets[task["model"]]
         rec = _launch(
@@ -709,7 +728,13 @@ async def run_tasks(
             # subagent model is configured.
             {"model_size": target["size"], "model": target["model"]},
         )
-        message = _first_message(task, rec["id"], background, bool(ctx.get("deep_research")))
+        message = _first_message(
+            task,
+            rec["id"],
+            background,
+            bool(ctx.get("deep_research")),
+            skill_menu=worker_skill_menu if task["type"] == "worker" else "",
+        )
         runs.append(
             _Run(rec, task["title"], task["type"], [{"role": "user", "content": message}], target)
         )

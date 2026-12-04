@@ -313,7 +313,6 @@ Generate an image. Line 1 = description, line 2 = model name, line 3 = WxH (e.g.
     "manage_session": "- ```manage_session``` — Rename, archive, delete, fork, switch, or `list` chats (the UI calls them 'chats'; 'session' is internal). Line 1 = action (list/switch/rename/archive/unarchive/delete/important/unimportant/truncate/fork), Line 2 = exact chat id from `list_sessions` (or `current` where supported). For delete/archive/truncate, always list first and reuse the exact id; never invent placeholder ids. `switch`/`open` returns a clickable anchor link the user can tap to open the chat — use for \"open my X chat\".",
     "manage_skills": '- ```manage_skills``` — Skill registry (SKILL.md format). Args (JSON): {"action": "list|view|view_ref|search|add|edit|patch|publish|delete", ...}. `list` returns the index of available skills (published + drafts); `view name=foo` fetches the full SKILL.md; `view_ref name=foo path=...` loads a reference file under the skill directory. For `add`, provide an explicit kebab-case `name` and only report the exact returned name, because storage may normalize or dedupe it. Use this BEFORE doing domain work — there may already be a procedure (published or draft) that prescribes the correct steps.',
     "create_skill": '- ```create_skill``` — Save a new/updated shared skill into the library (write counterpart to read_skill). Args (JSON): {"source_dir": "<workspace folder with SKILL.md + references/scripts>"} to package a folder you built, OR {"content": "<full SKILL.md>"} for a one-file skill. Use when authoring a skill: build the SKILL.md (frontmatter name + description, then body) and any scripts in a workspace folder first, then call this to store it. Admin-only, and the saved skill stays switched OFF until an admin enables it in Settings → Skills.',
-    "browse_skills": "- ```browse_skills``` — Look up your enabled skill library for the current task. Optional content = the user's task in a few words. Returns the list of skills plus, for any that fit, their full instructions inline. **Whenever you are about to CREATE or PRODUCE something — a document, deck, spreadsheet, PDF, report, chart, image, a build/deploy/release run, any multi-step procedure — make this your first step, before you write a line of it.** A matching skill carries the method, format and pitfalls you would otherwise have to guess at, so this is the difference between the established way and an improvised one; follow what it returns EXACTLY. Skip it only for pure conversation, a quick factual answer, or a request no listed skill is related to.",
     "read_skill": "- ```read_skill``` — Load the full instructions of a skill from the shared skill library. Line 1 = the exact skill name from the skills list in your context; optional line 2 = a bundled file path inside the skill (e.g. references/details.md) once the loaded skill refers to one. When the user's request matches a listed skill's description, call this before starting the work (name only — it also lists bundled files and puts the skill's scripts on disk in the workspace under skills/<name>/), then follow the loaded method EXACTLY as written — do not deviate from or reorder its procedure.",
     "manage_endpoints": '- ```manage_endpoints``` — Add, remove, or configure AI model API endpoints. Args (JSON): {"action": "list|add|delete|enable|disable", ...}. Use when user wants to add a new AI provider.',
     "manage_mcp": '- ```manage_mcp``` — Manage MCP (Model Context Protocol) tool servers — external tools that extend your capabilities. Args (JSON): {"action": "list|add|delete|reconnect|list_tools", ...}',
@@ -865,20 +864,8 @@ def _build_system_prompt(
         cache_key = ("catalog", catalog, _ov_sig, _prompt_style.prompt_style())
     if _cached_base_prompt and _cached_base_prompt_key == cache_key and not active_document:
         agent_prompt = _cached_base_prompt
-        # Skill index is user-editable (name + description), so it must never
-        # live in the trusted system role and is NOT cached. Always recompute
-        # when the cache hits.
-        _, _skill_index_block = _build_base_prompt(
-            disabled_tools,
-            mcp_mgr,
-            needs_admin,
-            relevant_tools,
-            mcp_disabled_map=mcp_disabled_map,
-            compact=compact,
-            catalog=catalog,
-        )
     else:
-        agent_prompt, _skill_index_block = _build_base_prompt(
+        agent_prompt = _build_base_prompt(
             disabled_tools,
             mcp_mgr,
             needs_admin,
@@ -923,9 +910,6 @@ def _build_system_prompt(
     # massive tool-description system prompt.
     _doc_message = None
     _selection_message = None
-    # Matched-skills block: keep this as a separate user-role context message so
-    # it can be trimmed independently from the stable system/tool prompt.
-    _skills_message = None
     if active_document:
         set_active_document(active_document.id)
         # Branch on whether the active doc is a form-backed PDF (via the
@@ -1099,109 +1083,9 @@ def _build_system_prompt(
             ]
         _selection_message["_protected"] = True
 
-    # Inject relevant skills based on the user's last message. The
-    # SkillsManager does a Jaccard token-match over published skills'
-    # name + description + when_to_use + procedure, returning the top
-    # few.
-    try:
-        last_user = _extract_last_user_message(messages)
-        # Respect the user's skills-enabled toggle (mirrors memory_enabled).
-        # When off, don't inject relevant skills into the prompt.
-        _skills_on = True
-        _prefs = {}
-        try:
-            from routes.prefs_routes import _load_for_user as _load_prefs
-
-            _prefs = _load_prefs(owner) or {}
-            _skills_on = _prefs.get("skills_enabled", True)
-        except Exception:
-            pass
-        if last_user and _skills_on:
-            from services.memory.skills import SkillsManager
-            from src.constants import DATA_DIR
-
-            sm = SkillsManager(DATA_DIR)
-            # Brain → Skills settings → "Auto-approve skills" toggle +
-            # confidence threshold. Approve OFF → published-only (no draft
-            # passes). Approve ON → drafts at/above the chosen confidence
-            # (0 = "All"). Falls back to the global default setting.
-            if not _prefs.get("auto_approve_skills", True):
-                _skill_min_conf = 2.0  # nothing draft clears it → published only
-            else:
-                try:
-                    _skill_min_conf = float(
-                        _prefs.get(
-                            "skill_min_confidence",
-                            get_setting("skill_autosave_min_confidence", 0.85),
-                        )
-                    )
-                except (TypeError, ValueError):
-                    _skill_min_conf = 0.85
-            try:
-                _skill_max_injected = int(
-                    _prefs.get("skill_max_injected", get_setting("skill_max_injected", 3))
-                )
-            except (TypeError, ValueError):
-                _skill_max_injected = 3
-            _skill_max_injected = max(0, min(12, _skill_max_injected))
-            relevant_skills = (
-                sm.get_relevant_skills(
-                    last_user,
-                    skills=sm.load(owner=owner),
-                    threshold=0.25,
-                    max_items=_skill_max_injected,
-                    min_confidence=_skill_min_conf,
-                    # Injected as "a procedure proven to work" — only skills a
-                    # human published qualify for that framing.
-                    published_only=True,
-                )
-                if _skill_max_injected > 0
-                else []
-            )
-            lines = [""]
-            if relevant_skills:
-                # Bump the "uses" counter on every skill we actually surface
-                # to the agent — otherwise every skill shows "0 times" no
-                # matter how often it's been matched and applied.
-                for _sk in relevant_skills:
-                    try:
-                        sm.record_use(_sk.get("name", ""), owner=owner)
-                    except Exception:
-                        pass
-                lines.append("## Relevant skills for this request")
-                lines.append(
-                    "These skills are matched to your current request. Each is a "
-                    "procedure proven to work. Follow them step by step. To see "
-                    "the full SKILL.md (more detail, pitfalls, verification "
-                    "steps), call `manage_skills` with action='view' and the "
-                    "skill name."
-                )
-                for sk in relevant_skills:
-                    lines.append(f"\n### {sk.get('name', '?')}")
-                    if sk.get("description"):
-                        lines.append(sk["description"])
-                    if sk.get("when_to_use"):
-                        lines.append(f"_When to use:_ {sk['when_to_use']}")
-                    proc = sk.get("procedure") or []
-                    if proc:
-                        lines.append("Procedure:")
-                        for i, step in enumerate(proc, 1):
-                            lines.append(f"  {i}. {step}")
-                    pitfalls = sk.get("pitfalls") or []
-                    if pitfalls:
-                        lines.append("Pitfalls: " + "; ".join(pitfalls))
-            # Keep user-editable skill details out of the large stable system
-            # prompt. They remain normal working context close to the request and
-            # can be trimmed independently. Include the one-line skill index too.
-            if relevant_skills or _skill_index_block:
-                _skills_text = "\n".join(lines)
-                if _skill_index_block:
-                    _skills_text = _skill_index_block + "\n\n" + _skills_text
-                _skills_message = untrusted_context_message("skills", _skills_text)
-            else:
-                _skills_message = None
-    except Exception as _sk_err:
-        logger.debug(f"skill injection failed (non-fatal): {_sk_err}")
+    # Skills are not matched or pasted in here any more: the skill library is
+    # one list in the conversation's preface (src/skill_menu.py), and the model
+    # loads a skill with read_skill when it decides the work calls for one.
 
     agent_msg = {"role": "system", "content": agent_prompt}
     insert_idx = 0
@@ -1232,8 +1116,6 @@ def _build_system_prompt(
 
     # Insert the document message right before the last user message so it's
     # close to the user's request and survives context trimming independently.
-    # Same treatment for the matched-skills block — user-editable skill
-    # content must never be in the system role (see _skills_message above).
     last_user_idx = len(merged) - 1
     for i in range(len(merged) - 1, -1, -1):
         if merged[i].get("role") == "user":
@@ -1247,9 +1129,6 @@ def _build_system_prompt(
         last_user_idx += 1  # the document message is now at last_user_idx
     if _selection_message:
         merged.insert(last_user_idx, _selection_message)
-        last_user_idx += 1
-    if _skills_message:
-        merged.insert(last_user_idx, _skills_message)
 
     return merged, mcp_schemas
 
@@ -1323,42 +1202,6 @@ def _build_base_prompt(
         elif compact:
             agent_prompt = _assemble_prompt(set(TOOL_SECTIONS.keys()), disabled, compact=True)
 
-    # Inject the Level-0 skill index — one line per skill so the agent
-    # knows what canonical procedures exist. Includes published skills
-    # plus drafts. Full SKILL.md fetched on demand via
-    # `manage_skills view name=...`. Gating mirrors index_for: platform
-    # + requires_toolsets + fallback_for_toolsets.
-    #
-    # Skill names and descriptions are user-editable, so return the index as a
-    # separate context message rather than baking it into the cached tool prompt.
-    skill_index_block = ""
-    try:
-        from services.memory.skills import SkillsManager
-        from src.constants import DATA_DIR
-
-        _sm = SkillsManager(DATA_DIR)
-        active_tools = list(set(TOOL_SECTIONS.keys()) - set(disabled or []))
-        skill_idx = _sm.index_for(owner=None, active_toolsets=active_tools)
-        if skill_idx:
-            lines = [
-                "## Available skills",
-                "Procedures the assistant should consult before doing domain work. "
-                "Fetch the full procedure with `manage_skills` action=view name=<name> "
-                "when one looks relevant.",
-            ]
-            by_cat: dict[str, list] = {}
-            for s in skill_idx:
-                by_cat.setdefault(s["category"], []).append(s)
-            for cat in sorted(by_cat):
-                lines.append(f"\n**{cat}**")
-                for s in by_cat[cat]:
-                    badge = " *(draft)*" if s.get("status") == "draft" else ""
-                    lines.append(f"- `{s['name']}` — {s['description']}{badge}")
-            skill_index_block = "\n\n" + "\n".join(lines)
-    except Exception as _e:
-        # Skill index is a soft enhancement — never fail prompt assembly on it.
-        logger.debug(f"Skill-index injection skipped: {_e}")
-
     # Inject integration descriptions
     from src.integrations import get_integrations_prompt
 
@@ -1372,7 +1215,7 @@ def _build_base_prompt(
         if mcp_desc:
             agent_prompt += mcp_desc
 
-    return agent_prompt, skill_index_block
+    return agent_prompt
 
 
 def _resolve_tool_blocks(

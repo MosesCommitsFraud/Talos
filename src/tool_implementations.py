@@ -2001,9 +2001,9 @@ async def do_browse_skills(
     """List the user's enabled skills and, for any that match the task, inline
     their full instructions so the model can follow them immediately.
 
-    This is the forced 'look at your skills' step: the agent loop compels a call
-    to this on the first round of a turn when at least one skill is enabled, so
-    the model can't skip consulting the library. Accepts an optional
+    No longer offered to the model: the skill library is listed in the context
+    (src/skill_menu.py) and loaded with read_skill. Kept so a call from an
+    older conversation or a fenced block still gets an answer. Accepts an optional
     `{"query": "..."}` (the user's task) used to decide which skills to expand.
     For matched skills that ship a bundle (references/scripts), the bundle is
     materialized into the workspace so the model can run those scripts — many
@@ -2095,9 +2095,8 @@ async def do_browse_skills(
 
     if expanded:
         lines.append(
-            "\nOne or more skills fit this task. Their full instructions follow — "
-            "carry out the task by following them EXACTLY, step by step, without "
-            "deviating from or substituting your own method:"
+            "\nOne or more skills fit this task. Their full instructions follow; work "
+            "the way they describe, unless the user asks for something different:"
         )
         lines.append("\n\n".join(expanded))
         if bundle_notes:
@@ -2161,6 +2160,49 @@ BUNDLE_NOT_PLACED = (
 )
 
 
+# Closes every loaded skill. The skill is the established method; the user's
+# own request still decides where they differ.
+LOADED_SKILL_NOTE = (
+    "\n\n[Skill loaded. Work the way it describes, unless the user asks for "
+    "something different. Other skills can be loaded alongside it when the task "
+    "spans several.]"
+)
+
+
+def _read_learned_skill(name: str, path: str, owner: Optional[str]) -> Optional[Dict]:
+    """A learned skill (services/memory/skills.py) by name, or one of its files.
+
+    Learned skills are listed in the same skill library as the shared ones
+    (src/skill_menu.py), so read_skill loads them too: the user's own first,
+    then global ones. None when there is no listed learned skill of that name.
+    """
+    from src.skill_menu import learned_entries
+
+    if name not in {e["name"] for e in learned_entries(owner)}:
+        return None
+    try:
+        from services.memory.skills import SkillsManager
+        from src.constants import DATA_DIR
+
+        sm = SkillsManager(DATA_DIR)
+        for who in [owner, None] if owner else [None]:
+            if path:
+                text = sm.read_skill_reference(name, path, owner=who)
+                if text is not None:
+                    return {"results": f"=== {name} / {path} ===\n{text}"}
+            else:
+                text = sm.read_skill_md(name, owner=who)
+                if text is not None:
+                    sm.record_use(name, owner=who)
+                    return {"results": f"=== SKILL: {name} ===\n{text}" + LOADED_SKILL_NOTE}
+    except Exception as e:
+        logger.warning(f"read_skill: learned skill {name!r} failed: {e}")
+        return {"error": f"Could not load skill {name!r}: {e}", "exit_code": 1}
+    if path:
+        return {"error": f"No file {path!r} in skill {name!r}.", "exit_code": 1}
+    return None
+
+
 async def do_read_skill(
     content: str,
     owner: Optional[str] = None,
@@ -2220,9 +2262,7 @@ async def do_read_skill(
                     if listing
                     else ""
                 )
-                + "\n\n[Instruction: You have now loaded this skill. Follow its method "
-                "EXACTLY as written. Other skills may be loaded alongside it when the "
-                "task spans several.]"
+                + LOADED_SKILL_NOTE
             )
         }
 
@@ -2236,9 +2276,14 @@ async def do_read_skill(
         return {"error": f"Could not load skill: {e}", "exit_code": 1}
 
     if skill is None or skill["name"] not in enabled:
-        available = ", ".join(sorted(enabled)) or "(none)"
+        learned = _read_learned_skill(name, path, owner)
+        if learned is not None:
+            return learned
+        from src.skill_menu import menu_entries
+
+        available = ", ".join(e["name"] for e in menu_entries(owner)) or "(none)"
         return {
-            "error": f"No enabled skill named {name!r}. Enabled skills: {available}",
+            "error": f"No skill named {name!r} in your skill library. Available: {available}",
             "exit_code": 1,
         }
 
@@ -2289,10 +2334,7 @@ async def do_read_skill(
             )
     return {
         "results": (
-            f"=== SKILL: {skill['name']} ===\n{skill['content']}{extra}\n\n"
-            "[Instruction: You have now loaded this skill. Follow its method "
-            "EXACTLY as written, step by step — do not deviate from, reorder, "
-            "or substitute the procedure it prescribes.]"
+            f"=== SKILL: {skill['name']} ===\n{skill['content']}{extra}" + LOADED_SKILL_NOTE
         )
     }
 
