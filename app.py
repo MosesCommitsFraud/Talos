@@ -696,6 +696,11 @@ from routes.admin_usage_routes import setup_admin_usage_routes
 
 app.include_router(setup_admin_usage_routes(auth_manager, session_manager))
 
+# Model test suite: question catalog, unattended test runs, Claude as grader
+from routes.modeltest_routes import setup_modeltest_routes
+
+app.include_router(setup_modeltest_routes())
+
 from routes.skills_routes import setup_skills_routes
 
 app.include_router(setup_skills_routes(skills_manager))
