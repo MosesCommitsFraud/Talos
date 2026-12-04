@@ -9,8 +9,9 @@
 # The sandbox manager (sandbox/manager.py) is the only service with the Docker
 # socket. It starts the sandbox image for an account with fixed limits and
 # nothing else, is reachable only from the app over its own internal network,
-# and requires the key. The sandboxes join sandbox-net like the shared one, each
-# with a daemon key of its own. See docs/backend/sandbox.md.
+# and requires the key. Each sandbox gets an internal network of its own that
+# only it and the app are on, and a daemon key of its own.
+# See docs/backend/sandbox.md.
 #
 # The shared talos-sandbox keeps running (the app depends on it) but is not
 # used for workspaces any more.
@@ -39,6 +40,9 @@ services:
       - TALOS_SANDBOX_MAX=${TALOS_SANDBOX_MAX:-50}
       - TALOS_SANDBOX_IDLE_MINUTES=${TALOS_SANDBOX_IDLE_MINUTES:-0}
       - TALOS_SANDBOX_RUNTIME=${TALOS_SANDBOX_RUNTIME:-}
+      # Every sandbox gets an internal network of its own, cut from this range.
+      - TALOS_SANDBOX_NETWORK_MODE=${TALOS_SANDBOX_NETWORK_MODE:-per-sandbox}
+      - TALOS_SANDBOX_SUBNET_POOL=${TALOS_SANDBOX_SUBNET_POOL:-10.213.0.0/16}
       - TALOS_SANDBOX_APT_PACKAGES=${TALOS_SANDBOX_APT_PACKAGES:-}
       - TALOS_SANDBOX_PIP_PACKAGES=${TALOS_SANDBOX_PIP_PACKAGES:-}
       - TALOS_SANDBOX_NPM_PACKAGES=${TALOS_SANDBOX_NPM_PACKAGES:-}

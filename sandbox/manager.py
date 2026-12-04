@@ -30,7 +30,15 @@ Configuration (environment):
 * ``TALOS_SANDBOX_MANAGER_KEY`` (required): shared with the app. Each sandbox
   daemon gets its own key derived from it, so one sandbox cannot call another.
 * ``TALOS_SANDBOX_IMAGE``: image of the sandboxes; default this container's own.
-* ``TALOS_SANDBOX_NETWORK``: network the sandboxes join; default
+* ``TALOS_SANDBOX_NETWORK_MODE``: ``per-sandbox`` (default) gives every
+  sandbox an internal network of its own that only it and the app are on, so
+  no sandbox can reach another at all; ``shared`` puts them all on one network.
+* ``TALOS_SANDBOX_SUBNET_POOL`` (``10.213.0.0/16``): the address range the
+  per-sandbox networks are cut from (a /28 each). Pick one that is not used in
+  the host's LAN or VPN.
+* ``TALOS_SANDBOX_APP_SERVICE`` (``talos-app``): compose service of the app,
+  which is connected to every sandbox network.
+* ``TALOS_SANDBOX_NETWORK``: the shared network (``shared`` mode); default
   ``<compose project>_sandbox-net``.
 * ``TALOS_SANDBOX_PREFIX``: container/volume name prefix; default ``<project>-sbx``.
 * ``TALOS_SANDBOX_MEM`` (2g), ``TALOS_SANDBOX_CPUS`` (2), ``TALOS_SANDBOX_PIDS`` (512):
@@ -53,6 +61,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -93,6 +102,7 @@ _locks: Dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
 _last_used: Dict[str, float] = {}
 _settings: Dict[str, Any] = {}
+_subnet_lock = threading.Lock()
 
 
 # ---------------------------------------------------------------------------
@@ -154,6 +164,14 @@ def settings() -> Dict[str, Any]:
             "max": int(os.getenv("TALOS_SANDBOX_MAX", "50")),
             "idle": max(0, int(os.getenv("TALOS_SANDBOX_IDLE_MINUTES", "0"))),
             "runtime": os.getenv("TALOS_SANDBOX_RUNTIME", "").strip(),
+            "project": project,
+            "network_mode": (
+                "shared"
+                if os.getenv("TALOS_SANDBOX_NETWORK_MODE", "").strip().lower() == "shared"
+                else "per-sandbox"
+            ),
+            "subnet_pool": os.getenv("TALOS_SANDBOX_SUBNET_POOL", "10.213.0.0/16").strip(),
+            "app_service": os.getenv("TALOS_SANDBOX_APP_SERVICE", "talos-app").strip(),
         }
     )
     if _settings["idle"]:
@@ -182,6 +200,93 @@ def daemon_key(account: str) -> str:
 def _lock_for(account: str) -> threading.Lock:
     with _locks_guard:
         return _locks.setdefault(account, threading.Lock())
+
+
+def network_for(account: str, s: Dict[str, Any]) -> str:
+    """The network an account's sandbox is on: its own, or the shared one."""
+    if s.get("network_mode") == "shared":
+        return s["network"]
+    return f"{container_name(account, s['prefix'])}-net"
+
+
+def _used_subnets(client: httpx.Client) -> List[Any]:
+    resp = client.get("/networks")
+    resp.raise_for_status()
+    nets = []
+    for net in resp.json():
+        for cfg in (net.get("IPAM") or {}).get("Config") or []:
+            try:
+                nets.append(ipaddress.ip_network(cfg.get("Subnet", ""), strict=False))
+            except ValueError:
+                continue
+    return nets
+
+
+def _free_subnet(client: httpx.Client, pool: str) -> str:
+    """A /28 from the pool that overlaps no network Docker has."""
+    used = _used_subnets(client)
+    for candidate in ipaddress.ip_network(pool, strict=False).subnets(new_prefix=28):
+        if not any(candidate.overlaps(u) for u in used):
+            return str(candidate)
+    raise HTTPException(503, "No free address range for another sandbox network.")
+
+
+def _app_containers(client: httpx.Client, s: Dict[str, Any]) -> List[str]:
+    filters = json.dumps(
+        {
+            "label": [
+                f"com.docker.compose.project={s['project']}",
+                f"com.docker.compose.service={s['app_service']}",
+            ]
+        }
+    )
+    resp = client.get("/containers/json", params={"filters": filters})
+    resp.raise_for_status()
+    return [c["Id"] for c in resp.json() if c.get("Id")]
+
+
+def ensure_network(client: httpx.Client, account: str, s: Dict[str, Any]) -> str:
+    """Create the account's network if missing (internal: no route out)."""
+    net = network_for(account, s)
+    if s.get("network_mode") == "shared":
+        return net
+    if client.get(f"/networks/{quote(net, safe='')}").status_code == 200:
+        return net
+    with _subnet_lock:
+        if client.get(f"/networks/{quote(net, safe='')}").status_code == 200:
+            return net
+        resp = client.post(
+            "/networks/create",
+            json={
+                "Name": net,
+                "Driver": "bridge",
+                "Internal": True,
+                "CheckDuplicate": True,
+                "IPAM": {"Config": [{"Subnet": _free_subnet(client, s["subnet_pool"])}]},
+                "Labels": {LABEL_MANAGER: s["prefix"], LABEL_ACCOUNT: account},
+            },
+        )
+        if resp.status_code >= 400:
+            raise HTTPException(502, f"Could not create the sandbox network: {resp.text[:300]}")
+    logger.info("created network %s for %s", net, account)
+    return net
+
+
+def attach_app(client: httpx.Client, net: str, s: Dict[str, Any]) -> None:
+    """Connect the app to the sandbox's network, so it can reach the daemon.
+    Checked on every ensure: a recreated app container starts unconnected."""
+    if s.get("network_mode") == "shared":
+        return
+    resp = client.get(f"/networks/{quote(net, safe='')}")
+    if resp.status_code != 200:
+        return
+    present = set((resp.json().get("Containers") or {}).keys())
+    for app_id in _app_containers(client, s):
+        if app_id in present:
+            continue
+        r = client.post(f"/networks/{quote(net, safe='')}/connect", json={"Container": app_id})
+        if r.status_code >= 400 and "already exists" not in r.text:
+            raise HTTPException(502, f"Could not connect the app to {net}: {r.text[:300]}")
 
 
 def create_config(account: str, s: Dict[str, Any]) -> Dict[str, Any]:
@@ -227,7 +332,7 @@ def create_config(account: str, s: Dict[str, Any]) -> Dict[str, Any]:
             "StartPeriod": 120_000_000_000,
         },
         "HostConfig": host,
-        "NetworkingConfig": {"EndpointsConfig": {s["network"]: {"Aliases": [name]}}},
+        "NetworkingConfig": {"EndpointsConfig": {network_for(account, s): {"Aliases": [name]}}},
     }
 
 
@@ -260,6 +365,7 @@ def ensure(account: str) -> Dict[str, str]:
             running = [c for c in _running(d, s["prefix"]) if c.get("State") == "running"]
             if len(running) >= s["max"]:
                 raise HTTPException(503, "All sandboxes are in use; try again later.")
+            ensure_network(d, account, s)
             resp = d.post(
                 "/containers/create",
                 params={"name": name},
@@ -288,6 +394,7 @@ def ensure(account: str) -> Dict[str, str]:
             if time.monotonic() > deadline:
                 raise HTTPException(504, "The sandbox did not get ready in time.")
             time.sleep(1.0)
+        attach_app(d, network_for(account, s), s)
     _last_used[account] = time.monotonic()
     return {"url": f"http://{name}:{DAEMON_PORT}", "key": daemon_key(account), "name": name}
 
@@ -300,6 +407,16 @@ def remove(account: str, volumes: bool) -> bool:
         found = resp.status_code != 404
         if resp.status_code not in (204, 404):
             raise HTTPException(502, f"Could not remove the sandbox: {resp.text[:300]}")
+        if s.get("network_mode") != "shared":
+            net = network_for(account, s)
+            info = d.get(f"/networks/{quote(net, safe='')}")
+            if info.status_code == 200:
+                for cid in (info.json().get("Containers") or {}).keys():
+                    d.post(
+                        f"/networks/{quote(net, safe='')}/disconnect",
+                        json={"Container": cid, "Force": True},
+                    )
+                d.delete(f"/networks/{quote(net, safe='')}")
         if volumes:
             for suffix in ("home", "state"):
                 d.delete(f"/volumes/{quote(f'{name}-{suffix}', safe='')}")
@@ -408,6 +525,13 @@ def health() -> Dict[str, Any]:
 @app.get("/info")
 def info() -> Dict[str, Any]:
     s = settings()
+    if s.get("network_mode") != "shared":
+        return {
+            "network_mode": "per-sandbox",
+            "subnets": [s["subnet_pool"]],
+            "prefix": s["prefix"],
+            "image": s["image"],
+        }
     subnets: List[str] = []
     try:
         with _docker() as d:
@@ -423,22 +547,44 @@ def info() -> Dict[str, Any]:
     return {"network": s["network"], "subnets": subnets, "prefix": s["prefix"], "image": s["image"]}
 
 
+def _volume_sizes(client: httpx.Client) -> Dict[str, int]:
+    """Volume name -> bytes, as Docker counts them (it walks the volumes, so
+    this takes a moment on a big host)."""
+    try:
+        resp = client.get("/system/df", params={"type": "volume"}, timeout=120.0)
+        resp.raise_for_status()
+    except Exception as e:
+        logger.warning("volume sizes unavailable: %s", e)
+        return {}
+    out = {}
+    for vol in resp.json().get("Volumes") or []:
+        size = (vol.get("UsageData") or {}).get("Size")
+        if isinstance(size, int) and size >= 0:
+            out[vol.get("Name", "")] = size
+    return out
+
+
 @app.get("/sandboxes")
-def list_sandboxes() -> Dict[str, Any]:
+def list_sandboxes(sizes: bool = False) -> Dict[str, Any]:
+    """Every sandbox of this installation, running or not. With sizes=true
+    also the bytes in its home volume, without starting it."""
     s = settings()
     with _docker() as d:
         rows = _running(d, s["prefix"])
-    return {
-        "sandboxes": [
-            {
-                "account": (c.get("Labels") or {}).get(LABEL_ACCOUNT, ""),
-                "name": (c.get("Names") or [""])[0].lstrip("/"),
-                "state": c.get("State"),
-                "status": c.get("Status"),
-            }
-            for c in rows
-        ]
-    }
+        volumes = _volume_sizes(d) if sizes else {}
+    out = []
+    for c in rows:
+        name = (c.get("Names") or [""])[0].lstrip("/")
+        row = {
+            "account": (c.get("Labels") or {}).get(LABEL_ACCOUNT, ""),
+            "name": name,
+            "state": c.get("State"),
+            "status": c.get("Status"),
+        }
+        if sizes:
+            row["home_bytes"] = volumes.get(f"{name}-home")
+        out.append(row)
+    return {"sandboxes": out}
 
 
 @app.post("/sandboxes/cleanup")

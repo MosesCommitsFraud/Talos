@@ -40,6 +40,10 @@ def manager(monkeypatch):
             "max": 2,
             "idle": 0,
             "runtime": "",
+            "project": "app",
+            "network_mode": "per-sandbox",
+            "subnet_pool": "10.213.0.0/16",
+            "app_service": "talos-app",
         }
     )
     monkeypatch.setattr(m.time, "sleep", lambda s: None)
@@ -53,6 +57,8 @@ class FakeDocker:
         self.containers = {}
         self.calls = []
         self.image_id = "sha256:new"
+        # name -> {"subnet": str, "containers": set}
+        self.networks = {"app_default": {"subnet": "10.213.0.0/28", "containers": {"app1"}}}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -65,7 +71,42 @@ class FakeDocker:
                 "image": self.image_id,
             }
             return httpx.Response(201, json={"Id": name})
+        if request.method == "GET" and path == "/networks":
+            return httpx.Response(
+                200,
+                json=[
+                    {"Name": n, "IPAM": {"Config": [{"Subnet": v["subnet"]}]}}
+                    for n, v in self.networks.items()
+                ],
+            )
+        if path == "/networks/create":
+            body = json.loads(request.content)
+            self.networks[body["Name"]] = {
+                "subnet": body["IPAM"]["Config"][0]["Subnet"],
+                "containers": set(),
+                "internal": body.get("Internal"),
+            }
+            return httpx.Response(201, json={"Id": body["Name"]})
+        if path.startswith("/networks/"):
+            parts = path.split("/")
+            net = self.networks.get(parts[2])
+            if net is None:
+                return httpx.Response(404)
+            if request.method == "GET":
+                return httpx.Response(200, json={"Containers": {c: {} for c in net["containers"]}})
+            if parts[-1] == "connect":
+                net["containers"].add(json.loads(request.content)["Container"])
+                return httpx.Response(200)
+            if parts[-1] == "disconnect":
+                net["containers"].discard(json.loads(request.content)["Container"])
+                return httpx.Response(200)
+            if request.method == "DELETE":
+                del self.networks[parts[2]]
+                return httpx.Response(204)
         if request.method == "GET" and path == "/containers/json":
+            filters = json.loads(request.url.params.get("filters", "{}"))
+            if any("com.docker.compose.service=" in f for f in filters.get("label", [])):
+                return httpx.Response(200, json=[{"Id": "app1"}])
             return httpx.Response(
                 200,
                 json=[
@@ -142,10 +183,51 @@ def test_the_container_is_locked_down(manager):
     assert host["Memory"] == 2 * 1024**3 and host["PidsLimit"] == 512
     assert "Privileged" not in host and "Binds" not in host
     assert [m["Target"] for m in host["Mounts"]] == ["/home/talos", "/var/lib/talos-sandbox"]
-    assert list(cfg["NetworkingConfig"]["EndpointsConfig"]) == ["app_sandbox-net"]
+    assert list(cfg["NetworkingConfig"]["EndpointsConfig"]) == [
+        manager.container_name("anna", "app-sbx") + "-net"
+    ]
     env = dict(e.split("=", 1) for e in cfg["Env"])
     assert env["TALOS_SANDBOX_KEY"] == manager.daemon_key("anna")
     assert "TALOS_SANDBOX_MANAGER_KEY" not in env
+
+
+def test_each_sandbox_gets_its_own_internal_network_with_the_app_on_it(manager, docker):
+    manager.ensure("anna")
+    manager.ensure("bernd")
+    net_a = manager.container_name("anna", "app-sbx") + "-net"
+    net_b = manager.container_name("bernd", "app-sbx") + "-net"
+    assert docker.networks[net_a]["internal"] and docker.networks[net_b]["internal"]
+    # Different, non-overlapping ranges, none clashing with existing networks.
+    import ipaddress
+
+    a = ipaddress.ip_network(docker.networks[net_a]["subnet"])
+    b = ipaddress.ip_network(docker.networks[net_b]["subnet"])
+    taken = ipaddress.ip_network("10.213.0.0/28")
+    assert not a.overlaps(b) and not a.overlaps(taken) and not b.overlaps(taken)
+    # The app is on both; the sandboxes are not on each other's.
+    assert docker.networks[net_a]["containers"] == {"app1"}
+    assert docker.networks[net_b]["containers"] == {"app1"}
+    cfg_b = docker.containers[manager.container_name("bernd", "app-sbx")]["config"]
+    assert list(cfg_b["NetworkingConfig"]["EndpointsConfig"]) == [net_b]
+
+
+def test_a_recreated_app_is_connected_again(manager, docker):
+    manager.ensure("anna")
+    net = manager.container_name("anna", "app-sbx") + "-net"
+    docker.networks[net]["containers"].clear()
+    manager.ensure("anna")
+    assert docker.networks[net]["containers"] == {"app1"}
+
+
+def test_removing_a_sandbox_removes_its_network(manager, docker):
+    manager.ensure("anna")
+    net = manager.container_name("anna", "app-sbx") + "-net"
+    manager.remove("anna", volumes=True)
+    assert net not in docker.networks
+
+
+def test_info_names_the_whole_pool(manager, docker):
+    assert manager.info()["subnets"] == ["10.213.0.0/16"]
 
 
 def test_ensure_creates_starts_and_reuses(manager, docker):
