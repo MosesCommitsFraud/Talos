@@ -46,6 +46,27 @@ _XML_PARAM_RE = re.compile(
     r'<parameter\s+name=["\'](\w+)["\']>([\s\S]*?)</parameter>',
     re.IGNORECASE,
 )
+# Qwen's own call format (Qwen3-Coder, Qwen3.5 to 3.8, Qwen4), the one the
+# vLLM qwen3_coder/qwen4 parsers read:
+#   <tool_call>
+#   <function=read_file>
+#   <parameter=path>
+#   report.md
+#   </parameter>
+#   </function>
+#   </tool_call>
+# The parser turns it into a native call, but in long contexts the model now and
+# then writes it into the answer text instead (Qwen Code recovers these too,
+# see its xml-tool-call-fallback). Unrecovered, the call never runs and the
+# markup reaches the user.
+_XML_QWEN_FUNCTION_RE = re.compile(
+    r"<function=([\w.-]+)>\s*([\s\S]*?)</function>",
+    re.IGNORECASE,
+)
+_XML_QWEN_PARAM_RE = re.compile(
+    r"<parameter=([\w.-]+)>\n?([\s\S]*?)\n?</parameter>",
+    re.IGNORECASE,
+)
 # Leftover open/close tags after the paired removers have run — a model that
 # writes `<tool_call>` and then emits the call through the native tool_calls
 # field never produces a closing tag, so the literal markup reaches the user.
@@ -443,6 +464,33 @@ def _parse_xml_invoke(inv_match) -> Optional[ToolBlock]:
     return function_call_to_tool_block(tool_name, json.dumps(params))
 
 
+def _qwen_param_value(raw: str):
+    """A parameter value as the qwen3_coder parser would type it: JSON arrays,
+    objects and booleans become values (an `edits` list, `replace_all`), all
+    else stays text, so a path or a number-like string is not reinterpreted."""
+    text = raw.strip("\n")
+    stripped = text.strip()
+    if stripped[:1] in ("[", "{") or stripped in ("true", "false"):
+        try:
+            return json.loads(stripped)
+        except (ValueError, TypeError):
+            pass
+    return text
+
+
+def _parse_qwen_function(fn_match) -> Optional[ToolBlock]:
+    """Parse a <function=tool><parameter=p>…</parameter></function> match through
+    the same converter as native calls (see _parse_xml_invoke)."""
+    tool_name = fn_match.group(1).lower()
+    params = {
+        pm.group(1): _qwen_param_value(pm.group(2))
+        for pm in _XML_QWEN_PARAM_RE.finditer(fn_match.group(2))
+    }
+    from src.tool_schemas import function_call_to_tool_block
+
+    return function_call_to_tool_block(tool_name, json.dumps(params))
+
+
 def _parse_tool_code_block(raw: str) -> Optional[ToolBlock]:
     """Parse a <tool_code>{tool => 'name', args => '...'}</tool_code> block (MiniMax style)."""
     # Extract tool name
@@ -584,6 +632,12 @@ def parse_tool_blocks(text: str, *, allow_exec_fences: bool = True) -> List[Tool
                 block = _parse_xml_invoke(inv)
                 if block:
                     blocks.append(block)
+        # Qwen's <function=name><parameter=p>…, wrapped in <tool_call> or bare
+        if not blocks:
+            for fn in _XML_QWEN_FUNCTION_RE.finditer(text):
+                block = _parse_qwen_function(fn)
+                if block:
+                    blocks.append(block)
 
     # Pattern 4: <tool_code> blocks (MiniMax-M2.5 style)
     if not blocks:
@@ -636,6 +690,7 @@ def strip_tool_blocks(text: str, *, allow_exec_fences: bool = True) -> str:
     cleaned = re.sub(
         r'<invoke\s+name=["\'].*?</invoke>', "", cleaned, flags=re.DOTALL | re.IGNORECASE
     )
+    cleaned = _XML_QWEN_FUNCTION_RE.sub("", cleaned)
     # Orphan <tool_call> / </function_call> tags. The removers above only match
     # balanced pairs, so a model that opens the tag and then emits the call
     # natively (qwen3 does this) leaves the literal tag in the visible answer.
