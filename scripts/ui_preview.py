@@ -3297,6 +3297,18 @@ class PreviewHandler(BaseHTTPRequestHandler):
             status, payload = _mock_monitoring.handle(
                 method, parsed.path, parse_qs(parsed.query), {}
             )
+            if status == "stream":  # Server-Sent Events until the client leaves
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                try:
+                    for chunk in payload:
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass
+                return True
             self._send_json(payload, status)
             return True
         if not parsed.path.startswith(_mock_modeltest.BASE):

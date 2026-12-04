@@ -1,20 +1,24 @@
 """Mock of /api/admin/monitoring/* for scripts/ui_preview.py.
 
 Standard library only, like the rest of the preview. The numbers follow the
-clock: every 2 s each server gets a new point from a random walk, requests
-start and finish, and the vLLM log grows, so the live page moves as it would
-against real servers.
+clock: every second each server gets a new point from a random walk, model
+calls start, write their first token and finish, and the vLLM log grows, so
+the page moves as it would against real servers. ``/stream`` pushes like the
+real one (a complete state, then what is new).
 """
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import time
+import uuid
 
 BASE = "/api/admin/monitoring"
-INTERVAL = 2.0
+INTERVAL = 1.0
 KEEP = 15 * 60
+KEEP_CALLS = 60 * 60
 
 _rng = random.Random(7)
 
@@ -74,6 +78,61 @@ def _walk(prev: float, lo: float, hi: float, step: float) -> float:
     return max(lo, min(hi, prev + _rng.uniform(-step, step)))
 
 
+def _point(s: dict, t: float, last: dict) -> dict:
+    wave = 0.5 + 0.5 * math.sin(t / 120 + s["load"] * 3)
+    running = max(0, round(_walk(last.get("running", 0), 0, 6 * s["load"] * wave + 0.4, 1.0)))
+    is_llm = s["model"] not in ("qwen3-reranker", "qwen3-embed")
+    gen = running * _rng.uniform(18, 28) if running and is_llm else 0.0
+    prompt = running * _rng.uniform(300, 1800) * (1 if is_llm else 3)
+    done = running * _rng.uniform(0.3, 1.2) if running else 0.0
+    kv = (
+        _walk(last.get("kv_usage", 0.05), 0.0, 0.75, 0.03)
+        if running
+        else max(0.0, last.get("kv_usage", 0.05) - 0.03)
+    )
+    busy = 1 + running / 3
+    ttft50 = _rng.uniform(0.3, 0.8) * busy if is_llm else _rng.uniform(0.05, 0.2) * busy
+    tot = _state["totals"][s["root"]]
+    tot["gen"] += gen * INTERVAL
+    tot["prompt"] += prompt * INTERVAL
+    tot["req"] += done / 60
+    return {
+        "t": t,
+        "up": True,
+        "running": float(running),
+        "waiting": float(1 if running > 4 else 0),
+        "kv_usage": kv,
+        "gen_tps": gen,
+        "prompt_tps": prompt,
+        "cached_tps": prompt * _rng.uniform(0.7, 0.95),
+        "req_per_min": done * 2,
+        "fin_stop": done * 1.8,
+        "fin_length": done * 0.2 if is_llm else 0.0,
+        "fin_error": 1.0 if _rng.random() < 0.01 else 0.0,
+        "preempt_per_min": 0.0,
+        "cache_hit_rate": _rng.uniform(0.82, 0.97) if running else None,
+        "ttft": ttft50 * 1.2,
+        "ttft_p50": ttft50,
+        "ttft_p95": ttft50 * _rng.uniform(2.5, 4),
+        "queue": _rng.uniform(0, 0.2) * busy,
+        "queue_p95": _rng.uniform(0.2, 1.5) * busy,
+        "prefill": ttft50 * 0.9,
+        "e2e": ttft50 * 20 if is_llm else ttft50,
+        "e2e_p50": ttft50 * 15 if is_llm else ttft50,
+        "e2e_p95": ttft50 * 60 if is_llm else ttft50 * 3,
+        "decode": ttft50 * 18 if is_llm else 0.0,
+        "itl": _rng.uniform(0.03, 0.06) if is_llm else None,
+        "itl_p95": _rng.uniform(0.06, 0.12) if is_llm else None,
+        "spec_accept": _rng.uniform(0.25, 0.4) if s["spec"] else None,
+        "prompt_len_p50": 40000.0 if is_llm else 900.0,
+        "prompt_len_p95": 160000.0 if is_llm else 1800.0,
+        "gen_len_p50": 900.0 if is_llm else 1.0,
+        "gen_len_p95": 6000.0 if is_llm else 1.0,
+        "window_requests": done * 60,
+        "errors": 0.0,
+    }
+
+
 def _advance() -> None:
     now = time.time()
     if _state["t"] is None:
@@ -83,116 +142,89 @@ def _advance() -> None:
                 "req": 900 * s["load"],
                 "gen": 6e5 * s["load"],
                 "prompt": 6e7 * s["load"],
-                "done": 0.0,
             }
     while _state["t"] + INTERVAL <= now:
         t = _state["t"] + INTERVAL
         _state["t"] = t
         for s in SERVERS:
             pts = _state["points"][s["root"]]
-            last = pts[-1] if pts else {"running": 0, "kv_usage": 0.05, "gen_tps": 0.0}
-            wave = 0.5 + 0.5 * math.sin(t / 120 + s["load"] * 3)
-            running = max(0, round(_walk(last["running"], 0, 6 * s["load"] * wave + 0.4, 1.2)))
-            gen = running * _rng.uniform(18, 28) if running else 0.0
-            if s["model"] in ("qwen3-reranker", "qwen3-embed"):
-                gen = 0.0
-            prompt = running * _rng.uniform(300, 1800) * (3 if not gen else 1)
-            done = running * _rng.uniform(0.3, 1.2) if running else 0.0
-            kv = (
-                _walk(last["kv_usage"], 0.0, 0.75, 0.04)
-                if running
-                else max(0.0, last["kv_usage"] - 0.05)
-            )
-            tot = _state["totals"][s["root"]]
-            tot["gen"] += gen * INTERVAL
-            tot["prompt"] += prompt * INTERVAL
-            tot["req"] += done / 30
-            pts.append(
-                {
-                    "t": t,
-                    "up": True,
-                    "running": float(running),
-                    "waiting": float(1 if running > 4 else 0),
-                    "kv_usage": kv,
-                    "gen_tps": gen,
-                    "prompt_tps": prompt,
-                    "req_per_min": done * 2,
-                    "cache_hit_rate": _rng.uniform(0.82, 0.97) if running else None,
-                    "ttft": _rng.uniform(0.25, 2.5) if running else None,
-                    "itl": _rng.uniform(0.03, 0.06) if gen else None,
-                    "e2e": _rng.uniform(4, 40) if running else None,
-                    "queue": _rng.uniform(0, 0.4) if running else None,
-                    "spec_accept": _rng.uniform(0.25, 0.4) if s["spec"] and gen else None,
-                    "errors": 0.0,
-                }
-            )
+            p = _point(s, t, pts[-1] if pts else {})
+            pts.append(p)
             while pts and pts[0]["t"] < now - KEEP:
                 pts.pop(0)
-            if s["model"] == "inkling-2-mini" and running and _rng.random() < 0.5:
+            if s["model"] == "inkling-2-mini" and p["running"] and _rng.random() < 0.2:
+                stamp = time.strftime("%m-%d %H:%M:%S", time.localtime(t))
                 _state["log"].append(
                     (
                         t,
-                        f"(APIServer pid=1) INFO {time.strftime('%m-%d %H:%M:%S', time.localtime(t))} "
-                        f"[loggers.py:257] Engine 000: Avg prompt throughput: {prompt:.1f} tokens/s, "
-                        f"Avg generation throughput: {gen:.1f} tokens/s, Running: {running} reqs, "
-                        f"Waiting: 0 reqs, GPU KV cache usage: {kv * 100:.1f}%, Prefix cache hit rate: 91.2%",
+                        f"(APIServer pid=1) INFO {stamp} [loggers.py:257] Engine 000: "
+                        f"Avg prompt throughput: {p['prompt_tps']:.1f} tokens/s, "
+                        f"Avg generation throughput: {p['gen_tps']:.1f} tokens/s, "
+                        f"Running: {int(p['running'])} reqs, Waiting: 0 reqs, "
+                        f"GPU KV cache usage: {p['kv_usage'] * 100:.1f}%, "
+                        "Prefix cache hit rate: 91.2%",
                     )
                 )
                 _state["log"].append(
                     (
                         t,
-                        '(APIServer pid=1) INFO:     172.18.0.5:40122 - "POST /v1/chat/completions HTTP/1.1" 200 OK',
+                        "(APIServer pid=1) INFO:     172.18.0.5:40122 - "
+                        '"POST /v1/chat/completions HTTP/1.1" 200 OK',
                     )
                 )
-            if _rng.random() < 0.01:
+            if _rng.random() < 0.004:
                 _state["log"].append(
                     (
                         t,
-                        "(APIServer pid=1) WARNING 12-04 10:12:01 [protocol.py:118] The following fields were present in the request but ignored: {'enable_thinking'}",
+                        "(APIServer pid=1) WARNING 12-04 10:12:01 [protocol.py:118] The following "
+                        "fields were present in the request but ignored: {'enable_thinking'}",
                     )
                 )
         _calls_step(t)
     _state["log"] = _state["log"][-3000:]
 
 
-def _calls_step(t: float) -> None:
-    for c in list(_state["calls"]):
-        if c["phase"] == "waiting" and t - c["started"] > c["ttft"]:
-            c["phase"] = "generating"
-        if c["phase"] == "generating":
-            c["chars"] += int(_rng.uniform(40, 120))
-        if t - c["started"] > c["dur"]:
-            _state["calls"].remove(c)
-            row = _public(c, t)
-            row["status"] = "error" if _rng.random() < 0.03 else "done"
-            row["ended"] = t
-            _state["recent"].insert(0, row)
-    _state["recent"] = [r for r in _state["recent"] if r["ended"] > t - KEEP][:200]
-    if len(_state["calls"]) < 5 and _rng.random() < 0.25:
-        owner = _rng.choice(USERS)
-        main = _rng.random() < 0.7
+def _new_turn(t: float) -> None:
+    owner = _rng.choice(USERS)
+    anon = owner is None and _rng.random() < 0.5
+    turn = uuid.uuid4().hex[:12]
+    rounds = _rng.randint(1, 4)
+    start = t
+    for i in range(rounds):
+        main = i < rounds - 1 or _rng.random() < 0.8
+        ttft = _rng.uniform(0.3, 6) if main else _rng.uniform(0.1, 0.8)
+        dur = ttft + (_rng.uniform(3, 50) if main else _rng.uniform(0.5, 3))
         _state["calls"].append(
             {
                 "id": _state["next_id"],
                 "owner": owner,
-                "anonymous": owner is None and _rng.random() < 0.5,
-                "session_id": "s-demo",
-                "purpose": "chat" if owner else "system",
+                "anonymous": anon,
+                "session_id": "s-" + turn[:6],
+                "purpose": "chat" if owner or anon else "system",
+                "turn": turn,
                 "model": "inkling-2-mini" if main else "qwen3-small",
                 "endpoint": "192.168.10.91:8000" if main else "192.168.10.91:8005",
                 "kind": "stream" if main else "call",
-                "started": t,
-                "phase": "waiting",
-                "ttft": _rng.uniform(0.4, 6),
-                "dur": _rng.uniform(4, 60),
-                "chars": 0,
+                "started": start,
+                "ttft_plan": ttft,
+                "dur": dur,
+                "input": int(_rng.uniform(8000, 120000) if main else _rng.uniform(500, 4000)),
+                "output": int(_rng.uniform(100, 2500) if main else _rng.uniform(5, 80)),
             }
         )
         _state["next_id"] += 1
+        start += dur + _rng.uniform(0.2, 2)
 
 
 def _public(c: dict, now: float) -> dict:
-    gen_time = now - c["started"] - c["ttft"]
+    ended = c.get("ended")
+    at = ended or now
+    first = c["started"] + c["ttft_plan"] if c["kind"] == "stream" else None
+    if first and first > at:
+        first = None
+    gen_time = (at - first) if first else None
+    done = ended is not None
+    out_tokens = c["output"] if done else None
     anon = c["anonymous"]
     return {
         "id": c["id"],
@@ -200,38 +232,78 @@ def _public(c: dict, now: float) -> dict:
         "anonymous": anon,
         "session_id": None if anon else c["session_id"],
         "purpose": c["purpose"],
+        "turn": c["turn"],
         "model": c["model"],
         "endpoint": c["endpoint"],
         "kind": c["kind"],
         "started": c["started"],
-        "elapsed": now - c["started"],
-        "phase": c["phase"],
-        "ttft": c["ttft"] if c["phase"] == "generating" else None,
-        "chars": c["chars"],
-        "chars_per_s": c["chars"] / gen_time
-        if c["phase"] == "generating" and gen_time > 0.5
-        else None,
-        "status": "running",
+        "first_output": first,
+        "ended": ended,
+        "elapsed": at - c["started"],
+        "phase": "generating" if first else "waiting",
+        "ttft": (first - c["started"]) if first else None,
+        "gen_time": gen_time,
+        "chars": int((gen_time or 0) * 80) if c["kind"] == "stream" else c["output"] * 4,
+        "chars_per_s": 80.0 if gen_time and gen_time > 0.5 else None,
+        "input_tokens": c["input"] if done else None,
+        "output_tokens": out_tokens,
+        "cached_tokens": int(c["input"] * 0.9) if done else None,
+        "reasoning_tokens": int(out_tokens * 0.3) if out_tokens and c["kind"] == "stream" else None,
+        "tokens_per_s": (out_tokens / gen_time) if out_tokens and gen_time else None,
+        "status": c.get("status", "running"),
+        "error": c.get("error"),
     }
+
+
+def _calls_step(t: float) -> None:
+    for c in list(_state["calls"]):
+        if c["started"] > t:
+            continue
+        if t - c["started"] > c["dur"]:
+            _state["calls"].remove(c)
+            c["ended"] = c["started"] + c["dur"]
+            if _rng.random() < 0.03:
+                c["status"], c["error"] = "error", "HTTPStatusError: 503 Service Unavailable"
+            else:
+                c["status"] = "done"
+            _state["recent"].insert(0, _public(c, t))
+    _state["recent"] = [r for r in _state["recent"] if r["ended"] > t - KEEP_CALLS][:3000]
+    if len({c["turn"] for c in _state["calls"]}) < 4 and _rng.random() < 0.12:
+        _new_turn(t)
 
 
 def _users(calls: list, recent: list) -> list:
     out: dict = {}
-    for row, running in [(c, True) for c in calls] + [(r, False) for r in recent]:
+    window = time.time() - 15 * 60
+    for row, running in [(c, True) for c in calls] + [
+        (r, False) for r in recent if r["ended"] > window
+    ]:
         key = "(inkognito)" if row["anonymous"] else (row["owner"] or "(system)")
         s = out.setdefault(
-            key, {"user": key, "running": 0, "finished": 0, "errors": 0, "chars": 0, "models": []}
+            key,
+            {
+                "user": key,
+                "running": 0,
+                "finished": 0,
+                "errors": 0,
+                "chars": 0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "models": [],
+            },
         )
         s["running" if running else "finished"] += 1
         s["chars"] += row["chars"]
-        if row.get("status") == "error":
+        s["input_tokens"] += row["input_tokens"] or 0
+        s["output_tokens"] += row["output_tokens"] or 0
+        if row["status"] == "error":
             s["errors"] += 1
         if row["model"] not in s["models"]:
             s["models"].append(row["model"])
     return sorted(out.values(), key=lambda s: (-s["running"], -s["finished"], s["user"]))
 
 
-def _live(since: float | None) -> dict:
+def _live(since: float | None, calls_since: float | None = None, full: bool = True) -> dict:
     _advance()
     now = time.time()
     servers = []
@@ -289,59 +361,75 @@ def _live(since: float | None) -> dict:
             "points": [],
         }
     )
-    calls = [_public(c, now) for c in _state["calls"]]
-    return {
+    calls = [_public(c, now) for c in _state["calls"] if c["started"] <= now]
+    recent = [r for r in _state["recent"] if calls_since is None or r["ended"] > calls_since]
+    state = {
         "now": now,
         "interval": INTERVAL,
+        "last_tick": _state["t"],
         "servers": servers,
         "calls": calls,
         "users": _users(calls, _state["recent"]),
-        "recent": _state["recent"][:50],
-        "prometheus": {"url": "http://192.168.10.91:9090", "source": "detected"},
+        "recent": recent,
         "docker": {"enabled": True},
     }
+    if full:
+        state["prometheus"] = {"url": "http://192.168.10.91:9090", "source": "detected"}
+    return state
 
 
-_RANGES = {"1h": (3600, 15), "6h": (21600, 60), "24h": (86400, 240), "7d": (604800, 1800)}
+def stream(interval: float):
+    """Generator of SSE chunks, like routes/monitoring_routes.py ``/stream``."""
+    since = None
+    calls_since = None
+    first = True
+    while True:
+        state = _live(since, calls_since, full=first)
+        state["full"] = first
+        first = False
+        for s in state["servers"]:
+            for p in s["points"]:
+                since = p["t"] if since is None or p["t"] > since else since
+        if state["recent"]:
+            calls_since = max(r["ended"] for r in state["recent"])
+        yield f"event: state\ndata: {json.dumps(state)}\n\n".encode()
+        time.sleep(max(INTERVAL, interval))
 
 
-def _history(rng: str) -> dict:
-    span, step = _RANGES.get(rng, _RANGES["24h"])
-    end = time.time()
-    start = end - span
-    series: dict = {
-        k: {}
-        for k in ("gen_tps", "prompt_tps", "running", "waiting", "kv_usage", "req_per_min", "ttft")
-    }
-    r = random.Random(rng)
+_RANGES = {"1h": 3600, "6h": 21600, "24h": 86400, "7d": 604800}
+_HIST_KEYS = (
+    "gen_tps prompt_tps cached_tps running waiting kv_usage req_per_min fin_stop fin_length "
+    "fin_error preempt_per_min cache_hit_rate spec_accept ttft ttft_p50 ttft_p95 e2e e2e_p50 "
+    "e2e_p95 queue queue_p95 itl itl_p95 prefill prefill_p95 decode prompt_len_p50 "
+    "prompt_len_p95 gen_len_p50 gen_len_p95"
+).split()
+
+
+def _history(start: float, end: float) -> dict:
+    span = end - start
+    step = max(15, int(math.ceil(span / 300 / 15) * 15))
+    series: dict = {k: {} for k in _HIST_KEYS}
     for s in SERVERS[:1] + SERVERS[2:]:  # qwen3-small is not scraped, as on the Spark
-        pts: dict = {k: [] for k in series}
-        t = start
+        pts: dict = {k: [] for k in _HIST_KEYS}
+        t = math.floor(start / step) * step
         while t <= end:
-            hour = time.localtime(t).tm_hour
-            day = 1.0 if 8 <= hour <= 18 and time.localtime(t).tm_wday < 5 else 0.08
+            lt = time.localtime(t)
+            r = random.Random(int(t) * 7 + len(s["model"]))
+            day = 1.0 if 8 <= lt.tm_hour <= 18 and lt.tm_wday < 5 else 0.08
             busy = max(
                 0.0, day * s["load"] * (0.5 + 0.5 * math.sin(t / 1800)) + r.uniform(-0.1, 0.2)
             )
-            run = round(busy * 3)
-            pts["running"].append([t, float(run)])
-            pts["waiting"].append([t, 1.0 if run > 3 else 0.0])
-            pts["gen_tps"].append(
-                [t, run * r.uniform(15, 25) if s["model"] == "inkling-2-mini" else 0.0]
-            )
-            pts["prompt_tps"].append([t, busy * r.uniform(500, 3000)])
-            pts["kv_usage"].append([t, min(0.9, busy * 0.3)])
-            pts["req_per_min"].append([t, busy * r.uniform(2, 8)])
-            if run:
-                pts["ttft"].append([t, r.uniform(0.3, 3)])
+            p = _point_hist(s, busy, r)
+            for k in _HIST_KEYS:
+                if p.get(k) is not None:
+                    pts[k].append([t, p[k]])
             t += step
-        for k in series:
+        for k in _HIST_KEYS:
             series[k][s["model"]] = pts[k]
     return {
         "available": True,
         "url": "http://192.168.10.91:9090",
         "source": "detected",
-        "range": rng,
         "step": step,
         "start": start,
         "end": end,
@@ -357,6 +445,44 @@ def _history(rng: str) -> dict:
             }
             for j, p in (("vllm-llm", 8000), ("vllm-embed", 8001), ("vllm-reranker", 8002))
         ],
+    }
+
+
+def _point_hist(s: dict, busy: float, r: random.Random) -> dict:
+    run = round(busy * 3)
+    llm = s["model"] == "inkling-2-mini"
+    ttft = (0.4 + busy * 1.5) * r.uniform(0.8, 1.2) if llm else 0.1 + busy * 8
+    return {
+        "running": float(run),
+        "waiting": 1.0 if run > 3 else 0.0,
+        "gen_tps": run * r.uniform(15, 25) if llm else 0.0,
+        "prompt_tps": busy * r.uniform(500, 3000),
+        "cached_tps": busy * r.uniform(400, 2800),
+        "kv_usage": min(0.9, busy * 0.3),
+        "req_per_min": busy * r.uniform(2, 8),
+        "fin_stop": busy * r.uniform(2, 7),
+        "fin_length": busy * r.uniform(0, 1) if llm else 0.0,
+        "fin_error": 0.0,
+        "preempt_per_min": 0.0,
+        "cache_hit_rate": r.uniform(0.85, 0.99) if busy > 0.05 else None,
+        "spec_accept": r.uniform(0.25, 0.5) if s["spec"] else None,
+        "ttft": ttft if run else None,
+        "ttft_p50": ttft * 0.8 if run else None,
+        "ttft_p95": ttft * 3 if run else None,
+        "e2e": ttft * 20 if run else None,
+        "e2e_p50": ttft * 12 if run else None,
+        "e2e_p95": ttft * 50 if run else None,
+        "queue": busy * 0.3 if run else None,
+        "queue_p95": busy * 2 if run else None,
+        "itl": r.uniform(0.03, 0.06) if llm and run else None,
+        "itl_p95": r.uniform(0.07, 0.15) if llm and run else None,
+        "prefill": ttft * 0.9 if run else None,
+        "prefill_p95": ttft * 2.5 if run else None,
+        "decode": ttft * 18 if llm and run else None,
+        "prompt_len_p50": 40000.0 if llm else 900.0,
+        "prompt_len_p95": 180000.0 if llm else 1800.0,
+        "gen_len_p50": 1200.0 if llm else 1.0,
+        "gen_len_p95": 9000.0 if llm else 1.0,
     }
 
 
@@ -378,6 +504,10 @@ _CONTAINERS = [
 ]
 
 
+def _iso(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}Z"
+
+
 def _logs(name: str, tail: int, since: float | None) -> dict:
     _advance()
     if name != "vllm-llm":
@@ -385,24 +515,28 @@ def _logs(name: str, tail: int, since: float | None) -> dict:
     else:
         rows = _state["log"]
     rows = [r for r in rows if since is None or r[0] >= since][-tail:]
-    iso = (
-        lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}Z"
-    )  # noqa: E731
-    return {"container": name, "lines": [{"ts": iso(t), "text": text} for t, text in rows]}
+    return {"container": name, "lines": [{"ts": _iso(t), "text": text} for t, text in rows]}
 
 
 def handle(method: str, path: str, query: dict, data: dict):
-    """Returns (status, payload) for a monitoring route, or None for other paths."""
+    """(status, payload) for a monitoring route, None for other paths.
+    ``/stream`` returns ("stream", generator of bytes)."""
     if not path.startswith(BASE):
         return None
     sub = path[len(BASE) :].strip("/")
     q = {k: v[0] for k, v in query.items()}
+    num = lambda k: float(q[k]) if q.get(k) else None  # noqa: E731
+    if sub == "stream":
+        return "stream", stream(num("interval") or 0.0)
     if sub == "live":
-        return 200, _live(float(q["since"]) if q.get("since") else None)
+        return 200, _live(num("since"), num("calls_since"))
     if sub == "refresh":
         return 200, {"servers": len(SERVERS) + 1}
     if sub == "history":
-        return 200, _history(q.get("range", "24h"))
+        if q.get("start") and q.get("end"):
+            return 200, _history(float(q["start"]), min(float(q["end"]), time.time()))
+        end = time.time()
+        return 200, _history(end - _RANGES.get(q.get("range", "24h"), 86400), end)
     if sub == "containers":
         return 200, {
             "enabled": True,
@@ -422,7 +556,5 @@ def handle(method: str, path: str, query: dict, data: dict):
             ],
         }
     if sub.startswith("logs/"):
-        return 200, _logs(
-            sub[5:], int(q.get("tail", 300)), float(q["since"]) if q.get("since") else None
-        )
+        return 200, _logs(sub[5:], int(q.get("tail", 300)), num("since"))
     return 404, {"detail": "not found"}

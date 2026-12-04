@@ -34,6 +34,8 @@ export interface Point {
   queue?: number | null;
   spec_accept?: number | null;
   errors?: number | null;
+  /** Further rates and percentiles (see components/monitoring/metrics.ts). */
+  [key: string]: number | boolean | null | undefined;
 }
 
 export type Role = 'main' | 'utility' | 'task' | 'research' | 'subagent' | 'vlm' | 'embedding' | 'reranker' | 'asr';
@@ -73,17 +75,26 @@ export interface Call {
   anonymous: boolean;
   session_id: string | null;
   purpose: string;
+  turn: string | null;
   model: string;
   endpoint: string;
   kind: 'call' | 'stream';
   started: number;
+  first_output: number | null;
+  ended: number | null;
   elapsed: number;
   phase: 'waiting' | 'generating';
   ttft: number | null;
+  gen_time: number | null;
   chars: number;
   chars_per_s: number | null;
-  status: string;
-  ended?: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cached_tokens: number | null;
+  reasoning_tokens: number | null;
+  tokens_per_s: number | null;
+  status: 'running' | 'done' | 'error' | 'stopped';
+  error: string | null;
 }
 
 export interface UserLoad {
@@ -92,33 +103,36 @@ export interface UserLoad {
   finished: number;
   errors: number;
   chars: number;
+  input_tokens: number;
+  output_tokens: number;
   models: string[];
 }
 
 export interface Live {
   now: number;
   interval: number;
+  last_tick: number | null;
+  /** Stream only: true for the first, complete state after (re)connecting. */
+  full?: boolean;
   servers: Server[];
   calls: Call[];
   users: UserLoad[];
   recent: Call[];
-  prometheus: { url: string | null; source: 'setting' | 'detected' | null };
+  prometheus?: { url: string | null; source: 'setting' | 'detected' | null };
   docker: { enabled: boolean };
 }
 
 export type Range = '1h' | '6h' | '24h' | '7d';
-export type SeriesKey = 'gen_tps' | 'prompt_tps' | 'running' | 'waiting' | 'kv_usage' | 'req_per_min' | 'ttft';
 
 export interface History {
   available: boolean;
   reason?: string;
   url?: string;
   source?: string;
-  range?: Range;
   step?: number;
   start?: number;
   end?: number;
-  series?: Partial<Record<SeriesKey, Record<string, [number, number][]>>>;
+  series?: Record<string, Record<string, [number, number][]>>;
   errors?: Record<string, string>;
   targets?: { job: string; instance: string; url: string; health: string; last_error: string | null }[];
 }
@@ -140,12 +154,25 @@ export interface LogLine {
   text: string;
 }
 
-export const fetchLive = (since?: number) =>
-  request<Live>(`${BASE}/live${since ? `?since=${since}` : ''}`);
+export const fetchLive = (since?: number, callsSince?: number, interval?: number) => {
+  const q = new URLSearchParams();
+  if (since) q.set('since', String(since));
+  if (callsSince) q.set('calls_since', String(callsSince));
+  if (interval) q.set('interval', String(interval));
+  return request<Live>(`${BASE}/live?${q}`);
+};
+
+/** Server-Sent Events: `state` events, the first one complete. */
+export const streamUrl = (interval: number) => `${BASE}/stream?interval=${interval}`;
 
 export const refreshServers = () => request<{ servers: number }>(`${BASE}/refresh`, { method: 'POST' });
 
-export const fetchHistory = (range: Range) => request<History>(`${BASE}/history?range=${range}`);
+export const fetchHistory = (span: { range: Range } | { start: number; end: number }) =>
+  request<History>(
+    'range' in span
+      ? `${BASE}/history?range=${span.range}`
+      : `${BASE}/history?start=${Math.floor(span.start)}&end=${Math.ceil(span.end)}`,
+  );
 
 export const fetchContainers = () =>
   request<{ enabled: boolean; containers: Container[]; error?: string }>(`${BASE}/containers`);

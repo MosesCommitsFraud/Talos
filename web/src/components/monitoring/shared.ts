@@ -56,6 +56,13 @@ export function useFmt() {
         : Math.abs(v) < 1e6
           ? n(Math.round(v))
           : new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(v),
+    tokens: (v: number | null | undefined) =>
+      v == null
+        ? '–'
+        : Math.abs(v) < 10_000
+          ? n(Math.round(v))
+          : new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(v),
+    rate: (v: number | null | undefined) => (v == null ? '–' : n(v, v < 10 ? 1 : 0)),
     clock: (t: number) => new Date(t * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     clockShort: (t: number) => new Date(t * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }),
     dayTime: (t: number) =>

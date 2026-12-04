@@ -1,13 +1,18 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRightIcon } from 'lucide-react';
 import type { Call, Live, Point, Server } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
+import { Segmented } from '../ui/segmented';
 import { Badge, Empty, Section, StatGrid } from '../users/parts';
-import { LineChart, Sparkline, type Series } from './LineChart';
+import { ChartBoard, type DataFn } from './ChartBoard';
+import { Sparkline } from './LineChart';
 import { ROLE_ORDER, hostOf, serverColor, serverName, useFmt } from './shared';
 
-const WINDOW = 15 * 60;
+
+function num(v: unknown): number | null {
+  return typeof v === 'number' ? v : null;
+}
 
 function sum(servers: Server[], key: keyof Point): number | null {
   let total: number | null = null;
@@ -108,7 +113,9 @@ function ServerTable({ servers }: { servers: Server[] }) {
                     </span>
                     <span className="text-right tabular-nums">{f.tps(now?.gen_tps)}</span>
                     <span className="text-right tabular-nums">{f.tps(now?.prompt_tps)}</span>
-                    <span className="text-right tabular-nums">{f.secs(now?.ttft)}</span>
+                    <span className="text-right tabular-nums" title={t('monitoring.live.ttftHint')}>
+                      {f.secs(now?.ttft_p95 as number | null | undefined)}
+                    </span>
                     <span className="flex justify-end">
                       <Sparkline
                         values={s.points.slice(-120).map((p) => (p.up ? (p.gen_tps ?? null) : null))}
@@ -148,7 +155,11 @@ function ServerDetails({ server: s }: { server: Server }) {
     [t('monitoring.details.tokens'), `${f.compact(tot?.prompt_tokens)} / ${f.compact(tot?.gen_tokens)}`],
     [t('monitoring.details.cacheHits'), `${f.pct(now?.cache_hit_rate)} · ${t('monitoring.details.sinceStart')} ${f.pct(tot?.cache_hit_rate)}`],
     [t('monitoring.details.reqPerMin'), f.tps(now?.req_per_min)],
-    [t('monitoring.details.latency'), `${t('monitoring.live.ttft')} ${f.secs(now?.ttft)} · ITL ${f.secs(now?.itl)} · ${t('monitoring.details.queue')} ${f.secs(now?.queue)} · E2E ${f.secs(now?.e2e)}`],
+    [
+      t('monitoring.details.latency'),
+      `TTFT p50 ${f.secs(num(now?.ttft_p50))} / p95 ${f.secs(num(now?.ttft_p95))} · E2E p50 ${f.secs(num(now?.e2e_p50))} / p95 ${f.secs(num(now?.e2e_p95))} · ${t('monitoring.details.queue')} p95 ${f.secs(num(now?.queue_p95))} · ITL p95 ${f.secs(num(now?.itl_p95))}`,
+    ],
+    [t('monitoring.details.window'), f.int(num(now?.window_requests))],
     [t('monitoring.details.kvSize'), s.kv_cache_tokens ? `${f.compact(s.kv_cache_tokens)} Token` : '–'],
     [t('monitoring.details.preemptions'), f.int(tot?.preemptions)],
   ];
@@ -252,16 +263,25 @@ export function LiveTab({ live }: { live: Live }) {
   const f = useFmt();
   const servers = live.servers.filter((s) => s.status !== 'no_metrics');
   const ok = servers.filter((s) => s.status === 'ok');
-  const end = live.now;
-  const start = end - WINDOW;
-
-  const series = (key: keyof Point): Series[] =>
-    servers.map((s, i) => ({
-      key: s.id,
-      label: serverName(s),
-      color: serverColor(i),
-      points: s.points.map((p) => [p.t, p.up ? ((p[key] as number | null | undefined) ?? null) : null]),
-    }));
+  const [win, setWin] = useState<'5' | '15'>('15');
+  const [zoom, setZoom] = useState<{ start: number; end: number } | null>(null);
+  const end = zoom?.end ?? live.now;
+  const start = zoom?.start ?? live.now - Number(win) * 60;
+  // A server that never answered has nothing to chart; keep it off the legend.
+  const sources = servers
+    .map((s, i) => ({ id: s.id, name: serverName(s), color: serverColor(i), charted: s.points.some((p) => p.up) }))
+    .filter((s) => s.charted);
+  const byId = new Map(servers.map((s) => [s.id, s]));
+  const data: DataFn = useCallback(
+    (metric, id) =>
+      (byId.get(id)?.points ?? []).map((p) => {
+        const v = p[metric];
+        return [p.t, p.up && typeof v === 'number' ? v : null] as [number, number | null];
+      }),
+    // byId is rebuilt from live on every update
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [live],
+  );
 
   const activeUsers = live.users.filter((u) => u.running > 0 && u.user !== '(system)').length;
   const stats = [
@@ -291,20 +311,29 @@ export function LiveTab({ live }: { live: Live }) {
         {servers.length ? <ServerTable servers={servers} /> : <Empty>{t('monitoring.live.noServers')}</Empty>}
       </Section>
 
-      <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
-        <Section title={t('monitoring.charts.genTps')}>
-          <LineChart series={series('gen_tps')} start={start} end={end} format={f.tps} timeFormat={f.clockShort} />
-        </Section>
-        <Section title={t('monitoring.charts.running')}>
-          <LineChart series={series('running')} start={start} end={end} format={f.int} timeFormat={f.clockShort} />
-        </Section>
-        <Section title={t('monitoring.charts.kv')}>
-          <LineChart series={series('kv_usage')} start={start} end={end} format={f.pct} timeFormat={f.clockShort} yMax={1} />
-        </Section>
-        <Section title={t('monitoring.charts.promptTps')}>
-          <LineChart series={series('prompt_tps')} start={start} end={end} format={f.tps} timeFormat={f.clockShort} />
-        </Section>
-      </div>
+      <ChartBoard
+        sources={sources}
+        data={data}
+        domain={{ start, end }}
+        zoomed={!!zoom}
+        timeFormat={f.clock}
+        onZoom={(a, b) => setZoom({ start: a, end: b })}
+        onReset={() => setZoom(null)}
+        toolbar={
+          !zoom && (
+            <Segmented<'5' | '15'>
+              size="sm"
+              value={win}
+              onChange={setWin}
+              label={t('monitoring.history.range')}
+              options={[
+                { value: '5', label: t('monitoring.requests.minutes', { n: 5 }) },
+                { value: '15', label: t('monitoring.requests.minutes', { n: 15 }) },
+              ]}
+            />
+          )
+        }
+      />
 
       <Section title={t('monitoring.live.calls')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
         <CallsTable calls={live.calls} now={live.now} />

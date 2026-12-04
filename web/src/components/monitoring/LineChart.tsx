@@ -7,11 +7,14 @@ export interface Series {
   color: string;
   /** [unix seconds, value]; null leaves a gap (server down, no rate yet). */
   points: Array<[number, number | null]>;
+  /** Dashed line, for a second measure of the same thing (p50 under p95). */
+  dashed?: boolean;
 }
 
-/** Time series as thin lines on hairline gridlines, one color per server.
- *  Hovering shows every series' value at that moment. Sized to its container;
- *  the y axis starts at zero and grows to the largest value (or `yMax`). */
+/** Time series as thin lines on hairline gridlines. Hovering shows every
+ *  series' value at that moment; dragging across the plot zooms into that
+ *  span (`onZoom`), a double click zooms back out (`onReset`). The y axis
+ *  starts at zero and grows to the largest visible value (or `yMax`). */
 export function LineChart({
   series,
   start,
@@ -19,9 +22,11 @@ export function LineChart({
   format,
   timeFormat,
   yMax,
-  height = 140,
+  height = 160,
   className,
   empty,
+  onZoom,
+  onReset,
 }: {
   series: Series[];
   start: number;
@@ -32,10 +37,13 @@ export function LineChart({
   height?: number;
   className?: string;
   empty?: string;
+  onZoom?: (start: number, end: number) => void;
+  onReset?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -47,90 +55,124 @@ export function LineChart({
     return () => ro.disconnect();
   }, []);
 
-  const padL = 44;
+  const padL = 52;
   const padR = 8;
   const padT = 8;
   const padB = 18;
   const w = width - padL - padR;
   const h = height - padT - padB;
+  const span = Math.max(1, end - start);
 
   const max = useMemo(() => {
-    let m = 0;
-    for (const s of series) for (const [, v] of s.points) if (v != null && v > m) m = v;
     if (yMax != null) return yMax;
-    if (m <= 0) return 1;
+    let top = 0;
+    for (const s of series)
+      for (const [t, v] of s.points) if (v != null && t >= start && t <= end && v > top) top = v;
+    if (top <= 0) return 1;
     // Round up to a tidy number so the gridlines carry readable labels.
-    const mag = 10 ** Math.floor(Math.log10(m));
-    const steps = [1, 2, 2.5, 5, 10];
-    return (steps.find((s) => s * mag >= m) ?? 10) * mag;
-  }, [series, yMax]);
+    const mag = 10 ** Math.floor(Math.log10(top));
+    const steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    return (steps.find((s) => s * mag >= top) ?? 10) * mag;
+  }, [series, yMax, start, end]);
 
-  const span = Math.max(1, end - start);
   const x = (t: number) => padL + ((t - start) / span) * w;
   const y = (v: number) => padT + h - (Math.min(v, max) / max) * h;
+  const tAt = (px: number) => start + ((Math.min(Math.max(px, padL), padL + w) - padL) / w) * span;
 
   const paths = series.map((s) => {
     let d = '';
     let open = false;
+    let lone: [number, number] | null = null;
     for (const [t, v] of s.points) {
-      if (v == null || t < start) {
+      if (v == null || t < start || t > end) {
         open = false;
         continue;
       }
       d += `${open ? 'L' : 'M'}${x(t).toFixed(1)},${y(v).toFixed(1)}`;
+      lone = open ? null : [t, v];
       open = true;
     }
-    return { key: s.key, color: s.color, d };
+    return { ...s, d, lone };
   });
 
-  const hasData = series.some((s) => s.points.some(([, v]) => v != null));
+  const hasData = series.some((s) => s.points.some(([t, v]) => v != null && t >= start && t <= end));
 
   // Value of every series at the hovered time: the nearest point not further
   // than a few pixels away, so a gap stays a gap in the tooltip too.
   const tip = useMemo(() => {
     if (hover == null) return null;
-    const rows = series.map((s) => {
+    return series.map((s) => {
       let best: [number, number | null] | null = null;
       for (const p of s.points) {
         if (!best || Math.abs(p[0] - hover) < Math.abs(best[0] - hover)) best = p;
       }
-      const near = best && Math.abs(x(best[0]) - x(hover)) < 12 ? best[1] : null;
-      return { key: s.key, label: s.label, color: s.color, value: near };
+      const near = best && Math.abs(((best[0] - hover) / span) * w) < 14 ? best[1] : null;
+      return { key: s.key, label: s.label, color: s.color, value: near, dashed: s.dashed };
     });
-    return rows;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hover, series, start, end, width]);
+  }, [hover, series, span, w]);
 
-  const grid = [0, 0.5, 1].map((f) => f * max);
-  const ticks = [start, start + span / 2, end];
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
+  const tickCount = width > 500 ? 5 : 3;
+  const ticks = Array.from({ length: tickCount }, (_, i) => start + (span * i) / (tickCount - 1));
+
+  const pxOf = (e: React.MouseEvent) => e.clientX - e.currentTarget.getBoundingClientRect().left;
 
   return (
     <div ref={ref} className={cn('relative w-full select-none', className)}>
       <svg
         width={width}
         height={height}
-        className="block"
-        onMouseMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const px = e.clientX - box.left;
-          if (px < padL || px > padL + w) return setHover(null);
-          setHover(start + ((px - padL) / w) * span);
+        className={cn('block', onZoom && 'cursor-crosshair')}
+        onMouseDown={(e) => {
+          if (!onZoom || e.button !== 0) return;
+          const px = pxOf(e);
+          if (px < padL) return;
+          setDrag({ from: tAt(px), to: tAt(px) });
         }}
-        onMouseLeave={() => setHover(null)}
+        onMouseMove={(e) => {
+          const px = pxOf(e);
+          if (drag) setDrag({ ...drag, to: tAt(px) });
+          if (px < padL || px > padL + w) return setHover(null);
+          setHover(tAt(px));
+        }}
+        onMouseUp={() => {
+          if (drag && onZoom) {
+            const a = Math.min(drag.from, drag.to);
+            const b = Math.max(drag.from, drag.to);
+            // A click is not a zoom: needs a few pixels of drag.
+            if (((b - a) / span) * w > 6) onZoom(a, b);
+          }
+          setDrag(null);
+        }}
+        onMouseLeave={() => {
+          setHover(null);
+          setDrag(null);
+        }}
+        onDoubleClick={() => onReset?.()}
         role="img"
       >
-        {grid.map((g) => (
+        {grid.map((g, i) => (
           <g key={g}>
-            <line x1={padL} x2={padL + w} y1={y(g)} y2={y(g)} stroke="var(--border)" strokeWidth={1} />
-            <text
-              x={padL - 6}
-              y={y(g)}
-              textAnchor="end"
-              dominantBaseline="middle"
-              className="fill-muted-foreground text-[10px] tabular-nums"
-            >
-              {format(g)}
-            </text>
+            <line
+              x1={padL}
+              x2={padL + w}
+              y1={y(g)}
+              y2={y(g)}
+              stroke="var(--border)"
+              strokeWidth={1}
+              strokeDasharray={i === 0 ? undefined : '2 4'}
+            />
+            {i % 2 === 0 && (
+              <text
+                x={padL - 6}
+                y={y(g)}
+                textAnchor="end"
+                dominantBaseline="middle"
+                className="fill-muted-foreground text-[10px] tabular-nums"
+              >
+                {format(g)}
+              </text>
+            )}
           </g>
         ))}
         {ticks.map((t, i) => (
@@ -138,33 +180,62 @@ export function LineChart({
             key={t}
             x={x(t)}
             y={height - 4}
-            textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}
+            textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
             className="fill-muted-foreground text-[10px] tabular-nums"
           >
             {timeFormat(t)}
           </text>
         ))}
-        {paths.map((p) => (
-          <path
-            key={p.key}
-            d={p.d}
-            fill="none"
-            stroke={p.color}
-            strokeWidth={1.75}
-            strokeLinejoin="round"
-            strokeLinecap="round"
+        <clipPath id={`clip-${padL}-${width}-${height}`}>
+          <rect x={padL} y={padT - 2} width={w} height={h + 4} />
+        </clipPath>
+        <g clipPath={`url(#clip-${padL}-${width}-${height})`}>
+          {paths.map((p) => (
+            <g key={p.key}>
+              <path
+                d={p.d}
+                fill="none"
+                stroke={p.color}
+                strokeWidth={1.75}
+                strokeDasharray={p.dashed ? '4 3' : undefined}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              {/* A single point between gaps would be invisible as a line. */}
+              {p.lone && <circle cx={x(p.lone[0])} cy={y(p.lone[1])} r={2} fill={p.color} />}
+            </g>
+          ))}
+        </g>
+        {drag && (
+          <rect
+            x={x(Math.min(drag.from, drag.to))}
+            y={padT}
+            width={Math.abs(x(drag.to) - x(drag.from))}
+            height={h}
+            fill="var(--primary)"
+            fillOpacity={0.12}
+            stroke="var(--primary)"
+            strokeOpacity={0.4}
           />
-        ))}
-        {hover != null && (
-          <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + h} stroke="var(--muted-foreground)" strokeWidth={1} strokeDasharray="2 3" />
+        )}
+        {hover != null && !drag && (
+          <line
+            x1={x(hover)}
+            x2={x(hover)}
+            y1={padT}
+            y2={padT + h}
+            stroke="var(--muted-foreground)"
+            strokeWidth={1}
+            strokeDasharray="2 3"
+          />
         )}
       </svg>
       {!hasData && empty && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center pl-11 text-xs text-muted-foreground">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 text-xs text-muted-foreground">
           {empty}
         </div>
       )}
-      {tip && hover != null && (
+      {tip && hover != null && !drag && (
         <div
           className="pointer-events-none absolute top-1 z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
           style={x(hover) > width / 2 ? { right: width - x(hover) + 8 } : { left: x(hover) + 8 }}
@@ -172,8 +243,11 @@ export function LineChart({
           <div className="mb-0.5 text-[10px] text-muted-foreground tabular-nums">{timeFormat(hover)}</div>
           {tip.map((r) => (
             <div key={r.key} className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: r.color }} />
-              <span className="max-w-40 truncate">{r.label}</span>
+              <span
+                className="h-0.5 w-3 shrink-0 rounded-full"
+                style={{ background: r.dashed ? `repeating-linear-gradient(90deg, ${r.color} 0 3px, transparent 3px 5px)` : r.color }}
+              />
+              <span className="max-w-48 truncate">{r.label}</span>
               <span className="ml-auto pl-3 tabular-nums">{r.value == null ? '–' : format(r.value)}</span>
             </div>
           ))}
@@ -184,7 +258,12 @@ export function LineChart({
 }
 
 /** Tiny line for a table cell: last minutes of one value, no axes. */
-export function Sparkline({ values, color, width = 96, height = 22 }: {
+export function Sparkline({
+  values,
+  color,
+  width = 96,
+  height = 22,
+}: {
   values: Array<number | null>;
   color: string;
   width?: number;
