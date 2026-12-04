@@ -253,15 +253,15 @@ def _login_worker(path: str) -> None:
     import pty
     import select
 
-    env = {
-        **os.environ,
-        **cli_env(token=""),
-        "TERM": "xterm-256color",
-        "COLUMNS": "400",
-        "BROWSER": "/bin/true",
-    }
-    env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
     try:
+        env = {
+            **os.environ,
+            **cli_env(token=""),
+            "TERM": "xterm-256color",
+            "COLUMNS": "400",
+            "BROWSER": "/bin/true",
+        }
+        env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
         pid, fd = pty.fork()
     except OSError as e:
         with _lock:

@@ -306,7 +306,8 @@ def test_token_is_stored_encrypted(token):
 @pytest.mark.skipif(sys.platform == "win32", reason="pseudo-terminals only on Linux/macOS")
 def test_login_in_talos_with_a_fake_cli(token, monkeypatch, tmp_path):
     claude_auth.clear_token()
-    fake = tmp_path / "claude"
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin" / "claude"  # tmp_path/claude is the config dir
     fake.write_text(
         "#!" + sys.executable + "\n"
         "import sys\n"
