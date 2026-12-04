@@ -23,14 +23,18 @@ from urllib.parse import urlparse
 
 import httpx
 
-from src.monitoring import vllm_stats
+from src.monitoring import hub, vllm_stats
 from src.monitoring.prom_text import MetricSet, parse
 
 logger = logging.getLogger(__name__)
 
-INTERVAL = 2.0
-HISTORY_POINTS = 450  # 15 minutes at 2 s
+INTERVAL = 2.0  # default scrape interval while a page is open
+MIN_INTERVAL = 1.0  # fastest a page may ask for ("live")
+MAX_INTERVAL = 60.0
+KEEP_SECONDS = 15 * 60  # chart points kept per server
+WINDOW_SECONDS = 60.0  # percentiles are taken over this sliding window
 IDLE_STOP = 120.0
+_WANT_TTL = 30.0  # an interval request counts this long after its last renewal
 TARGETS_TTL = 60.0
 NO_METRICS_RETRY = 300.0
 
@@ -83,7 +87,9 @@ class _Target:
         self.last_at: Optional[float] = None
         self.last_ok: Optional[float] = None
         self.next_probe = 0.0
-        self.points: Deque[Dict[str, Any]] = deque(maxlen=HISTORY_POINTS)
+        self.points: Deque[Dict[str, Any]] = deque(maxlen=int(KEEP_SECONDS / MIN_INTERVAL) + 10)
+        # Raw scrapes of the last ~90 s, for percentiles over a window.
+        self.raws: Deque[Tuple[float, Dict[str, Any]]] = deque()
 
     def add_role(self, role: str, model: str = "") -> None:
         models = self.roles.setdefault(role, [])
@@ -98,6 +104,25 @@ class Collector:
         self._task: Optional[asyncio.Task] = None
         self._last_wanted = 0.0
         self._client: Optional[httpx.AsyncClient] = None
+        self._wants: Dict[str, Tuple[float, float]] = {}  # viewer -> (interval, renewed at)
+        self.last_tick: Optional[float] = None
+
+    @property
+    def interval(self) -> float:
+        """The fastest interval any open page asked for in the last 30 s."""
+        now = time.time()
+        for key in [k for k, (_, at) in self._wants.items() if now - at > _WANT_TTL]:
+            self._wants.pop(key, None)
+        if not self._wants:
+            return INTERVAL
+        return max(MIN_INTERVAL, min(i for i, _ in self._wants.values()))
+
+    def want_interval(self, viewer: str, seconds: float) -> None:
+        seconds = max(MIN_INTERVAL, min(MAX_INTERVAL, float(seconds or INTERVAL)))
+        self._wants[viewer] = (seconds, time.time())
+
+    def drop_viewer(self, viewer: str) -> None:
+        self._wants.pop(viewer, None)
 
     # ── target discovery ──────────────────────────────────────────────────
 
@@ -201,9 +226,20 @@ class Collector:
         raw = vllm_stats.read_raw(ms)
         dt = (now - t.last_at) if t.last_at and t.last_raw else 0.0
         point = vllm_stats.derive(raw, t.last_raw, dt)
+        # Percentiles over the last minute: the oldest kept scrape that is
+        # still inside the window (or the oldest one while it fills up).
+        while t.raws and now - t.raws[0][0] > WINDOW_SECONDS + 30:
+            t.raws.popleft()
+        old = next((r for at, r in t.raws if now - at <= WINDOW_SECONDS), None)
+        if old is None and t.raws:
+            old = t.raws[-1][1]
+        point.update(vllm_stats.window_stats(raw, old))
+        t.raws.append((now, raw))
         point["t"] = now
         point["up"] = True
         t.points.append(point)
+        while t.points and now - t.points[0]["t"] > KEEP_SECONDS:
+            t.points.popleft()
         t.last_raw, t.last_at, t.last_ok = raw, now, now
         t.status, t.error = "ok", None
 
@@ -215,6 +251,8 @@ class Collector:
         await asyncio.gather(
             *(self._scrape(t, now) for t in list(self.targets.values())), return_exceptions=True
         )
+        self.last_tick = now
+        hub.publish("metrics")
 
     async def _loop(self) -> None:
         try:
@@ -224,7 +262,7 @@ class Collector:
                     await self.tick()
                 except Exception as exc:  # never let the loop die on one bad scrape
                     logger.warning("monitoring tick failed: %s", exc)
-                await asyncio.sleep(max(0.2, INTERVAL - (time.time() - started)))
+                await asyncio.sleep(max(0.2, self.interval - (time.time() - started)))
         finally:
             if self._client is not None:
                 await self._client.aclose()

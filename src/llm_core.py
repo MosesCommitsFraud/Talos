@@ -2290,14 +2290,16 @@ async def _stream_llm_impl(
 # ── Monitoring hooks ──────────────────────────────────────────────────────
 # Every model call registers in src.monitoring.inflight while it runs, so the
 # admin monitoring page can show who is using which model right now. Only
-# metadata is recorded (user, model, host, timings, characters streamed).
+# metadata is recorded (user, model, host, timings, token counts, characters
+# streamed), never prompt or answer text.
 
 
 @functools.wraps(_llm_call_impl)
 def llm_call(url: str, model: str, *args, **kwargs) -> str:
     with _inflight.track(url, model, "call") as call:
         out = _llm_call_impl(url, model, *args, **kwargs)
-        call.output(out if isinstance(out, str) else "")
+        # The whole answer arrives at once: no first-token time to report.
+        call.chars = len(out) if isinstance(out, str) else 0
         return out
 
 
@@ -2305,32 +2307,50 @@ def llm_call(url: str, model: str, *args, **kwargs) -> str:
 async def llm_call_async(url: str, model: str, *args, **kwargs) -> str:
     with _inflight.track(url, model, "call") as call:
         out = await _llm_call_async_impl(url, model, *args, **kwargs)
-        call.output(out if isinstance(out, str) else "")
+        call.chars = len(out) if isinstance(out, str) else 0
         return out
+
+
+def _event_payload(chunk: Any) -> Optional[dict]:
+    """The JSON of a `data: {...}` event, None for anything else."""
+    if not isinstance(chunk, str) or not chunk.startswith("data: {"):
+        return None
+    try:
+        payload = json.loads(chunk[len("data:") :].strip())
+    except Exception:
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
 def _delta_text(chunk: Any) -> str:
     """Text of a `data: {"delta": ...}` event, '' for anything else."""
-    if not isinstance(chunk, str) or '"delta"' not in chunk:
-        return ""
-    try:
-        payload = json.loads(chunk.strip()[len("data:") :].strip())
-    except Exception:
-        return ""
-    delta = payload.get("delta") if isinstance(payload, dict) else None
+    payload = _event_payload(chunk) if isinstance(chunk, str) and '"delta"' in chunk else None
+    delta = payload.get("delta") if payload else None
     return delta if isinstance(delta, str) else ""
 
 
 async def stream_llm(url: str, model: str, *args, **kwargs):
     with _inflight.track(url, model, "stream") as call:
+        error: Optional[str] = None
         async for chunk in _stream_llm_impl(url, model, *args, **kwargs):
             if isinstance(chunk, str):
-                # A round that only calls tools streams no text, but its first
-                # tool-call event still ends the wait for the first output.
-                if call.first_output is None and '"type": "tool_call' in chunk:
-                    call.first_output = time.time()
-                call.output(_delta_text(chunk))
+                if '"delta"' in chunk:
+                    call.output(_delta_text(chunk))
+                elif '"type": "tool_call' in chunk:
+                    # A round that only calls tools streams no text, but its
+                    # first tool-call event still ends the wait for output.
+                    call.mark_first_output()
+                elif '"type": "usage"' in chunk:
+                    payload = _event_payload(chunk) or {}
+                    call.usage(payload.get("data") or {})
+                elif chunk.startswith('data: {"error"'):
+                    payload = _event_payload(chunk) or {}
+                    error = str(payload.get("error") or "error")
             yield chunk
+        if error is not None:
+            # The stream reported an upstream error instead of raising.
+            call.status = "error"
+            call.error = error[:300]
 
 
 stream_llm.__doc__ = _stream_llm_impl.__doc__

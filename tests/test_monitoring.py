@@ -166,7 +166,10 @@ def test_stream_llm_wrapper_counts_deltas(monkeypatch):
         yield 'data: {"type": "tool_call_delta", "index": 0}\n\n'
         yield llm_core._stream_delta_event("abc")
         yield llm_core._stream_delta_event("de", thinking=True)
-        yield 'data: {"type": "usage", "usage": {}}\n\n'
+        yield (
+            'data: {"type": "usage", "data": {"input_tokens": 1200, "output_tokens": 40,'
+            ' "cached_tokens": 1000}}\n\n'
+        )
 
     monkeypatch.setattr(llm_core, "_stream_llm_impl", fake_impl)
 
@@ -179,7 +182,48 @@ def test_stream_llm_wrapper_counts_deltas(monkeypatch):
         return out
 
     assert len(asyncio.run(main())) == 4
-    assert inflight.recent()[0]["chars"] == 5
+    row = inflight.recent()[0]
+    assert row["chars"] == 5
+    assert (row["input_tokens"], row["output_tokens"], row["cached_tokens"]) == (1200, 40, 1000)
+    assert row["status"] == "done" and row["ttft"] is not None
+
+
+def test_stream_error_event_marks_the_call_failed(monkeypatch):
+    from src import llm_core
+
+    async def fake_impl(url, model, *args, **kwargs):
+        yield 'data: {"error": "upstream 503: overloaded"}\n\n'
+
+    monkeypatch.setattr(llm_core, "_stream_llm_impl", fake_impl)
+
+    async def main():
+        return [c async for c in llm_core.stream_llm("http://h:8000/v1", "m", [])]
+
+    asyncio.run(main())
+    row = inflight.recent()[0]
+    assert row["status"] == "error" and "503" in row["error"]
+
+
+def test_plain_call_has_no_first_token_time(monkeypatch):
+    from src import llm_core
+
+    monkeypatch.setattr(llm_core, "_llm_call_impl", lambda url, model, *a, **k: "hello")
+    assert llm_core.llm_call("http://h:8000/v1", "m", []) == "hello"
+    row = inflight.recent()[0]
+    assert row["kind"] == "call" and row["ttft"] is None and row["chars"] == 5
+
+
+def test_calls_of_one_turn_share_the_turn_id():
+    def run():
+        inflight.set_request("anna", "s1")
+        for _ in range(2):
+            with inflight.track("http://h:8000", "m", "call"):
+                pass
+
+    contextvars.copy_context().run(run)
+    a, b = inflight.recent()
+    assert a["turn"] and a["turn"] == b["turn"]
+    assert inflight.recent(since=b["ended"]) == [a]
 
 
 # ── Docker logs ───────────────────────────────────────────────────────────
@@ -227,6 +271,7 @@ def test_every_monitoring_route_needs_an_admin(monkeypatch):
     router = monitoring_routes.setup_monitoring_routes()
     calls = {
         "/api/admin/monitoring/live": {},
+        "/api/admin/monitoring/stream": {},
         "/api/admin/monitoring/refresh": {},
         "/api/admin/monitoring/history": {"range": "1h"},
         "/api/admin/monitoring/containers": {},
@@ -238,3 +283,89 @@ def test_every_monitoring_route_needs_an_admin(monkeypatch):
         with pytest.raises(HTTPException) as exc:
             asyncio.run(by_path[path](object(), **kwargs))
         assert exc.value.status_code == 403
+
+
+# ── percentiles and push ──────────────────────────────────────────────────
+
+
+def test_quantile_matches_prometheus_interpolation():
+    buckets = [(0.1, 10.0), (0.5, 60.0), (1.0, 90.0), (float("inf"), 100.0)]
+    assert vllm_stats.quantile(0.5, buckets) == pytest.approx(0.1 + 0.4 * (50 - 10) / 50)
+    assert vllm_stats.quantile(0.95, buckets) == 1.0  # rank in +Inf: last finite bound
+    assert vllm_stats.quantile(0.5, [(1.0, 0.0), (float("inf"), 0.0)]) is None
+
+
+def test_window_stats_use_only_the_window():
+    def raw(counts):
+        les = [0.5, 1.0, 5.0, float("inf")]
+        return {"hist": {"ttft": list(zip(les, counts))}}
+
+    old = raw([100.0, 100.0, 100.0, 100.0])  # 100 fast requests before the window
+    cur = raw([100.0, 100.0, 110.0, 110.0])  # then 10 slow ones
+    stats = vllm_stats.window_stats(cur, old)
+    assert 1.0 < stats["ttft_p50"] <= 5.0
+    restarted = vllm_stats.window_stats(raw([1.0, 1.0, 1.0, 1.0]), old)
+    assert "ttft_p50" not in restarted
+
+
+def test_histograms_are_read_from_a_scrape():
+    text = SCRAPE + "\n".join(
+        f'vllm:time_to_first_token_seconds_bucket{{engine="0",le="{le}",model_name="m"}} {n}'
+        for le, n in (("0.5", 3), ("1.0", 8), ("+Inf", 10))
+    )
+    raw = vllm_stats.read_raw(MetricSet(parse(text)))
+    assert raw["hist"]["ttft"] == [(0.5, 3.0), (1.0, 8.0), (float("inf"), 10.0)]
+
+
+def test_hub_wakes_a_subscriber_from_another_thread():
+    import threading
+
+    from src.monitoring import hub
+
+    async def main():
+        sub = hub.subscribe()
+        try:
+            threading.Thread(target=hub.publish, args=("calls",)).start()
+            return await sub.wait(2.0)
+        finally:
+            hub.unsubscribe(sub)
+
+    assert asyncio.run(main()) == {"calls"}
+
+
+def test_stream_sends_state_then_news(monkeypatch):
+    from routes import monitoring_routes
+    from src.monitoring import hub
+
+    monkeypatch.setattr(monitoring_routes, "require_admin", lambda _r: None)
+
+    async def no_scrape():
+        return None
+
+    async def no_prom():
+        return {"url": None, "source": None}
+
+    monkeypatch.setattr(monitoring_routes.collector, "wanted", no_scrape)
+    monkeypatch.setattr(monitoring_routes, "_prometheus_url", no_prom)
+
+    class FakeRequest:
+        client = None
+
+        async def is_disconnected(self):
+            return False
+
+    router = monitoring_routes.setup_monitoring_routes()
+    endpoint = {r.path: r.endpoint for r in router.routes}["/api/admin/monitoring/stream"]
+
+    async def main():
+        resp = await endpoint(FakeRequest(), interval=0)
+        it = resp.body_iterator
+        first = await it.__anext__()
+        hub.publish("calls")
+        second = await asyncio.wait_for(it.__anext__(), 2.0)
+        await it.aclose()
+        return first, second
+
+    first, second = asyncio.run(main())
+    assert first.startswith("event: state") and '"full": true' in first
+    assert second.startswith("event: state") and '"full": false' in second
