@@ -30,6 +30,15 @@ from src.endpoint_resolver import (
     normalize_base as _normalize_base,
 )
 from src.llm_core import ANTHROPIC_MODELS, _detect_provider, _host_match
+from src.model_capabilities import (
+    cached_measurements,
+    effort_support,
+    parse_model_capabilities,
+    vision_support,
+)
+from src.model_capabilities import (
+    invalidate_records as invalidate_capability_records,
+)
 from src.settings import load_settings as _load_settings
 from src.settings import save_settings as _save_settings
 from src.tls_overrides import llm_verify
@@ -1592,10 +1601,12 @@ def setup_model_routes(model_discovery):
         return result
 
     @router.get("/discover")
-    def discover_local(request: Request):
-        """Scan local network for model servers on common ports."""
+    def discover_local(request: Request, refresh: bool = False):
+        """Model servers on this machine (every port, also in other containers)
+        and on known other hosts, each model described by what it can do.
+        Cached for five minutes; ``refresh`` scans again."""
         require_admin(request)
-        return model_discovery.discover_models()
+        return model_discovery.discover_models(refresh=refresh)
 
     # ---- Admin: model endpoints CRUD ----
 
@@ -1639,6 +1650,14 @@ def setup_model_routes(model_discovery):
                         "ping_error": (ping or {}).get("error") if ping else None,
                         "model_type": getattr(r, "model_type", None) or "llm",
                         "supports_tools": getattr(r, "supports_tools", None),
+                        # Pinned per model in the endpoint editor, and what the
+                        # last probe measured (no probe runs here).
+                        "model_capabilities": parse_model_capabilities(
+                            getattr(r, "model_capabilities", None)
+                        ),
+                        "measured_capabilities": {
+                            m: cached_measurements(build_chat_url(base), m) for m in visible
+                        },
                         "endpoint_kind": kind,
                         "category": category,
                         "model_refresh_mode": _endpoint_refresh_mode(r, kind),
@@ -1955,6 +1974,39 @@ def setup_model_routes(model_discovery):
 
         return StreamingResponse(_stream(), media_type="text/event-stream")
 
+    @router.post("/model-endpoints/{ep_id}/capabilities/measure")
+    def measure_model_capabilities(ep_id: str, request: Request, body: dict = Body(...)):
+        """Measure one model's vision and effort levels now ("Neu messen" in the
+        endpoint editor). Returns the measurement and, separately, what is in
+        effect once pinned values are applied."""
+        require_admin(request)
+        model = str((body or {}).get("model") or "").strip()
+        if not model:
+            raise HTTPException(400, "model is required")
+        db = SessionLocal()
+        try:
+            ep = db.query(ModelEndpoint).filter(ModelEndpoint.id == ep_id).first()
+            if not ep:
+                raise HTTPException(404, "Endpoint not found")
+            base = _normalize_base(ep.base_url)
+            headers = build_headers(ep.api_key, base)
+        finally:
+            db.close()
+        chat_url = build_chat_url(base)
+        vision, vision_source = vision_support(chat_url, model, headers, refresh=True)
+        efforts = effort_support(chat_url, model, headers, refresh=True)
+        return {
+            "model": model,
+            "measured": cached_measurements(chat_url, model),
+            "effective": {
+                "vision": vision,
+                "vision_source": vision_source,
+                "efforts": efforts["efforts"],
+                "effort_default": efforts["default"],
+                "efforts_source": efforts["source"],
+            },
+        }
+
     @router.get("/model-endpoints/{ep_id}/models")
     def list_endpoint_models(
         ep_id: str,
@@ -2197,6 +2249,10 @@ def setup_model_routes(model_discovery):
                 if "pinned_models" in body:
                     _pinned = _normalize_model_ids(body["pinned_models"])
                     ep.pinned_models = json.dumps(_pinned) if _pinned else None
+                if "model_capabilities" in body:
+                    # Replaces the whole map; a model left out goes back to auto.
+                    _caps = parse_model_capabilities(body["model_capabilities"])
+                    ep.model_capabilities = json.dumps(_caps) if _caps else None
                 if "endpoint_kind" in body:
                     ep.endpoint_kind = _normalize_endpoint_kind(body.get("endpoint_kind"))
                 if "model_refresh_mode" in body:
@@ -2234,10 +2290,14 @@ def setup_model_routes(model_discovery):
             db.commit()
             _invalidate_models_cache()
             _local_probe_cache["data"] = None
+            invalidate_capability_records()
             return {
                 "id": ep.id,
                 "is_enabled": ep.is_enabled,
                 "supports_tools": ep.supports_tools,
+                "model_capabilities": parse_model_capabilities(
+                    getattr(ep, "model_capabilities", None)
+                ),
                 "name": ep.name,
                 "model_type": ep.model_type,
                 "base_url": ep.base_url,
