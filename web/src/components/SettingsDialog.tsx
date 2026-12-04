@@ -38,6 +38,8 @@ import {
   fetchAdminModelEndpoints,
   fetchModelEndpointDependents,
   type AdminModelEndpoint,
+  type DiscoveredEndpoint,
+  type DiscoveredModel,
   fetchAssistants,
   createAssistant,
   updateAssistant,
@@ -104,6 +106,8 @@ import { McpServersPanel } from './settings/McpServersPanel';
 import { GitSyncSection } from './settings/GitSyncSection';
 import { ApiTokensSection } from './settings/ApiTokensSection';
 import { MemoryPanel } from './settings/MemoryPanel';
+import { ModelCapabilitiesSection, type CapabilityMap } from './settings/ModelCapabilitiesSection';
+import { effortName } from './EffortPicker';
 
 export type Panel =
   | 'appearance' | 'personalization' | 'memory' | 'shortcuts' | 'account' | 'usage'
@@ -780,6 +784,8 @@ function AddModelsPanel() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['models'] });
     void queryClient.invalidateQueries({ queryKey: ['adminModelEndpoints'] });
+    // Pinned effort levels change what the composer's picker offers.
+    void queryClient.invalidateQueries({ queryKey: ['reasoning-efforts'] });
   };
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
@@ -799,25 +805,24 @@ function AddModelsPanel() {
     await run(() => deleteModelEndpoint(e.id), t('settings.models.endpointDeleted'));
   };
 
-  // "Lokale suchen" scans the known hosts on the usual model-server ports.
-  // Its hits used to be thrown away (only "discovery finished" appeared), so
-  // a second vLLM on another port could never be picked up from here. Keep
-  // the servers that are not configured yet and offer each one for adding.
-  const [found, setFound] = useState<Array<{ base: string; models: string[] }> | null>(null);
+  // "Lokale suchen" finds model servers on this machine without any IP: the
+  // backend scans the Docker host on every port (other containers included)
+  // plus known other hosts, and describes each model — chat or not, images,
+  // effort levels, context length. Servers that are already configured are
+  // left out; the rest can be added with one click.
+  const [found, setFound] = useState<Array<{ base: string; item: DiscoveredEndpoint }> | null>(null);
   const [searching, setSearching] = useState(false);
   const baseOf = (u: string) => u.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
   const discover = async () => {
     setMsg(null);
     setSearching(true);
     try {
-      const data = await discoverEndpoints();
-      const items = Array.isArray((data as { items?: unknown }).items) ? (data as { items: unknown[] }).items : [];
+      const data = await discoverEndpoints(true);
       const known = new Set((endpoints ?? []).map((e) => baseOf(e.base_url)));
       setFound(
-        items
-          .map((raw) => raw as { url?: string; models?: unknown[] })
+        (data.items ?? [])
           .filter((it) => typeof it.url === 'string')
-          .map((it) => ({ base: baseOf(it.url as string), models: (it.models ?? []).map(String) }))
+          .map((it) => ({ base: baseOf(it.url), item: it }))
           .filter((it) => !known.has(it.base)),
       );
     } catch (e) {
@@ -825,6 +830,16 @@ function AddModelsPanel() {
     } finally {
       setSearching(false);
     }
+  };
+  const contextLabel = (n?: number | null) => (n ? `${Math.round(n / 1024)}k` : '');
+  const modelSummary = (m: DiscoveredModel) => {
+    if (m.chat === false) return t('settings.models.found.notChat');
+    const parts: string[] = [];
+    const ctx = contextLabel(m.context_length);
+    if (ctx) parts.push(t('settings.models.found.context', { ctx }));
+    if (m.vision) parts.push(t('settings.models.found.vision'));
+    if (m.efforts?.length) parts.push(m.efforts.map((l) => effortName(t, l)).join('/'));
+    return parts.join(' · ');
   };
 
   return (
@@ -862,26 +877,50 @@ function AddModelsPanel() {
               <p className="text-xs text-muted-foreground">
                 {found.length ? t('settings.models.foundNew', { count: found.length }) : t('settings.models.foundNone')}
               </p>
-              {found.map((it) => (
-                <div key={it.base} className="flex items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm">{it.base}</div>
-                    <div className="truncate text-xs text-muted-foreground">{it.models.join(', ')}</div>
+              {found.map(({ base, item }) => {
+                const infos = item.model_info?.length ? item.model_info : item.models.map((id) => ({ id }) as DiscoveredModel);
+                const chatCapable = infos.some((m) => m.chat !== false);
+                return (
+                  <div key={base} className="flex items-start justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-sm">{base}</span>
+                        {item.server && item.server !== 'unknown' && (
+                          <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
+                            <span className="uppercase tracking-wide">{item.server}</span>
+                            {item.version ? ` ${item.version.split('+')[0]}` : ''}
+                          </span>
+                        )}
+                        {item.own_host && (
+                          <span className="shrink-0 text-[11px] text-muted-foreground">{t('settings.models.found.ownHost')}</span>
+                        )}
+                      </div>
+                      {infos.map((m) => (
+                        <div key={m.id} className="truncate text-xs text-muted-foreground">
+                          <span className="text-foreground/80">{m.id}</span>
+                          {modelSummary(m) && <> · {modelSummary(m)}</>}
+                        </div>
+                      ))}
+                    </div>
+                    {chatCapable ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void run(async () => {
+                            await addModelEndpoint({ baseUrl: base, modelType: 'llm' });
+                            setFound((cur) => (cur ?? []).filter((x) => x.base !== base));
+                          }, t('settings.models.endpointAdded'))
+                        }
+                      >
+                        <PlusIcon /> {t('common.add')}
+                      </Button>
+                    ) : (
+                      <span className="shrink-0 pt-1 text-[11px] text-muted-foreground">{t('settings.models.found.noChatModels')}</span>
+                    )}
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      void run(async () => {
-                        await addModelEndpoint({ baseUrl: it.base, modelType: 'llm' });
-                        setFound((cur) => (cur ?? []).filter((x) => x.base !== it.base));
-                      }, t('settings.models.endpointAdded'))
-                    }
-                  >
-                    <PlusIcon /> {t('common.add')}
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -933,13 +972,19 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
   const [clearKey, setClearKey] = useState(false);
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [caps, setCaps] = useState<CapabilityMap>(endpoint.model_capabilities ?? {});
   const kinds = [{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }];
   if (!kinds.some((k) => k.value === kind)) kinds.push({ value: kind, label: kind });
 
   const save = async () => {
     setErr(''); setSaving(true);
     try {
-      const body: Parameters<typeof updateModelEndpoint>[1] = { name: name.trim(), base_url: baseUrl.trim(), model_type: kind };
+      const body: Parameters<typeof updateModelEndpoint>[1] = {
+        name: name.trim(),
+        base_url: baseUrl.trim(),
+        model_type: kind,
+        model_capabilities: caps,
+      };
       if (clearKey) body.api_key = '';
       else if (apiKey.trim()) body.api_key = apiKey.trim();
       await updateModelEndpoint(endpoint.id, body);
@@ -968,6 +1013,19 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
           <Switch checked={clearKey} onCheckedChange={setClearKey} />
         </Row>
       )}
+      <div className="space-y-2 border-t border-border/60 pt-3">
+        <div className="space-y-0.5">
+          <div className="text-sm text-foreground">{t('settings.models.caps.title')}</div>
+          <p className="text-[13px] leading-snug text-muted-foreground">{t('settings.models.caps.hint')}</p>
+        </div>
+        <ModelCapabilitiesSection
+          endpointId={endpoint.id}
+          models={endpoint.models}
+          value={caps}
+          onChange={setCaps}
+          measured={endpoint.measured_capabilities}
+        />
+      </div>
       {err && <p className="px-1 text-xs text-destructive-foreground">{err}</p>}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>

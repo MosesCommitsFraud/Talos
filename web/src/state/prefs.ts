@@ -10,9 +10,10 @@ export type ChatMode = 'chat' | 'knowledge' | 'sql' | 'full';
 export type LlmLang = 'auto' | Lang;
 /** The working-row animation: the dotted orb, or the original Lottie mark. */
 export type WorkingAnimationStyle = 'orb' | 'legacy';
-/** Qwen3.8 thinking budget, cheapest first. Mirrors the model's
- *  `reasoning_effort` chat-template kwarg. */
-export type ReasoningEffort = 'low' | 'medium' | 'xhigh';
+/** A thinking budget as the model's `reasoning_effort` chat-template kwarg
+ *  names it (low, medium, high, xhigh, …). Which levels exist is measured per
+ *  model; '' means the model's own default. */
+export type ReasoningEffort = string;
 
 /** A sidebar/Projects-page project. `name` is the folder label the server
  *  stores on each member chat; everything else exists only here. */
@@ -22,7 +23,6 @@ export interface Project {
   /** ISO timestamp — the date the project cards show. */
   createdAt?: string;
 }
-export const REASONING_EFFORTS: ReasoningEffort[] = ['low', 'medium', 'xhigh'];
 export type { Lang };
 
 /** Per-surface visibility toggles — the new-UI equivalent of legacy's
@@ -120,7 +120,8 @@ interface PrefsState {
    *  the backend tells vLLM `enable_thinking: false`. Default on. */
   reasoning: boolean;
   /** How long the model may think while reasoning is on. Maps to the
-   *  `reasoning_effort` request flag; ignored when reasoning is off. */
+   *  `reasoning_effort` request flag; ignored when reasoning is off, and by a
+   *  model that doesn't have this level ('' = the model's default). */
   reasoningEffort: ReasoningEffort;
   /** Deep research for the next messages: the main model plans, sends parallel
    *  research subagents, closes gaps and writes a cited report. Maps to the
@@ -210,7 +211,7 @@ export const usePrefs = create<PrefsState>()(
       useDb: true,
       useWeb: true,
       reasoning: true,
-      reasoningEffort: 'medium',
+      reasoningEffort: '',
       deepResearch: false,
       incognito: false,
       micDeviceId: null,

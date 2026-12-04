@@ -4,11 +4,11 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAppSettings, fetchModels } from '@/api/client';
 import { useChat } from '@/state/chat';
-import { REASONING_EFFORTS, usePrefs, type ReasoningEffort } from '@/state/prefs';
+import { usePrefs } from '@/state/prefs';
 import { cn } from '@/lib/utils';
 import { Menu, MenuItem, MenuLabel, MenuPopup, MenuSeparator, MenuSwitch, MenuTrigger, roomyMenuClass } from './ui/menu';
-import { QwenIcon } from './ModelPicker';
-import { useReasoningEfforts } from './EffortPicker';
+import { ModelIcon, iconOf } from './ModelIcon';
+import { activeEffort, effortName, useReasoningEfforts } from './EffortPicker';
 
 function Tick({ on }: { on: boolean }) {
   return <CheckIcon aria-hidden className={cn('ms-auto size-3.5 shrink-0 text-primary', on ? 'opacity-100' : 'opacity-0')} />;
@@ -17,13 +17,13 @@ function Tick({ on }: { on: boolean }) {
 /** Model + reasoning in one control, Claude-style: the trigger reads
  *  "<model> <effort>" and its menu has two headed parts in the same chrome as
  *  the composer's "+" menu: the models (name, and the endpoint it runs on at
- *  the row's end), then how much the model thinks. With three effort levels
- *  the choice is laid out in the menu itself, one click each, rather than
- *  behind a submenu.
+ *  the row's end), then how much the model thinks. The effort levels are the
+ *  ones this model has (measured, or pinned by the admin), laid out in the menu
+ *  itself, one click each, rather than behind a submenu.
  *
- *  Models without the effort knob (Qwen3.6 and older — see `useReasoningEfforts`)
- *  get a plain Reasoning switch instead, and their trigger shows
- *  "Reasoning"/"No Reasoning" in the effort slot.
+ *  Models without the effort knob (see `useReasoningEfforts`) get a plain
+ *  Reasoning switch instead, and their trigger shows "Reasoning"/"No
+ *  Reasoning" in the effort slot.
  *
  *  Stays mounted while hidden so the default-model effect keeps running. */
 export function ModelEffortPicker({
@@ -41,12 +41,14 @@ export function ModelEffortPicker({
 
   const reasoning = usePrefs((s) => s.reasoning);
   const toggle = usePrefs((s) => s.toggle);
-  const effort = usePrefs((s) => s.reasoningEffort);
+  const saved = usePrefs((s) => s.reasoningEffort);
   const setEffort = usePrefs((s) => s.setReasoningEffort);
 
-  const probed = useReasoningEfforts();
-  const hasEffort = probed.length > 1;
-  const levels: ReasoningEffort[] = hasEffort ? probed : REASONING_EFFORTS;
+  const efforts = useReasoningEfforts();
+  const levels = efforts.levels;
+  const hasEffort = levels.length > 1;
+  // A level this model lacks (saved for another model) shows as the default.
+  const effort = activeEffort(saved, efforts);
 
   const options = (endpoints ?? [])
     .filter((e) => e.is_enabled && e.model_type !== 'embedding')
@@ -65,8 +67,9 @@ export function ModelEffortPicker({
   const effortLabel = !reasoning
     ? t('composer.reasoning.off')
     : hasEffort
-      ? t(`composer.effort.levels.${effort}`)
+      ? effortName(t, effort)
       : t('composer.reasoning.on');
+  const currentIcon = iconOf(endpoints, pendingModel?.endpointId, pendingModel?.model);
 
   return (
     <Menu>
@@ -78,7 +81,7 @@ export function ModelEffortPicker({
           // effort beside it in both themes.
           className="group/model flex h-6 min-w-0 shrink items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus:outline-none focus-visible:outline-none data-[state=open]:bg-accent"
         >
-          <QwenIcon className="size-3.5 shrink-0" />
+          <ModelIcon icon={currentIcon} className="size-3.5" />
           <span className="min-w-0 max-w-32 truncate text-left md:max-w-56">{modelLabel}</span>
           {/* The effort reads as a qualifier of the model, not a second control. */}
           <span className={cn('shrink-0 font-normal', reasoning ? 'text-muted-foreground' : 'text-muted-foreground/70')}>
@@ -102,7 +105,10 @@ export function ModelEffortPicker({
               aria-checked={selected}
               onSelect={() => setPendingModel({ endpointId: o.endpointId, model: o.model })}
             >
-              <QwenIcon className={cn('size-4 shrink-0', selected ? 'text-foreground' : 'text-muted-foreground')} />
+              <ModelIcon
+                icon={iconOf(endpoints, o.endpointId, o.model)}
+                className={cn('size-4', selected ? 'text-foreground' : 'text-muted-foreground')}
+              />
               <span className={cn('min-w-0 truncate', selected && 'font-medium text-strong')}>{displayName(o.model)}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{o.endpointName}</span>
               <Tick on={selected} />
@@ -127,7 +133,7 @@ export function ModelEffortPicker({
                   setEffort(level);
                 }}
               >
-                <span className="min-w-0 truncate">{t(`composer.effort.levels.${level}`)}</span>
+                <span className="min-w-0 truncate">{effortName(t, level)}</span>
                 {/* The two ends say which way the scale runs. */}
                 {(i === 0 || i === levels.length - 1) && (
                   <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">

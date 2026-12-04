@@ -1,4 +1,13 @@
-import type { Attachment, ChatEvent, ModelEndpoint, Session, SessionDetail } from './types';
+import type {
+  Attachment,
+  ChatEvent,
+  MeasuredModelCapabilities,
+  ModelEndpoint,
+  ModelIconInfo,
+  PinnedModelCapabilities,
+  Session,
+  SessionDetail,
+} from './types';
 import { relativePathOf, uploadBatches } from '@/lib/uploadItems';
 
 /** Fired when any API call hits a 401 — the AuthGate listens and flips to the
@@ -75,6 +84,7 @@ interface ApiModelItem {
   models?: unknown;
   model_type?: string;
   offline?: boolean;
+  model_icons?: Record<string, ModelIconInfo | null>;
 }
 
 export async function fetchModels(): Promise<ModelEndpoint[]> {
@@ -87,6 +97,7 @@ export async function fetchModels(): Promise<ModelEndpoint[]> {
     models: Array.isArray(item.models) ? item.models.map(String) : [],
     model_type: String(item.model_type ?? 'llm'),
     is_enabled: !item.offline,
+    model_icons: item.model_icons ?? {},
   }));
 }
 
@@ -988,16 +999,18 @@ export const fetchCapabilities = () =>
     '/api/capabilities',
   );
 
-/** The effort levels Qwen3.8's chat template branches on. `high` is accepted by
- *  the served checkpoint but aliases to `xhigh`, so it is not offered. */
-export type ReasoningEffortLevel = 'low' | 'medium' | 'xhigh';
+/** A `reasoning_effort` level as the model's chat template names it (low,
+ *  medium, high, xhigh, …). Which ones a model has is measured per model or
+ *  pinned by the admin (src/model_capabilities.py); '' means the model's own
+ *  default. */
+export type ReasoningEffortLevel = string;
 
-/** Which reasoning-effort levels a model actually honours. Empty means the model
- *  only has the thinking on/off switch (Qwen3.6 and older), so the composer
- *  shows that toggle instead of the effort slider. Probed per model because the
- *  served name stays the same across checkpoint swaps. */
+/** The reasoning-effort levels a model has, cheapest first, and its default.
+ *  Empty means the model only has the thinking on/off switch, so the composer
+ *  shows that toggle instead of the effort slider. Measured per model because
+ *  the served name stays the same across checkpoint swaps. */
 export const fetchReasoningEfforts = (endpointId: string, model: string) =>
-  getJSON<{ efforts: ReasoningEffortLevel[] }>(
+  getJSON<{ efforts: ReasoningEffortLevel[]; default: ReasoningEffortLevel | null; source?: string }>(
     `/api/capabilities/reasoning?endpoint_id=${encodeURIComponent(endpointId)}&model=${encodeURIComponent(model)}`,
   );
 
@@ -1231,7 +1244,36 @@ export async function testModelEndpoint(baseUrl: string, apiKey?: string): Promi
   return res.json();
 }
 
-export const discoverEndpoints = () => getJSON<Record<string, unknown>>('/api/discover');
+/** One model on a discovered server, described by what it can do. */
+export interface DiscoveredModel {
+  id: string;
+  /** false: refuses chat (embedding/reranker); null: unclear. */
+  chat?: boolean | null;
+  vision?: boolean | null;
+  efforts?: string[];
+  effort_default?: string | null;
+  context_length?: number | null;
+}
+
+/** A model server found by "Discover local". */
+export interface DiscoveredEndpoint {
+  host: string;
+  port: number;
+  url: string;
+  models: string[];
+  own_host?: boolean;
+  /** vllm | lmstudio | ollama | openai | unknown */
+  server?: string;
+  version?: string | null;
+  model_info?: DiscoveredModel[];
+}
+
+/** Model servers on this machine (every port, also in other containers) and
+ *  on known other hosts. Cached server-side; `refresh` scans again. */
+export const discoverEndpoints = (refresh = false) =>
+  getJSON<{ hosts?: string[]; own_host?: string | null; items?: DiscoveredEndpoint[] }>(
+    `/api/discover${refresh ? '?refresh=true' : ''}`,
+  );
 
 /** Admin view of every configured endpoint, disabled ones included —
  *  /api/models only returns enabled endpoints, so it can't back a manage list. */
@@ -1243,8 +1285,46 @@ export const fetchAdminModelEndpoints = () => getJSON<AdminModelEndpoint[]>('/ap
 
 export const updateModelEndpoint = (
   id: string,
-  body: Partial<{ name: string; base_url: string; api_key: string; model_type: string; is_enabled: boolean }>,
+  body: Partial<{
+    name: string;
+    base_url: string;
+    api_key: string;
+    model_type: string;
+    is_enabled: boolean;
+    /** Replaces the whole map; a model left out goes back to auto. */
+    model_capabilities: Record<string, PinnedModelCapabilities>;
+  }>,
 ) => postJSON(`/api/model-endpoints/${encodeURIComponent(id)}`, body, 'PATCH');
+
+/** Measure one model's vision and effort levels now ("Measure again"). */
+export const measureModelCapabilities = (id: string, model: string) =>
+  postJSON<{
+    model: string;
+    measured: MeasuredModelCapabilities;
+    effective: {
+      vision: boolean | null;
+      vision_source: string;
+      efforts: string[];
+      effort_default: string | null;
+      efforts_source: string;
+    };
+  }>(`/api/model-endpoints/${encodeURIComponent(id)}/capabilities/measure`, { model });
+
+/** Keys of the brand icons Talos ships, for the editor's icon choice. */
+export const fetchModelIconKeys = () => getJSON<{ keys: string[] }>('/api/model-icons/keys');
+
+/** Store an icon image; returns the value to pin as the model's `icon`. */
+export async function uploadModelIcon(file: File): Promise<{ icon: string; url: string }> {
+  const fd = new FormData();
+  fd.set('file', file);
+  const res = await fetch('/api/model-icons/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try { const e = await res.json(); detail = e.detail || detail; } catch { /* noop */ }
+    throw new Error(detail);
+  }
+  return res.json();
+}
 
 export const fetchModelEndpointDependents = (id: string) =>
   getJSON<{ dependents: string[] }>(`/api/model-endpoints/${encodeURIComponent(id)}/dependents`);

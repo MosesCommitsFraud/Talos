@@ -20,6 +20,30 @@ export interface Session {
   forked_from?: string | null;
 }
 
+/** How to draw a model's brand icon (src/model_icons.py): a one-colour SVG
+ *  tinted with the text colour, a picture, or nothing chosen by the admin. */
+export type ModelIconInfo =
+  | { kind: 'mask'; key: string; url: string }
+  | { kind: 'image'; url: string }
+  | { kind: 'none' };
+
+/** What the admin pinned for one model in the endpoint editor. Absent keys
+ *  mean "measure it"; `efforts: []` turns the effort slider off. */
+export interface PinnedModelCapabilities {
+  vision?: boolean;
+  efforts?: string[];
+  effort_default?: string;
+  icon?: string;
+}
+
+/** The last measurement of one model (no probe runs to produce it). */
+export interface MeasuredModelCapabilities {
+  vision?: boolean | null;
+  efforts?: string[];
+  effort_default?: string | null;
+  ambiguous_default?: boolean;
+}
+
 export interface ModelEndpoint {
   id: string;
   name: string;
@@ -27,6 +51,11 @@ export interface ModelEndpoint {
   models: string[];
   model_type: string;
   is_enabled: boolean;
+  /** Brand icon per model; null/absent while unknown (neutral icon). */
+  model_icons?: Record<string, ModelIconInfo | null>;
+  /** Admin endpoint list only. */
+  model_capabilities?: Record<string, PinnedModelCapabilities>;
+  measured_capabilities?: Record<string, MeasuredModelCapabilities>;
 }
 
 /** A named, admin-managed AI endpoint exposed on the LAN (OpenAI-compatible). */

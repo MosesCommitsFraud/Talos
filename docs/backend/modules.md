@@ -31,7 +31,19 @@ Grouped by concern:
   self-hosted SearxNG service; `web_fetch` is SSRF-guarded against internal hosts.
 - `chat_handler.py`, `chat_processor.py`, `chat_helpers.py` — request handling & streaming.
 - `context_budget.py`, `context_compactor.py`, `context_optimizer.py` — context-window management.
-- `ai_interaction.py`, `llm_core.py`, `model_context.py`, `model_discovery.py` — LLM plumbing.
+- `ai_interaction.py`, `llm_core.py`, `model_context.py` — LLM plumbing.
+- `model_discovery.py` — "Discover local" in Settings → Models: scans the Docker host
+  (the container's default gateway) on every port, so model servers in other containers are
+  found without an IP; other hosts (`LLM_HOSTS`, Tailscale) get a quick port list. Found
+  servers are saved as `host.docker.internal`, which compose maps on Linux.
+- `model_capabilities.py` — measures per model whether it takes images (one-token request
+  with a generated PNG) and which `reasoning_effort` levels its chat template has (vLLM
+  `/tokenize`, else prompt-token counts), including the default level. Only self-hosted
+  endpoints are probed; values the admin pins in the endpoint editor
+  (`model_endpoints.model_capabilities`) always win.
+- `model_icons.py` — brand icon per model from its name, vLLM's served path, the Hugging Face
+  organisation (following `base_model`) or the hosted API's domain; one-colour LobeHub icons
+  (copied at web build time) or the organisation's HF avatar, served under `/api/model-icons/`.
 
 **RAG & documents**
 

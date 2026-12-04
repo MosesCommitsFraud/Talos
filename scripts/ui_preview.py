@@ -2745,7 +2745,12 @@ def _session_metrics(sid: str):
     return {"turns": rows[:-1], "total": rows[-1] if rows else None}
 
 
+_QWEN_MASK = {"kind": "mask", "key": "qwen", "url": "/api/model-icons/brand/qwen"}
+
 # Mutable so the admin "Add models" panel can rename, toggle and delete.
+# model_icons / *_capabilities mirror src/model_icons.py and
+# src/model_capabilities.py: what the picker draws and what the endpoint
+# editor shows as measured or pinned.
 _MODEL_ENDPOINTS = [
     {
         "id": "mock-qwen3",
@@ -2756,8 +2761,101 @@ _MODEL_ENDPOINTS = [
         "is_enabled": True,
         "has_key": False,
         "status": "online",
-    }
+        "model_icons": {"qwen3-llm": _QWEN_MASK},
+        "model_capabilities": {},
+        "measured_capabilities": {
+            "qwen3-llm": {
+                "vision": True,
+                "efforts": ["low", "medium", "xhigh"],
+                "effort_default": "medium",
+                "ambiguous_default": False,
+            }
+        },
+    },
+    {
+        "id": "mock-spark",
+        "name": "Spark",
+        "base_url": "http://host.docker.internal:8000/v1",
+        "models": ["qwen4-35b-a3b", "inkling-2-mini"],
+        "model_type": "llm",
+        "is_enabled": True,
+        "has_key": False,
+        "status": "online",
+        "model_icons": {"qwen4-35b-a3b": _QWEN_MASK, "inkling-2-mini": None},
+        "model_capabilities": {"inkling-2-mini": {"efforts": ["low", "medium", "high"]}},
+        "measured_capabilities": {
+            "qwen4-35b-a3b": {
+                "vision": True,
+                "efforts": ["low", "high", "xhigh"],
+                "effort_default": "high",
+                "ambiguous_default": False,
+            },
+            "inkling-2-mini": {
+                "vision": True,
+                "efforts": ["minimal", "low", "medium", "high", "xhigh", "max"],
+                "effort_default": "high",
+                "ambiguous_default": False,
+            },
+        },
+    },
 ]
+
+
+# What /api/capabilities/reasoning answers per model: pinned wins over measured.
+def _reasoning_for(model: str):
+    for ep in _MODEL_ENDPOINTS:
+        if model not in ep["models"]:
+            continue
+        pinned = (ep.get("model_capabilities") or {}).get(model) or {}
+        if isinstance(pinned.get("efforts"), list):
+            return {
+                "efforts": pinned["efforts"],
+                "default": pinned.get("effort_default"),
+                "source": "manual",
+            }
+        measured = (ep.get("measured_capabilities") or {}).get(model) or {}
+        return {
+            "efforts": measured.get("efforts") or [],
+            "default": measured.get("effort_default"),
+            "source": "probe",
+        }
+    return {"efforts": [], "default": None, "source": "none"}
+
+
+_DISCOVERED = {
+    "hosts": ["host.docker.internal"],
+    "own_host": "host.docker.internal",
+    "items": [
+        {
+            "host": "host.docker.internal",
+            "port": 8005,
+            "url": "http://host.docker.internal:8005/v1/chat/completions",
+            "models": ["qwen3-small"],
+            "own_host": True,
+            "server": "vllm",
+            "version": "0.30.1.dev0+gced6857af",
+            "model_info": [
+                {
+                    "id": "qwen3-small",
+                    "chat": True,
+                    "vision": False,
+                    "efforts": [],
+                    "context_length": 32768,
+                }
+            ],
+        },
+        {
+            "host": "host.docker.internal",
+            "port": 8001,
+            "url": "http://host.docker.internal:8001/v1/chat/completions",
+            "models": ["qwen3-embed"],
+            "own_host": True,
+            "server": "vllm",
+            "version": "0.19.0",
+            "model_info": [{"id": "qwen3-embed", "chat": False, "context_length": 8192}],
+        },
+    ],
+}
 
 
 def _models():
@@ -3410,6 +3508,30 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if path == "/api/model-endpoints":
             self._send_json(_MODEL_ENDPOINTS)
             return
+        if path == "/api/capabilities/reasoning":
+            model = (parse_qs(urlparse(self.path).query).get("model") or [""])[0]
+            self._send_json(_reasoning_for(model))
+            return
+        if path == "/api/discover":
+            self._send_json(_DISCOVERED)
+            return
+        if path == "/api/model-icons/keys":
+            self._send_json(
+                {"keys": ["anthropic", "claude", "deepseek", "meta", "mistral", "qwen"]}
+            )
+            return
+        if path.startswith("/api/model-icons/brand/"):
+            # One stand-in mark for every key: the preview ships no icon set.
+            svg = (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">'
+                '<path d="M12 2 3 7v10l9 5 9-5V7zm0 3.2 6 3.3v6.9l-6 3.4-6-3.4V8.5z"/></svg>'
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(svg)))
+            self.end_headers()
+            self.wfile.write(svg)
+            return
         if path.startswith("/api/model-endpoints/") and path.endswith("/dependents"):
             self._send_json(
                 {"dependents": ["Standard-Chat-Modell"] if _model_endpoint(path) else []}
@@ -3843,6 +3965,25 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/model-endpoints/") and path.endswith("/capabilities/measure"):
+            ep = _model_endpoint(path) or {}
+            model = json.loads(self._read_body() or b"{}").get("model", "")
+            measured = (ep.get("measured_capabilities") or {}).get(model) or {}
+            reasoning = _reasoning_for(model)
+            self._send_json(
+                {
+                    "model": model,
+                    "measured": measured,
+                    "effective": {
+                        "vision": measured.get("vision"),
+                        "vision_source": "probe",
+                        "efforts": reasoning["efforts"],
+                        "effort_default": reasoning["default"],
+                        "efforts_source": reasoning["source"],
+                    },
+                }
+            )
+            return
         if path.startswith("/api/session/") and path.endswith("/goal"):
             session_id = path[len("/api/session/") : -len("/goal")]
             objective = " ".join(
@@ -4428,7 +4569,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
             ep = _model_endpoint(path)
             req = json.loads(body or b"{}")
             if ep:
-                for key in ("name", "base_url", "model_type", "is_enabled"):
+                for key in ("name", "base_url", "model_type", "is_enabled", "model_capabilities"):
                     if key in req:
                         ep[key] = req[key]
                 if "api_key" in req:

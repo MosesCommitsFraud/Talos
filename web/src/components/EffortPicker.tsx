@@ -2,60 +2,80 @@ import { useQuery } from '@tanstack/react-query';
 import { HelpCircleIcon } from 'lucide-react';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { fetchReasoningEfforts } from '@/api/client';
 import { useChat } from '@/state/chat';
-import { REASONING_EFFORTS, usePrefs, type ReasoningEffort } from '@/state/prefs';
+import { usePrefs, type ReasoningEffort } from '@/state/prefs';
 import { cn } from '@/lib/utils';
 import { Menu, MenuPopup, MenuTrigger } from './ui/menu';
 import { Switch, Tooltip } from './ui/misc';
 
-/** The effort levels the currently selected model honours — `[]` while the probe
- *  is in flight, for a model without the knob, or when the probe can't run.
+export interface ModelEfforts {
+  /** The model's levels, cheapest first; `[]` = only the thinking switch. */
+  levels: ReasoningEffort[];
+  /** The level the model uses when none is sent, if known. */
+  defaultLevel: ReasoningEffort | null;
+}
+
+/** The effort levels the currently selected model has — `[]` while the
+ *  measurement is in flight, for a model without the knob, or when it can't run.
  *
- *  Not every Qwen generation has it: Qwen3.8's chat template renders a per-level
- *  reasoning instruction, Qwen3.6's only knows `enable_thinking`. The served
- *  model name doesn't distinguish them (the same alias has pointed at both), so
- *  the backend measures it against the endpoint and caches the answer. Callers
- *  fall back to the plain thinking toggle, which every generation understands. */
-export function useReasoningEfforts(): ReasoningEffort[] {
+ *  Which levels exist differs per model (Qwen3.8: low/medium/xhigh, Qwen4:
+ *  low/high/xhigh, older Qwen only `enable_thinking`), and the served name
+ *  doesn't tell them apart. The backend measures the chat template against the
+ *  endpoint, or takes what the admin pinned in the endpoint editor, and caches
+ *  the answer. Callers fall back to the plain thinking toggle. */
+export function useReasoningEfforts(): ModelEfforts {
   const pendingModel = useChat((s) => s.pendingModel);
   const { data } = useQuery({
     queryKey: ['reasoning-efforts', pendingModel?.endpointId, pendingModel?.model],
     queryFn: () => fetchReasoningEfforts(pendingModel!.endpointId, pendingModel!.model),
     enabled: !!pendingModel,
-    // The probe costs three one-token completions upstream; the answer only
-    // changes when the endpoint is re-pointed at another checkpoint.
+    // The answer only changes when the endpoint is re-pointed at another
+    // checkpoint or the admin pins other levels.
     staleTime: 15 * 60_000,
     retry: false,
   });
-  return data?.efforts ?? [];
+  return { levels: data?.efforts ?? [], defaultLevel: data?.default ?? null };
+}
+
+/** The level in effect: the saved choice when the model has it, otherwise the
+ *  model's default ('' when that is unknown — then nothing is sent). */
+export function activeEffort(saved: ReasoningEffort, { levels, defaultLevel }: ModelEfforts): ReasoningEffort {
+  if (levels.includes(saved)) return saved;
+  return defaultLevel && levels.includes(defaultLevel) ? defaultLevel : '';
+}
+
+/** Display name of a level; a name without a translation is shown as is. */
+export function effortName(t: TFunction, level: ReasoningEffort): string {
+  if (!level) return t('composer.effort.modelDefault');
+  return t(`composer.effort.levels.${level}`, { defaultValue: level });
 }
 
 /** Reasoning control beside the model picker — one button for both halves of the
  *  same decision: a switch that turns thinking on or off, and a slider from
- *  "Faster" to "Smarter" over the levels the model actually accepts.
+ *  "Faster" to "Smarter" over the levels the model actually has.
  *
  *  Only rendered for models that have the effort knob; Composer shows a plain
  *  Thinking/No-Thinking toggle for the ones that don't. The stops come from the
- *  probe rather than the constant, so a model with a different set still lines
- *  up; REASONING_EFFORTS is the fallback and mirrors
- *  llm_core.QWEN_REASONING_EFFORTS. With thinking off the model never opens a
- *  <think> block, so the slider greys out but stays readable. */
+ *  measurement (or the admin's pinned list), so any set of levels lines up.
+ *  With thinking off the model never opens a <think> block, so the slider greys
+ *  out but stays readable. */
 export function EffortPicker() {
   const { t } = useTranslation();
   const reasoning = usePrefs((s) => s.reasoning);
   const toggle = usePrefs((s) => s.toggle);
-  const effort = usePrefs((s) => s.reasoningEffort);
+  const saved = usePrefs((s) => s.reasoningEffort);
   const setEffort = usePrefs((s) => s.setReasoningEffort);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  const probed = useReasoningEfforts();
-  const levels = probed.length > 1 ? probed : REASONING_EFFORTS;
+  const efforts = useReasoningEfforts();
+  const levels = efforts.levels;
+  const effort = activeEffort(saved, efforts);
 
   const index = Math.max(0, levels.indexOf(effort));
-  const last = levels.length - 1;
-  const name = (e: ReasoningEffort) => t(`composer.effort.levels.${e}`);
-  const label = name(effort);
+  const last = Math.max(1, levels.length - 1);
+  const label = effortName(t, effort);
 
   /** Map a pointer x within the track to the nearest stop. */
   const pickFromPointer = useCallback(
