@@ -857,7 +857,7 @@ def settings_override(values: Dict[str, Any]):
 
 def _preface(prompt: str) -> List[Dict[str, Any]]:
     """The system context a chat turn starts with."""
-    from src.prompt_security import UNTRUSTED_CONTEXT_POLICY, system_policy
+    from src.prompt_security import system_policy
 
     try:
         from src.chat_processor import ChatProcessor
@@ -867,10 +867,7 @@ def _preface(prompt: str) -> List[Dict[str, Any]]:
         )
         return [{"role": m["role"], "content": m["content"]} for m in preface]
     except Exception:
-        return [
-            {"role": "system", "content": system_policy()},
-            {"role": "system", "content": UNTRUSTED_CONTEXT_POLICY},
-        ]
+        return [{"role": "system", "content": system_policy()}]
 
 
 class ModelGone(Exception):
