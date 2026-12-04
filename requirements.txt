@@ -1,4 +1,10 @@
 fastapi
+# Pulled in by other packages (chromadb). 1.46.0 (2026-12-04) changed
+# opentelemetry._logs.get_logger, which FastAPI's request telemetry calls with
+# positional arguments: every request raised a TypeError once OpenTelemetry
+# was installed. Lift the cap once a FastAPI release handles 1.46.
+opentelemetry-api<1.46
+opentelemetry-sdk<1.46
 uvicorn
 # WebSocket support: uvicorn's WS protocol + the /api/voice/stream bridge client.
 websockets
