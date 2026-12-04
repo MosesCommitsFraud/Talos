@@ -2695,7 +2695,10 @@ async def stream_agent_loop(
     from src.chat_helpers import model_supports_vision
 
     vision_allowed = bool(get_user_setting("vision_enabled", owner or "", True))
-    selection_vision = vision_allowed and model_supports_vision(model, endpoint_url)
+    # Off the event loop: the first call per model may probe the endpoint.
+    selection_vision = vision_allowed and await asyncio.to_thread(
+        model_supports_vision, model, endpoint_url
+    )
     if (
         artifact_selection
         and artifact_selection.get("visuals")

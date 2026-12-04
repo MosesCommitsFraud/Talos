@@ -69,14 +69,17 @@ def setup_capabilities_routes():
         model: str = Query(""),
         refresh: bool = Query(False),
     ):
-        """Effort levels the given model honours — `[]` when it only has the
-        thinking on/off switch, so the composer can drop the slider.
+        """Effort levels the given model has and its default level —
+        `efforts: []` when it only has the thinking on/off switch, so the
+        composer can drop the slider.
 
         Per model, not global: the same endpoint alias has served both a
-        generation with the effort knob and one without.
+        generation with the effort knob and one without. Measured against the
+        endpoint, or pinned by the admin in the endpoint editor
+        (src/model_capabilities.py).
         """
         user = get_current_user(request)  # username, used for endpoint ownership
-        efforts: list = []
+        result = {"efforts": [], "default": None, "source": "none"}
         try:
             from src.endpoint_resolver import resolve_endpoint_by_id
             from src.llm_core import supported_reasoning_efforts
@@ -84,13 +87,15 @@ def setup_capabilities_routes():
             resolved = resolve_endpoint_by_id(endpoint_id, model, owner=user)
             if resolved:
                 url, resolved_model, headers = resolved
-                efforts = list(
-                    supported_reasoning_efforts(url, resolved_model, headers, refresh=refresh)
-                )
+                result = supported_reasoning_efforts(url, resolved_model, headers, refresh=refresh)
         except Exception as e:
             # A probe that can't run must not break the composer: no levels
             # means the binary toggle, which every model understands.
             logger.debug("reasoning capability probe failed: %s", e)
-        return {"efforts": efforts}
+        return {
+            "efforts": list(result.get("efforts") or []),
+            "default": result.get("default"),
+            "source": result.get("source", "none"),
+        }
 
     return router

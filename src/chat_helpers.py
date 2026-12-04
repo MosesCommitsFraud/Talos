@@ -187,16 +187,36 @@ def lmstudio_supports_vision(url: str, model: str) -> Optional[bool]:
 
 
 def model_supports_vision(model_name: str, endpoint_url: str = "") -> bool:
-    """Whether a model accepts images, using the endpoint's reported
-    capability when available (LM Studio) and falling back to name-based
-    detection otherwise."""
+    """Whether a model accepts images.
+
+    In this order: what the admin pinned for the model in the endpoint editor,
+    what LM Studio reports, what a probe against a self-hosted endpoint
+    measured (src/model_capabilities.py), and only then the name keywords
+    above, which remain for hosted APIs and for endpoints that can't be
+    measured right now."""
     if endpoint_url:
+        try:
+            from src.model_capabilities import manual_capabilities
+
+            pinned = manual_capabilities(endpoint_url, model_name or "").get("vision")
+        except Exception:
+            pinned = None
+        if isinstance(pinned, bool):
+            return pinned
         try:
             advertised = lmstudio_supports_vision(endpoint_url, model_name or "")
         except Exception:
             advertised = None
         if advertised is not None:
             return advertised
+        try:
+            from src.model_capabilities import measured_vision
+
+            measured = measured_vision(endpoint_url, model_name or "")
+        except Exception:
+            measured = None
+        if measured is not None:
+            return measured
     return is_vision_model(model_name)
 
 

@@ -51,11 +51,10 @@ from src.endpoint_resolver import build_chat_url
 from src.endpoint_resolver import normalize_base as _normalize_base
 from src.history_replay import WIRE_KEY, collect_turn_messages, make_turn_wire, stamp_answer
 from src.llm_core import (
-    DEFAULT_REASONING_EFFORT,
-    QWEN_REASONING_EFFORTS,
     llm_call_async,
     stream_llm,
 )
+from src.model_capabilities import EFFORT_NAME_RE
 from src.prompt_security import untrusted_context_message
 from src.rag_config import effective_config
 from src.rag_gates import grounding_note
@@ -484,12 +483,14 @@ def setup_chat_routes(
         # Model reasoning/thinking. Default on; only an explicit "false" disables
         # it (tells vLLM enable_thinking:false for Qwen3-style hybrid models).
         reasoning = str(form_data.get("reasoning", "true")).lower() != "false"
-        # How hard it thinks when reasoning is on (Qwen3.8 `reasoning_effort`).
-        # Anything unrecognised falls back to the default rather than being
-        # forwarded — an unknown value makes the chat template raise.
+        # How hard it thinks when reasoning is on (`reasoning_effort`). Empty
+        # means the model's own default. A well-formed level is passed on and
+        # reaches the model only if the model has it (measured or pinned per
+        # endpoint, llm_core._reasoning_payload_extras): some templates raise on
+        # unknown values.
         reasoning_effort = str(form_data.get("reasoning_effort") or "").strip().lower()
-        if reasoning_effort not in QWEN_REASONING_EFFORTS:
-            reasoning_effort = DEFAULT_REASONING_EFFORT
+        if not EFFORT_NAME_RE.match(reasoning_effort):
+            reasoning_effort = ""
         # Single unified mode. Every request runs the full agent loop with all
         # tools available — there is no longer a chat/agent split or any intent
         # detection. `chat_mode` is kept as a constant so the few downstream

@@ -1219,18 +1219,16 @@ def normalize_model_id(
     return None
 
 
-# ── Qwen3-style reasoning control ──
-# Qwen3.8 takes a `reasoning_effort` chat-template kwarg that scales how long the
-# model thinks before answering. It rides the same vLLM/SGLang
-# `chat_template_kwargs` extension as `enable_thinking`, so it only goes out on
-# the OpenAI-compatible path and only for Qwen models.
+# ── Reasoning control ──
+# Some chat templates take a `reasoning_effort` kwarg that scales how long the
+# model thinks (Qwen3.8: low/medium/xhigh, Qwen4: low/high/xhigh, others their
+# own set). It rides the same vLLM/SGLang `chat_template_kwargs` extension as
+# `enable_thinking`, so it only goes out on the OpenAI-compatible path.
 #
-# Qwen3.6 does NOT have it — its chat template only knows `enable_thinking` and
-# `preserve_thinking`. Sending the kwarg there is harmless (Jinja drops the
-# unknown variable) but has no effect, which is why the UI asks
-# `supported_reasoning_efforts()` below before it offers the slider.
-QWEN_REASONING_EFFORTS = ("low", "medium", "xhigh")
-DEFAULT_REASONING_EFFORT = "medium"
+# Which levels a model has is measured per (endpoint, model), or pinned by the
+# admin in the endpoint editor — see src/model_capabilities.py. A level the
+# model doesn't have is never sent: some templates raise on unknown values,
+# others silently ignore them.
 
 # Qwen publishes two sampling profiles and warns against mixing them: thinking
 # mode wants a wide, unpenalised distribution, non-thinking mode needs a real
@@ -1262,29 +1260,46 @@ def _is_qwen_model(model: str) -> bool:
     return "qwen" in (model or "").lower()
 
 
+def _effort_supported(url: str, model: str, effort: str) -> bool:
+    """Whether `effort` is one of the levels this (url, model) has. Never waits
+    on the endpoint: an unmeasured model answers False and gets measured in the
+    background for the next request."""
+    if not (url and effort):
+        return False
+    try:
+        from src.model_capabilities import effort_support
+
+        return effort in effort_support(url, model, probe=False)["efforts"]
+    except Exception as e:
+        logger.debug("effort lookup failed for %s: %s", model, e)
+        return False
+
+
 def _reasoning_payload_extras(
     provider: str,
     model: str,
     enable_thinking: bool,
     reasoning_effort: Optional[str] = None,
     with_sampling: bool = False,
+    url: str = "",
 ) -> Dict[str, Any]:
     """Payload additions that carry the reasoning mode to the upstream.
 
-    For Qwen served over vLLM this is the effort kwarg, plus — on the streaming
-    chat path — the mode's sampling profile. For everything else it stays what
-    it always was: an `enable_thinking: false` when the user turned thinking off.
+    On the OpenAI-compatible path: `enable_thinking: false` when the user turned
+    thinking off, otherwise the effort level when the model has that level
+    (measured or pinned per endpoint). For Qwen models the streaming chat path
+    also gets the mode's sampling profile.
 
     `with_sampling` is off for the one-shot helpers on purpose. Title
     generation, classification and document work pick a deliberate low
     temperature for near-deterministic output; Qwen's conversational profile
     (0.7 with a presence penalty of 1.5) would undo exactly that.
     """
-    if not (provider == "openai" and _is_qwen_model(model)):
+    if provider != "openai":
         return {} if enable_thinking else {"chat_template_kwargs": {"enable_thinking": False}}
 
     extras: Dict[str, Any] = {}
-    if with_sampling:
+    if with_sampling and _is_qwen_model(model):
         extras.update(_QWEN_SAMPLING_THINKING if enable_thinking else _QWEN_SAMPLING_INSTRUCT)
         # The caller strips temperature before this merge, so putting it back
         # here would undo that. No Qwen model is in that set today, but the
@@ -1294,104 +1309,31 @@ def _reasoning_payload_extras(
     kwargs: Dict[str, Any] = {}
     if not enable_thinking:
         kwargs["enable_thinking"] = False
-    elif reasoning_effort in QWEN_REASONING_EFFORTS:
+    elif reasoning_effort and _effort_supported(url, model, reasoning_effort):
         kwargs["reasoning_effort"] = reasoning_effort
     if kwargs:
         extras["chat_template_kwargs"] = kwargs
     return extras
 
 
-# ── Effort capability probe ──
-# Not every Qwen generation has the effort knob: Qwen3.8's chat template renders
-# a reasoning instruction per level, Qwen3.6's only knows `enable_thinking`. An
-# unknown kwarg is not an error in Jinja — it renders as undefined and vanishes —
-# so asking the upstream "do you accept `reasoning_effort`?" always says yes. The
-# only honest question is whether the levels render *differently*, which
-# `prompt_tokens` on a one-token completion answers without generating anything.
-#
-# The served name is no help either: the same `qwen3-llm` alias has pointed at
-# both generations, so this has to be measured per endpoint, not looked up.
-_EFFORT_PROBE_TTL = 900  # seconds; endpoints get re-pointed at new checkpoints
-# (url, model) → (probed_at, levels, ttl)
-_effort_probe_cache: Dict[Tuple[str, str], Tuple[float, Tuple[str, ...], int]] = {}
-_effort_probe_lock = threading.Lock()
-
-
-def _probe_prompt_tokens(
-    url: str, model: str, headers: Optional[Dict], effort: str, timeout: int
-) -> Optional[int]:
-    """Prompt-token count for a one-token completion at `effort`, or None if the
-    upstream rejected it."""
-    payload = {
-        "model": model,
-        "messages": [{"role": "user", "content": "hi"}],
-        "max_tokens": 1,
-        "chat_template_kwargs": {"reasoning_effort": effort},
-    }
-    try:
-        from src.tls_overrides import llm_verify
-
-        r = httpx.post(
-            url,
-            headers={**(headers or {}), "Content-Type": "application/json"},
-            json=payload,
-            timeout=timeout,
-            verify=llm_verify(),
-        )
-        if not r.is_success:
-            return None
-        return int(r.json()["usage"]["prompt_tokens"])
-    except Exception as e:
-        logger.debug("effort probe failed for %s (%s): %s", model, effort, e)
-        return None
-
-
 def supported_reasoning_efforts(
     url: str,
     model: str,
     headers: Optional[Dict] = None,
-    timeout: int = 15,
     refresh: bool = False,
-) -> Tuple[str, ...]:
-    """The effort levels this (url, model) actually honours — empty when the
-    model only has the thinking on/off switch.
+) -> Dict[str, Any]:
+    """The effort levels this (url, model) has and its default:
+    ``{"efforts": [...], "default": str|None, "source": ...}``.
 
-    Empty is the safe answer: callers hide the effort control and fall back to
-    the binary toggle, which every Qwen generation understands.
+    An empty list is the safe answer: callers hide the effort control and keep
+    the binary thinking toggle, which every hybrid model understands. Measured
+    or admin-pinned per endpoint; see src/model_capabilities.py.
     """
-    provider = _detect_provider(url)
-    if not (provider == "openai" and _is_qwen_model(model)):
-        return ()
+    if _detect_provider(url) != "openai":
+        return {"efforts": [], "default": None, "source": "none"}
+    from src.model_capabilities import effort_support
 
-    key = (url, model)
-    now = time.time()
-    if not refresh:
-        with _effort_probe_lock:
-            hit = _effort_probe_cache.get(key)
-        if hit and now - hit[0] < hit[2]:
-            return hit[1]
-
-    counts = {
-        e: _probe_prompt_tokens(url, model, headers, e, timeout) for e in QWEN_REASONING_EFFORTS
-    }
-    accepted = {e: c for e, c in counts.items() if c is not None}
-    # Distinct renderings mean the template branches on the level. Identical
-    # ones mean it ignored the kwarg, so the slider would be a dead control.
-    result = QWEN_REASONING_EFFORTS if len(set(accepted.values())) > 1 else ()
-    # Only a full set of answers is a measurement. A partial one means the
-    # upstream was down or rejecting, and that verdict shouldn't outlive the
-    # outage — so it gets a short TTL and re-probes soon.
-    conclusive = len(accepted) == len(QWEN_REASONING_EFFORTS)
-    logger.info(
-        "[effort-probe] %s @ %s → %s (prompt_tokens %s)",
-        model,
-        url,
-        list(result) or "unsupported",
-        counts,
-    )
-    with _effort_probe_lock:
-        _effort_probe_cache[key] = (now, result, _EFFORT_PROBE_TTL if conclusive else 60)
-    return result
+    return effort_support(url, model, headers, refresh=refresh)
 
 
 def llm_call(
@@ -1460,7 +1402,7 @@ def llm_call(
             "temperature": temperature,
         }
         payload.update(
-            _reasoning_payload_extras(provider, model, enable_thinking, reasoning_effort)
+            _reasoning_payload_extras(provider, model, enable_thinking, reasoning_effort, url=url)
         )
         if _restricts_temperature(model):
             payload.pop("temperature", None)
@@ -1622,7 +1564,7 @@ async def llm_call_async(
             )
             payload[tok_key] = max_tokens
         payload.update(
-            _reasoning_payload_extras(provider, model, enable_thinking, reasoning_effort)
+            _reasoning_payload_extras(provider, model, enable_thinking, reasoning_effort, url=url)
         )
 
     if _is_host_dead(target_url):
@@ -1776,7 +1718,7 @@ async def stream_llm(
                 payload["tool_choice"] = tool_choice
         payload.update(
             _reasoning_payload_extras(
-                provider, model, enable_thinking, reasoning_effort, with_sampling=True
+                provider, model, enable_thinking, reasoning_effort, with_sampling=True, url=url
             )
         )
         h = _provider_headers(provider, headers)
