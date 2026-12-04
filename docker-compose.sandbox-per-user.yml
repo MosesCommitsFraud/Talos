@@ -1,0 +1,57 @@
+# One code sandbox container per sandbox account (each user, each project,
+# each external MCP session) instead of Linux accounts in one shared container.
+#
+#   docker compose -f docker-compose.yml [-f docker-compose.dev.yml ...] \
+#     -f docker-compose.sandbox-per-user.yml up -d
+#
+# Needs TALOS_SANDBOX_MANAGER_KEY in .env (a long random string).
+#
+# The sandbox manager (sandbox/manager.py) is the only service with the Docker
+# socket. It starts the sandbox image for an account with fixed limits and
+# nothing else, is reachable only from the app over its own internal network,
+# and requires the key. The sandboxes join sandbox-net like the shared one, each
+# with a daemon key of its own. See docs/backend/sandbox.md.
+#
+# The shared talos-sandbox keeps running (the app depends on it) but is not
+# used for workspaces any more.
+services:
+  talos-app:
+    environment:
+      - TALOS_SANDBOX_MANAGER_URL=http://talos-sandbox-manager:7900
+      - TALOS_SANDBOX_MANAGER_KEY=${TALOS_SANDBOX_MANAGER_KEY:?Set TALOS_SANDBOX_MANAGER_KEY in .env}
+    networks:
+      - sandbox-manager-net
+    depends_on:
+      talos-sandbox-manager:
+        condition: service_started
+
+  talos-sandbox-manager:
+    # The sandbox image itself: the manager starts this image for every account
+    # unless TALOS_SANDBOX_IMAGE names another.
+    image: ${TALOS_SANDBOX_IMAGE:-ghcr.io/mosescommitsfraud/talos-sandbox:latest}
+    entrypoint: ["/usr/bin/tini", "--"]
+    command: ["/opt/talos-sandbox-venv/bin/uvicorn", "manager:app", "--host", "0.0.0.0", "--port", "7900", "--no-access-log"]
+    environment:
+      - TALOS_SANDBOX_MANAGER_KEY=${TALOS_SANDBOX_MANAGER_KEY:?Set TALOS_SANDBOX_MANAGER_KEY in .env}
+      - TALOS_SANDBOX_MEM=${TALOS_SANDBOX_MEM_PER_USER:-2g}
+      - TALOS_SANDBOX_CPUS=${TALOS_SANDBOX_CPUS_PER_USER:-2}
+      - TALOS_SANDBOX_PIDS=${TALOS_SANDBOX_PIDS_PER_USER:-512}
+      - TALOS_SANDBOX_MAX=${TALOS_SANDBOX_MAX:-50}
+      - TALOS_SANDBOX_IDLE_MINUTES=${TALOS_SANDBOX_IDLE_MINUTES:-0}
+      - TALOS_SANDBOX_RUNTIME=${TALOS_SANDBOX_RUNTIME:-}
+      - TALOS_SANDBOX_APT_PACKAGES=${TALOS_SANDBOX_APT_PACKAGES:-}
+      - TALOS_SANDBOX_PIP_PACKAGES=${TALOS_SANDBOX_PIP_PACKAGES:-}
+      - TALOS_SANDBOX_NPM_PACKAGES=${TALOS_SANDBOX_NPM_PACKAGES:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+    networks:
+      - sandbox-manager-net
+    restart: unless-stopped
+
+networks:
+  sandbox-manager-net:
+    internal: true

@@ -1,4 +1,7 @@
+import asyncio
 import os
+import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -17,6 +20,108 @@ _SANDBOX_KEY = os.getenv("TALOS_SANDBOX_KEY", "").strip()
 _SANDBOX_HEADERS = {"X-Talos-Sandbox-Key": _SANDBOX_KEY} if _SANDBOX_KEY else {}
 
 
+# One sandbox container per sandbox account (a user, a project, an MCP session),
+# started by the sandbox manager (sandbox/manager.py), when its address is set.
+# Unset: the single shared sandbox at SANDBOX_URL, as before.
+MANAGER_URL = os.getenv("TALOS_SANDBOX_MANAGER_URL", "").strip().rstrip("/")
+_MANAGER_KEY = os.getenv("TALOS_SANDBOX_MANAGER_KEY", "").strip()
+_MANAGER_HEADERS = {"X-Talos-Sandbox-Manager-Key": _MANAGER_KEY} if _MANAGER_KEY else {}
+# How long a resolved sandbox is used without asking the manager again. Each
+# ask also tells the manager the sandbox is in use (its idle timer is minutes).
+_RESOLVE_TTL = 30.0
+# First start of a sandbox: create the container, run the image's setup, wait
+# for the daemon.
+_ENSURE_TIMEOUT = float(os.getenv("TALOS_SANDBOX_START_WAIT", "180")) + 20
+_resolved: dict[str, tuple[float, str, dict[str, str]]] = {}
+_resolve_lock = threading.Lock()
+_async_locks: dict[str, asyncio.Lock] = {}
+
+
+def per_account_sandboxes() -> bool:
+    return bool(MANAGER_URL)
+
+
+def _cached(account: str) -> tuple[str, dict[str, str]] | None:
+    hit = _resolved.get(account)
+    if hit and time.monotonic() - hit[0] < _RESOLVE_TTL:
+        return hit[1], hit[2]
+    return None
+
+
+def _remember(account: str, data: dict[str, Any]) -> tuple[str, dict[str, str]]:
+    base = str(data["url"]).rstrip("/")
+    headers = {"X-Talos-Sandbox-Key": str(data["key"])} if data.get("key") else {}
+    _resolved[account] = (time.monotonic(), base, headers)
+    return base, headers
+
+
+def forget_sandbox(account: str) -> None:
+    """Drop a cached address, e.g. after the sandbox was removed."""
+    _resolved.pop(account, None)
+
+
+def sandbox_for(account: str) -> tuple[str, dict[str, str]]:
+    """(daemon base URL, headers) of the sandbox that holds `account`."""
+    if not MANAGER_URL:
+        return SANDBOX_URL, _SANDBOX_HEADERS
+    hit = _cached(account)
+    if hit:
+        return hit
+    with _resolve_lock:
+        hit = _cached(account)
+        if hit:
+            return hit
+        with httpx.Client(
+            headers=_MANAGER_HEADERS, timeout=httpx.Timeout(_ENSURE_TIMEOUT, connect=10.0)
+        ) as client:
+            resp = client.post(f"{MANAGER_URL}/sandboxes/{quote(account, safe='')}")
+            resp.raise_for_status()
+            return _remember(account, resp.json())
+
+
+async def sandbox_for_async(account: str) -> tuple[str, dict[str, str]]:
+    """sandbox_for without blocking the event loop while a sandbox starts."""
+    if not MANAGER_URL:
+        return SANDBOX_URL, _SANDBOX_HEADERS
+    hit = _cached(account)
+    if hit:
+        return hit
+    lock = _async_locks.setdefault(account, asyncio.Lock())
+    async with lock:
+        hit = _cached(account)
+        if hit:
+            return hit
+        async with httpx.AsyncClient(
+            headers=_MANAGER_HEADERS, timeout=httpx.Timeout(_ENSURE_TIMEOUT, connect=10.0)
+        ) as client:
+            resp = await client.post(f"{MANAGER_URL}/sandboxes/{quote(account, safe='')}")
+            resp.raise_for_status()
+            return _remember(account, resp.json())
+
+
+def remove_sandbox(account: str, *, volumes: bool = True) -> bool:
+    """Remove an account's sandbox container (and its files). Only with the
+    manager; the shared sandbox removes accounts through its own API."""
+    if not MANAGER_URL:
+        return False
+    forget_sandbox(account)
+    with httpx.Client(headers=_MANAGER_HEADERS, timeout=httpx.Timeout(60.0, connect=10.0)) as c:
+        resp = c.delete(
+            f"{MANAGER_URL}/sandboxes/{quote(account, safe='')}",
+            params={"volumes": "true" if volumes else "false"},
+        )
+        resp.raise_for_status()
+    return True
+
+
+def manager_call(method: str, path: str, **kwargs) -> Any:
+    """A call to the manager itself (cleanup, info, list)."""
+    with httpx.Client(headers=_MANAGER_HEADERS, timeout=httpx.Timeout(60.0, connect=10.0)) as c:
+        resp = c.request(method, f"{MANAGER_URL}{path}", **kwargs)
+        resp.raise_for_status()
+        return resp.json()
+
+
 def sandbox_enabled() -> bool:
     return os.getenv("TALOS_SANDBOX_TOOLS", "true").lower() not in {"0", "false", "no", "off"}
 
@@ -25,13 +130,27 @@ def safe_user_id(owner: str | None) -> str:
     return owner or "anonymous"
 
 
-def _workspace_url(owner: str | None, session_id: str) -> str:
-    """Where a chat's workspace is. All chats of a project share the project's,
-    under a sandbox account of its own (src/projects.py)."""
+def _workspace_path(owner: str | None, session_id: str) -> tuple[str, str]:
+    """(sandbox account, daemon path) of a chat's workspace. All chats of a
+    project share the project's, under a sandbox account of its own
+    (src/projects.py)."""
     from src.projects import sandbox_location
 
     user_id, chat_id = sandbox_location(owner, session_id)
-    return f"{SANDBOX_URL}/users/{quote(user_id, safe='')}/workspaces/{quote(chat_id, safe='')}"
+    return user_id, f"/users/{quote(user_id, safe='')}/workspaces/{quote(chat_id, safe='')}"
+
+
+async def _workspace(owner: str | None, session_id: str) -> tuple[str, dict[str, str]]:
+    """(workspace URL, headers): the account's sandbox, started if needed."""
+    account, path = _workspace_path(owner, session_id)
+    base, headers = await sandbox_for_async(account)
+    return f"{base}{path}", headers
+
+
+def _workspace_sync(owner: str | None, session_id: str) -> tuple[str, dict[str, str]]:
+    account, path = _workspace_path(owner, session_id)
+    base, headers = sandbox_for(account)
+    return f"{base}{path}", headers
 
 
 def _chat_scope(session_id: str) -> dict[str, str]:
@@ -60,11 +179,12 @@ async def exec_in_sandbox(
     # No read/write/pool timeout: a long compute or install must not be cut off.
     # Only the connect phase is bounded. The sandbox enforces its own limit via
     # the `timeout` field (0 = unlimited there too).
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(None, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(None, connect=15.0)
     ) as client:
         resp = await client.post(
-            f"{_workspace_url(owner, session_id)}/exec",
+            f"{url}/exec",
             params=_chat_scope(session_id),
             json={
                 "kind": kind,
@@ -88,11 +208,12 @@ async def file_tool_in_sandbox(
 ) -> dict[str, Any]:
     if not session_id:
         raise RuntimeError("sandbox file operation requires a session_id")
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
     ) as client:
         resp = await client.post(
-            f"{_workspace_url(owner, session_id)}/files/{operation}",
+            f"{url}/files/{operation}",
             json=payload,
         )
         resp.raise_for_status()
@@ -135,12 +256,13 @@ async def upload_file_to_sandbox(
     if not session_id:
         raise RuntimeError("sandbox upload requires a session_id")
     filename = _sandbox_filename(path, display_name)
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
     ) as client:
         with open(path, "rb") as f:
             resp = await client.post(
-                f"{_workspace_url(owner, session_id)}/upload",
+                f"{url}/upload",
                 files={"file": (filename, f, "application/octet-stream")},
             )
         resp.raise_for_status()
@@ -161,11 +283,12 @@ async def run_cell_in_sandbox(
     """Run code in the chat's PERSISTENT Python kernel (state survives between calls)."""
     if not session_id:
         raise RuntimeError("run_cell requires a session_id")
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(None, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(None, connect=15.0)
     ) as client:
         resp = await client.post(
-            f"{_workspace_url(owner, session_id)}/kernel/execute",
+            f"{url}/kernel/execute",
             params=_chat_scope(session_id),
             json={"code": code, "timeout": timeout, "edits": edits or [], "code_id": code_id},
         )
@@ -188,10 +311,12 @@ def delete_project_workspace(project_id: str) -> bool:
     if not sandbox_enabled():
         return False
     try:
-        with httpx.Client(
-            headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(30.0, connect=10.0)
-        ) as client:
-            resp = client.delete(_workspace_url(None, workspace_ref(project_id)))
+        if MANAGER_URL:
+            # The project's sandbox holds nothing but this workspace.
+            return remove_sandbox(workspace_ref(project_id), volumes=True)
+        url, headers = _workspace_sync(None, workspace_ref(project_id))
+        with httpx.Client(headers=headers, timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            resp = client.delete(url)
             resp.raise_for_status()
         return True
     except Exception:
@@ -207,13 +332,9 @@ def stop_project_chat_kernel(project_id: str, session_id: str) -> bool:
     if not sandbox_enabled():
         return False
     try:
-        with httpx.Client(
-            headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(30.0, connect=10.0)
-        ) as client:
-            resp = client.post(
-                f"{_workspace_url(None, workspace_ref(project_id))}/kernel/reset",
-                params={"scope": session_id},
-            )
+        url, headers = _workspace_sync(None, workspace_ref(project_id))
+        with httpx.Client(headers=headers, timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            resp = client.post(f"{url}/kernel/reset", params={"scope": session_id})
             resp.raise_for_status()
         return True
     except Exception:
@@ -228,16 +349,42 @@ def copy_workspace_into_project(*, owner: str | None, session_id: str, project_i
 
     if not sandbox_enabled():
         return True
-    source = (
-        f"{SANDBOX_URL}/users/{quote(safe_user_id(owner), safe='')}"
-        f"/workspaces/{quote(session_id, safe='')}"
-    )
+    account = safe_user_id(owner)
+    source_path = f"/users/{quote(account, safe='')}/workspaces/{quote(session_id, safe='')}"
     try:
+        if MANAGER_URL:
+            # Two sandboxes: the chat's files travel as a zip through the app,
+            # and what the project already has stays (keep_existing).
+            import base64
+
+            src_base, src_headers = sandbox_for(account)
+            with httpx.Client(
+                headers=src_headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=10.0)
+            ) as client:
+                resp = client.get(f"{src_base}{source_path}/files/zip")
+                resp.raise_for_status()
+                archive = resp.content
+            target, target_headers = _workspace_sync(None, workspace_ref(project_id))
+            with httpx.Client(
+                headers=target_headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=10.0)
+            ) as client:
+                resp = client.post(
+                    f"{target}/files/unpack",
+                    json={
+                        "path": ".",
+                        "zip_b64": base64.b64encode(archive).decode("ascii"),
+                        "keep_existing": True,
+                    },
+                )
+                resp.raise_for_status()
+                if resp.json().get("exit_code", 0) != 0:
+                    return False
+            return True
         with httpx.Client(
             headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=10.0)
         ) as client:
             resp = client.post(
-                f"{source}/copy-into",
+                f"{SANDBOX_URL}{source_path}/copy-into",
                 json={
                     "target_user_id": workspace_ref(project_id),
                     "target_chat_id": WORKSPACE_CHAT_ID,
@@ -255,11 +402,12 @@ async def delete_workspace(*, owner: str | None, session_id: str | None) -> bool
     if not session_id or not sandbox_enabled() or _shared_with_project(session_id):
         return False
     try:
+        url, headers = await _workspace(owner, session_id)
         async with httpx.AsyncClient(
-            headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(30.0, connect=10.0)
+            headers=headers, timeout=httpx.Timeout(30.0, connect=10.0)
         ) as client:
             resp = await client.delete(
-                f"{_workspace_url(owner, session_id)}",
+                f"{url}",
             )
             resp.raise_for_status()
         return True
@@ -272,10 +420,9 @@ def delete_workspace_sync(owner: str | None, session_id: str | None) -> bool:
     if not session_id or not sandbox_enabled() or _shared_with_project(session_id):
         return False
     try:
-        with httpx.Client(
-            headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(30.0, connect=10.0)
-        ) as client:
-            resp = client.delete(f"{_workspace_url(owner, session_id)}")
+        url, headers = _workspace_sync(owner, session_id)
+        with httpx.Client(headers=headers, timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            resp = client.delete(url)
             resp.raise_for_status()
         return True
     except Exception:
@@ -292,11 +439,12 @@ async def fork_workspace(*, owner: str | None, session_id: str, target_session_i
     if _shared_with_project(session_id):
         return True
     try:
+        url, headers = await _workspace(owner, session_id)
         async with httpx.AsyncClient(
-            headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=10.0)
+            headers=headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=10.0)
         ) as client:
             resp = await client.post(
-                f"{_workspace_url(owner, session_id)}/fork",
+                f"{url}/fork",
                 json={"target_chat_id": target_session_id},
             )
             resp.raise_for_status()
@@ -309,11 +457,12 @@ async def list_artifacts(*, owner: str | None, session_id: str | None) -> list[d
     """List files in a chat's sandbox workspace (uploads + generated results)."""
     if not session_id:
         return []
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
     ) as client:
         resp = await client.get(
-            f"{_workspace_url(owner, session_id)}/artifacts",
+            f"{url}/artifacts",
         )
         resp.raise_for_status()
         return resp.json().get("artifacts", [])
@@ -322,10 +471,11 @@ async def list_artifacts(*, owner: str | None, session_id: str | None) -> list[d
 async def list_workspace(*, owner: str | None, session_id: str) -> dict[str, Any]:
     """A workspace's files and folders. `dirs` is what keeps an empty folder on
     screen; an older sandbox doesn't send it, and folders then come from the paths."""
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
     ) as client:
-        resp = await client.get(f"{_workspace_url(owner, session_id)}/artifacts")
+        resp = await client.get(f"{url}/artifacts")
         resp.raise_for_status()
         data = resp.json()
     return {"artifacts": data.get("artifacts", []), "dirs": data.get("dirs", [])}
@@ -339,12 +489,13 @@ async def list_artifacts_bulk(
     route (404), so callers can fall back to leaving workspace files out."""
     if not session_ids:
         return {}
-    user_path = quote(safe_user_id(owner), safe="")
+    account = safe_user_id(owner)
+    base, headers = await sandbox_for_async(account)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(SANDBOX_TIMEOUT, connect=15.0)
     ) as client:
         resp = await client.post(
-            f"{SANDBOX_URL}/users/{user_path}/artifacts",
+            f"{base}/users/{quote(account, safe='')}/artifacts",
             json={"chat_ids": session_ids},
         )
         resp.raise_for_status()
@@ -355,11 +506,12 @@ async def move_artifact(*, owner: str | None, session_id: str | None, src: str, 
     """Rename/move a file inside a chat's workspace. Returns True on success."""
     if not session_id:
         return False
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(30.0, connect=10.0)
+        headers=headers, timeout=httpx.Timeout(30.0, connect=10.0)
     ) as client:
         resp = await client.post(
-            f"{_workspace_url(owner, session_id)}/files/move",
+            f"{url}/files/move",
             json={"src": src, "dst": dst},
         )
         resp.raise_for_status()
@@ -371,11 +523,12 @@ async def delete_artifact(*, owner: str | None, session_id: str | None, path: st
     """Delete a file or directory in a chat's workspace. Returns True on success."""
     if not session_id:
         return False
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(30.0, connect=10.0)
+        headers=headers, timeout=httpx.Timeout(30.0, connect=10.0)
     ) as client:
         resp = await client.post(
-            f"{_workspace_url(owner, session_id)}/files/delete",
+            f"{url}/files/delete",
             json={"path": path},
         )
         resp.raise_for_status()
@@ -387,11 +540,12 @@ async def download_workspace_zip(*, owner: str | None, session_id: str | None) -
     """Fetch the whole workspace as a zip archive."""
     if not session_id:
         raise RuntimeError("zip requires a session_id")
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(None, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(None, connect=15.0)
     ) as client:
         resp = await client.get(
-            f"{_workspace_url(owner, session_id)}/files/zip",
+            f"{url}/files/zip",
         )
         resp.raise_for_status()
         return resp.content
@@ -403,11 +557,12 @@ async def download_artifact(
     """Fetch a workspace file's raw bytes. Returns (content, content_type, filename)."""
     if not session_id:
         raise RuntimeError("sandbox download requires a session_id")
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(None, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(None, connect=15.0)
     ) as client:
         resp = await client.get(
-            f"{_workspace_url(owner, session_id)}/files/download",
+            f"{url}/files/download",
             params={"path": path},
         )
         resp.raise_for_status()
@@ -420,11 +575,12 @@ async def preview_office_artifact(*, owner: str | None, session_id: str | None, 
     """Render a workspace Word document to PDF in the sandbox."""
     if not session_id:
         raise RuntimeError("office preview requires a session_id")
+    url, headers = await _workspace(owner, session_id)
     async with httpx.AsyncClient(
-        headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(120.0, connect=15.0)
+        headers=headers, timeout=httpx.Timeout(120.0, connect=15.0)
     ) as client:
         resp = await client.get(
-            f"{_workspace_url(owner, session_id)}/files/office-preview",
+            f"{url}/files/office-preview",
             params={"path": path},
         )
         resp.raise_for_status()

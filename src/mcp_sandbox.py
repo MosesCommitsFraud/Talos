@@ -175,7 +175,7 @@ def _reap_forever() -> None:
             if not cleaned:
                 with _lock:
                     keep = [_user_id(sid) for sid in _sessions]
-                _post("/mcp-users/cleanup", json={"keep": keep})
+                _cleanup(keep)
                 cleaned = True
             for sid in _expired(time.monotonic()):
                 _delete_account(_user_id(sid))
@@ -190,25 +190,30 @@ def _reap_forever() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _client(timeout: Optional[float] = 60.0):
+def _client(headers: Dict[str, str], timeout: Optional[float] = 60.0):
     import httpx
 
-    from src.sandbox_client import _SANDBOX_HEADERS
-
-    return httpx.Client(headers=_SANDBOX_HEADERS, timeout=httpx.Timeout(timeout, connect=15.0))
+    return httpx.Client(headers=headers, timeout=httpx.Timeout(timeout, connect=15.0))
 
 
-def _url(path: str) -> str:
-    from src.sandbox_client import SANDBOX_URL
+def _sandbox(user_id: str) -> Tuple[str, Dict[str, str]]:
+    """(daemon base URL, headers) of the sandbox for this MCP account: with the
+    sandbox manager a container of its own per MCP session, else the shared one."""
+    from src.sandbox_client import sandbox_for
 
-    return f"{SANDBOX_URL}{path}"
+    return sandbox_for(user_id)
 
 
-def _post(path: str, **kwargs) -> Dict[str, Any]:
-    with _client() as c:
-        resp = c.post(_url(path), **kwargs)
-        resp.raise_for_status()
-        return resp.json()
+def _cleanup(keep: List[str]) -> None:
+    """Remove the MCP accounts of sessions this process no longer knows."""
+    from src.sandbox_client import MANAGER_URL, manager_call
+
+    if MANAGER_URL:
+        manager_call("POST", "/sandboxes/cleanup", json={"prefix": USER_PREFIX, "keep": keep})
+        return
+    base, headers = _sandbox(USER_PREFIX)
+    with _client(headers) as c:
+        c.post(f"{base}/mcp-users/cleanup", json={"keep": keep}).raise_for_status()
 
 
 def _workspace_path(user_id: str) -> str:
@@ -217,8 +222,14 @@ def _workspace_path(user_id: str) -> str:
 
 def _delete_account(user_id: str) -> None:
     try:
-        with _client() as c:
-            c.delete(_url(f"/users/{quote(user_id, safe='')}")).raise_for_status()
+        from src.sandbox_client import MANAGER_URL, remove_sandbox
+
+        if MANAGER_URL:
+            remove_sandbox(user_id, volumes=True)
+            return
+        base, headers = _sandbox(user_id)
+        with _client(headers) as c:
+            c.delete(f"{base}/users/{quote(user_id, safe='')}").raise_for_status()
     except Exception as e:
         logger.warning("Could not delete MCP sandbox account %s: %s", user_id, e)
 
@@ -390,14 +401,15 @@ def run(arguments: Dict[str, Any], session_id: Optional[str]) -> Tuple[List[Dict
     user_id = _user_id(sid)
     base = _workspace_path(user_id)
     try:
-        with _client(timeout=None) as c:
+        sbx_base, sbx_headers = _sandbox(user_id)
+        with _client(sbx_headers, timeout=None) as c:
             for name, data in files:
                 c.post(
-                    _url(f"{base}/upload"),
+                    f"{sbx_base}{base}/upload",
                     files={"file": (name, data, "application/octet-stream")},
                 ).raise_for_status()
             resp = c.post(
-                _url(f"{base}/exec"),
+                f"{sbx_base}{base}/exec",
                 json={"kind": "python", "code": code, "timeout": timeout},
             )
             resp.raise_for_status()
@@ -410,7 +422,7 @@ def run(arguments: Dict[str, Any], session_id: Optional[str]) -> Tuple[List[Dict
                 if len(sent) >= MAX_OUTPUT_FILES:
                     held.append((path, None, f"more than {MAX_OUTPUT_FILES} files"))
                     continue
-                dl = c.get(_url(f"{base}/files/download"), params={"path": path})
+                dl = c.get(f"{sbx_base}{base}/files/download", params={"path": path})
                 if dl.status_code == 404:
                     continue  # created and removed again during the run
                 dl.raise_for_status()

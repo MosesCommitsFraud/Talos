@@ -43,7 +43,7 @@ class FakeDaemon:
         }
         self.files = files or {}
 
-    def client(self, timeout=60.0):
+    def client(self, headers=None, timeout=60.0):
         daemon = self
 
         class Client:
@@ -171,7 +171,7 @@ def test_an_unreachable_sandbox_is_a_tool_error(monkeypatch):
         def __exit__(self, *a):
             return False
 
-    monkeypatch.setattr(mcp_sandbox, "_client", lambda timeout=60.0: Broken())
+    monkeypatch.setattr(mcp_sandbox, "_client", lambda headers=None, timeout=60.0: Broken())
     monkeypatch.setattr(mcp_sandbox, "_delete_account", lambda uid: None)
     blocks, failed = mcp_sandbox.run({"code": "1"}, "session-abcdef12")
     assert failed and "could not run" in _text_of(blocks)

@@ -69,6 +69,7 @@ nav:
       - API reference: backend/api.md
       - MCP server: backend/mcp-server.md
       - Subagent types: backend/agent-types.md
+      - Code sandbox: backend/sandbox.md
       - RAG service (REST): backend/rag-service.md
       - Modules: backend/modules.md
   - Frontend:

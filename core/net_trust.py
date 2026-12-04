@@ -155,12 +155,50 @@ async def sandbox_addresses() -> frozenset:
     return _sandbox_cache["addrs"]
 
 
+_subnet_cache: dict = {"at": None, "nets": ()}
+
+
+def _manager_subnets() -> tuple:
+    """With one sandbox container per account (sandbox manager), their
+    addresses come and go; the network they share is what is stable."""
+    from src.sandbox_client import MANAGER_URL, manager_call
+
+    if not MANAGER_URL:
+        return ()
+    try:
+        info = manager_call("GET", "/info")
+    except Exception:
+        return ()
+    nets = []
+    for raw in info.get("subnets") or []:
+        try:
+            nets.append(ipaddress.ip_network(str(raw), strict=False))
+        except ValueError:
+            continue
+    return tuple(nets)
+
+
+async def sandbox_subnets() -> tuple:
+    import asyncio
+    import time
+
+    now = time.monotonic()
+    at = _subnet_cache["at"]
+    if at is None or now - at > _SANDBOX_TTL_SECONDS:
+        _subnet_cache["nets"] = await asyncio.to_thread(_manager_subnets)
+        _subnet_cache["at"] = now
+    return _subnet_cache["nets"]
+
+
 async def is_sandbox_peer(host: Optional[str]) -> bool:
-    """Whether this transport peer is the code sandbox."""
+    """Whether this transport peer is a code sandbox: the shared sandbox's
+    address, or any address on the network of the per-account sandboxes."""
     if not host:
         return False
     try:
-        addr = str(ipaddress.ip_address(host))
+        ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return addr in await sandbox_addresses()
+    if str(ip) in await sandbox_addresses():
+        return True
+    return any(ip in net for net in await sandbox_subnets())

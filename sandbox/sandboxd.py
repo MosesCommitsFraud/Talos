@@ -165,6 +165,9 @@ class FileUnpackRequest(BaseModel):
     path: str
     # A zip archive, base64-encoded. Binary-safe, unlike files/write.
     zip_b64: str
+    # Leave files that already exist alone (copying a chat's workspace into a
+    # project's from another sandbox container, like copy-into does here).
+    keep_existing: bool = False
 
 
 class FileEditRequest(BaseModel):
@@ -2156,6 +2159,8 @@ def unpack_route(user_id: str, chat_id: str, req: FileUnpackRequest) -> dict[str
             # Zip entries carrying a symlink mode are written as plain files:
             # extracting the link itself could point outside the workspace.
             target = _safe_path(dest, member.filename)
+            if req.keep_existing and target.exists():
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             _unshare_file(name, target)
             with archive.open(member) as src, target.open("wb") as out:

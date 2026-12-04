@@ -158,6 +158,14 @@ jobs:
           docker run --rm --entrypoint /opt/talos-sandbox-venv/bin/python talos-sandbox:ci -c
           "import numpy, pandas, scipy, sklearn, statsmodels, duckdb, weasyprint, pypdf, IPython, pymssql; print('sandbox imports OK')"
 
+      - name: Smoke-test that the sandbox manager loads
+        if: matrix.image.repo == 'talos-sandbox'
+        # docker-compose.sandbox-per-user.yml runs sandbox/manager.py from this
+        # image; a missing file or import would only show when a user starts.
+        run: >-
+          docker run --rm --entrypoint /opt/talos-sandbox-venv/bin/python -w /srv/talos-sandbox
+          talos-sandbox:ci -c "import manager; print('sandbox manager OK', manager.container_name('anna', 'x'))"
+
       - name: Smoke-test that the dictation stack imports
         if: matrix.image.repo == 'talos-dictation'
         # RealtimeSTT needs portaudio present at import time even though the mic
