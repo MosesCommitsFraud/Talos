@@ -160,6 +160,39 @@ def _store_original(text: str, tool_name: str) -> str:
     return oid
 
 
+# The marker optimize_tool_output appends names the stored original's id.
+_MARKER_ID_RE = re.compile(r"\[Output compressed: .*?under id `(out_[0-9a-f]+)`", re.DOTALL)
+
+# Where a compressed output's full text goes in the chat's workspace, so the
+# model can read any part of it with the tools it already uses for files
+# (read_file with offset/limit, grep) rather than only through expand_output,
+# and so it survives a restart, which the in-memory store does not. Shell and
+# SQL output too long for the context already go to `.talos-data` the same way
+# (tool_execution.shorten_output_to_workspace); the sandbox leaves that folder
+# out of the file list the user sees.
+SPILL_DIR = ".talos-data/tool-output"
+
+
+def compressed_output_id(text: str) -> Optional[str]:
+    """The id of the stored original when `text` is a compressed output."""
+    if not isinstance(text, str) or "[Output compressed:" not in text:
+        return None
+    m = _MARKER_ID_RE.search(text[-600:])
+    return m.group(1) if m else None
+
+
+def spill_path(oid: str) -> str:
+    return f"{SPILL_DIR}/{oid}.txt"
+
+
+def spill_note(path: str) -> str:
+    """Appended to a compressed output once its full text is in the workspace."""
+    return (
+        f"\n[The full output is also saved in the workspace as `{path}`: "
+        "read_file with offset/limit or grep reach any part of it.]"
+    )
+
+
 def get_stored_output(oid: str) -> Optional[dict]:
     with _store_lock:
         entry = _store.get(oid)

@@ -1932,6 +1932,54 @@ def _build_actions_snapshot(tool_events: list, limit: int = 8000) -> str:
     return snap[:limit] if len(snap) > limit else snap
 
 
+async def _spill_compressed_output(
+    formatted: str,
+    owner: Optional[str],
+    session_id: Optional[str],
+    tool_schemas: Optional[List[Dict]],
+) -> str:
+    """Save a compressed output's full text in the chat's workspace and say where.
+
+    Only when the chat has a sandbox workspace and the model can read files
+    this turn; otherwise the marker's expand_output id stays the way back.
+    A failed write changes nothing: the in-memory original is still there.
+    """
+    from src.context_optimizer import (
+        compressed_output_id,
+        get_stored_output,
+        spill_note,
+        spill_path,
+    )
+
+    oid = compressed_output_id(formatted)
+    if not oid or not session_id:
+        return formatted
+    names = {((s or {}).get("function") or {}).get("name") for s in tool_schemas or []}
+    if "read_file" not in names:
+        return formatted
+    try:
+        from src.sandbox_client import file_tool_in_sandbox, sandbox_enabled
+
+        if not sandbox_enabled():
+            return formatted
+        entry = get_stored_output(oid)
+        if not entry:
+            return formatted
+        path = spill_path(oid)
+        written = await file_tool_in_sandbox(
+            owner=owner,
+            session_id=session_id,
+            operation="write",
+            payload={"path": path, "content": entry["text"][:2_000_000]},
+        )
+        if isinstance(written, dict) and written.get("error"):
+            return formatted
+    except Exception as e:
+        logger.info("[agent] saving compressed output %s to the workspace failed: %s", oid, e)
+        return formatted
+    return formatted + spill_note(path)
+
+
 async def _run_verifier_subagent(
     instruction: str,
     actions_snapshot: str,
@@ -4373,6 +4421,9 @@ async def stream_agent_loop(
                 tool_name=block.tool_type,
                 used_tokens=_used_tokens,
                 budget_tokens=_ctx_budget_tokens,
+            )
+            formatted = await _spill_compressed_output(
+                formatted, owner, session_id, all_tool_schemas
             )
             tool_results.append(formatted)
             tool_result_texts.append(formatted)
