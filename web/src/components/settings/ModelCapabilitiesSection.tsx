@@ -195,6 +195,22 @@ function ModelRow({
         />
       </div>
 
+      {/* Sampling profile */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-28 shrink-0 text-xs text-muted-foreground">{t('settings.models.caps.sampling')}</span>
+        <Select
+          size="sm"
+          className="w-56"
+          value={pinned.sampling ?? 'auto'}
+          onChange={(v) => onChange({ sampling: v === 'qwen' || v === 'server' ? v : undefined })}
+          options={[
+            { value: 'auto', label: t('settings.models.caps.samplingAuto') },
+            { value: 'qwen', label: t('settings.models.caps.samplingQwen') },
+            { value: 'server', label: t('settings.models.caps.samplingServer') },
+          ]}
+        />
+      </div>
+
       {/* Effort levels */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="w-28 shrink-0 text-xs text-muted-foreground">{t('settings.models.caps.effort')}</span>

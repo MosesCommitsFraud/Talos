@@ -34,6 +34,9 @@ export interface PinnedModelCapabilities {
   efforts?: string[];
   effort_default?: string;
   icon?: string;
+  /** 'qwen': Qwen's sampling profile; 'server': none, the server's defaults.
+   *  Absent: Qwen profile when the model name contains "qwen". */
+  sampling?: 'qwen' | 'server';
 }
 
 /** The last measurement of one model (no probe runs to produce it). */

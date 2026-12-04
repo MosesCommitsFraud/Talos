@@ -57,6 +57,12 @@ _EFFORT_SENTINEL = "talos-probe-no-such-level"
 # else is dropped before it reaches the template.
 EFFORT_NAME_RE = re.compile(r"^[a-z0-9_-]{1,24}$")
 
+# Sampling profiles an admin can pin per model (llm_core picks the values):
+# "qwen" = Qwen's published profile per thinking mode, "server" = send no
+# sampling values, so the server's / checkpoint's defaults apply. Without a
+# pin, a model whose name contains "qwen" gets the Qwen profile.
+SAMPLING_PROFILES = ("qwen", "server")
+
 _CONCLUSIVE_TTL = 3600  # seconds; endpoints get re-pointed at new checkpoints
 _RETRY_TTL = 60  # an outage or a rejecting proxy must not stick for an hour
 _SERVER_TTL = 300
@@ -232,7 +238,8 @@ def parse_model_capabilities(raw: Any) -> Dict[str, Dict[str, Any]]:
 
     Per model: ``vision`` (bool, or absent/None for auto), ``efforts`` (list of
     levels; ``[]`` turns the slider off; absent/None for auto),
-    ``effort_default`` (str) and ``icon`` (str). Junk is dropped, never raised.
+    ``effort_default`` (str), ``icon`` (str) and ``sampling`` (one of
+    SAMPLING_PROFILES; absent for auto). Junk is dropped, never raised.
     """
     if not raw:
         return {}
@@ -263,6 +270,8 @@ def parse_model_capabilities(raw: Any) -> Dict[str, Dict[str, Any]]:
         icon = caps.get("icon")
         if isinstance(icon, str) and icon.strip():
             clean["icon"] = icon.strip()[:200]
+        if caps.get("sampling") in SAMPLING_PROFILES:
+            clean["sampling"] = caps["sampling"]
         if clean:
             out[model] = clean
     return out

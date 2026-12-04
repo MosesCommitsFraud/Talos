@@ -1262,6 +1262,23 @@ def _is_qwen_model(model: str) -> bool:
     return "qwen" in (model or "").lower()
 
 
+def _uses_qwen_sampling(url: str, model: str) -> bool:
+    """Whether this (url, model) gets Qwen's sampling profile: as the admin
+    pinned it in the endpoint editor ("qwen" or "server"), otherwise by the
+    model's name. The name is only the fallback, so a Qwen checkpoint served
+    under another name, or a model of another family, can be set by hand."""
+    if url:
+        try:
+            from src.model_capabilities import manual_capabilities
+
+            pinned = manual_capabilities(url, model).get("sampling")
+            if pinned:
+                return pinned == "qwen"
+        except Exception as e:
+            logger.debug("sampling lookup failed for %s: %s", model, e)
+    return _is_qwen_model(model)
+
+
 def _effort_supported(url: str, model: str, effort: str) -> bool:
     """Whether `effort` is one of the levels this (url, model) has. Never waits
     on the endpoint: an unmeasured model answers False and gets measured in the
@@ -1301,7 +1318,7 @@ def _reasoning_payload_extras(
         return {} if enable_thinking else {"chat_template_kwargs": {"enable_thinking": False}}
 
     extras: Dict[str, Any] = {}
-    if with_sampling and _is_qwen_model(model):
+    if with_sampling and _uses_qwen_sampling(url, model):
         extras.update(_QWEN_SAMPLING_THINKING if enable_thinking else _QWEN_SAMPLING_INSTRUCT)
         # The caller strips temperature before this merge, so putting it back
         # here would undo that. No Qwen model is in that set today, but the
