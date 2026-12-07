@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchHistory, type Live, type Range } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
-import { Skeleton } from '../ui/misc';
+import { HistorySkeleton } from './MonitoringSkeleton';
 import { Segmented } from '../ui/segmented';
 import { Empty, Section } from '../users/parts';
 import { ChartBoard, type DataFn } from './ChartBoard';
@@ -73,7 +73,7 @@ export function HistoryTab({ live }: { live: Live | null }) {
     </div>
   );
 
-  if (q.isLoading) return <div className="flex flex-col gap-6">{header}<Skeleton className="h-64" /></div>;
+  if (q.isLoading) return <div className="flex flex-col gap-6">{header}<HistorySkeleton /></div>;
   if (q.error) return <div className="flex flex-col gap-6">{header}<Empty>{String((q.error as Error).message)}</Empty></div>;
   if (!data?.available) {
     return (

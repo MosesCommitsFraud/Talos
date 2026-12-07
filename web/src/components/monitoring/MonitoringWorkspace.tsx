@@ -4,13 +4,13 @@ import { cn } from '@/lib/utils';
 import { useUi } from '@/state/ui';
 import { useAuth } from '../auth/AuthGate';
 import { Page } from '../pages/parts';
-import { Skeleton } from '../ui/misc';
 import { Segmented } from '../ui/segmented';
 import { Select } from '../ui/select';
 import { Empty } from '../users/parts';
 import { HistoryTab } from './HistoryTab';
 import { LiveTab } from './LiveTab';
 import { LogsTab } from './LogsTab';
+import { ListSkeleton, LiveSkeleton } from './MonitoringSkeleton';
 import { RequestsTab } from './RequestsTab';
 import { SettingsTab } from './SettingsTab';
 import { useFmt } from './shared';
@@ -92,7 +92,8 @@ function Monitoring() {
         />
       }
     >
-      {!live && !error && transport !== 'paused' && <Skeleton className="h-64" />}
+      {!live && !error && transport !== 'paused' && tab === 'live' && <LiveSkeleton />}
+      {!live && !error && transport !== 'paused' && (tab === 'requests' || tab === 'logs') && <ListSkeleton />}
       {!live && error && <Empty>{error}</Empty>}
       {live && tab === 'live' && <LiveTab live={live} />}
       {live && tab === 'requests' && <RequestsTab live={live} />}
