@@ -139,6 +139,10 @@ class ExecuteRequest(BaseModel):
     command: str
     cwd: str | None = None
     env: dict[str, str] | None = None
+    # False for one-shot commands (/exec): stdin is /dev/null, so a program that
+    # waits for input (`python -`, `read`, a y/n prompt) gets EOF at once instead
+    # of waiting forever on a terminal nobody types into.
+    interactive: bool = True
 
 
 class InputRequest(BaseModel):
@@ -540,7 +544,15 @@ def _truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
 
 
 class PtyRunner:
-    def __init__(self, *, linux_user: str, command: str, cwd: Path, env: dict[str, str] | None = None):
+    def __init__(
+        self,
+        *,
+        linux_user: str,
+        command: str,
+        cwd: Path,
+        env: dict[str, str] | None = None,
+        interactive: bool = True,
+    ):
         import fcntl
         import pty
         import struct
@@ -564,7 +576,7 @@ class PtyRunner:
                 # LibreOffice could not create its profile and refused to start,
                 # matplotlib and dconf complained. `env` puts the chosen HOME back.
                 ["gosu", linux_user, "env", f"HOME={proc_env['HOME']}", "bash", "-lc", command],
-                stdin=slave_fd,
+                stdin=slave_fd if interactive else subprocess.DEVNULL,
                 stdout=slave_fd,
                 stderr=slave_fd,
                 cwd=str(cwd),
@@ -985,7 +997,13 @@ async def _start_process(
     process_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     log_path = PROCESS_LOG_ROOT / f"{process_id}.jsonl"
     process_env = {**(req.env or {}), "HOME": str(workspace / ".talos-home")}
-    runner = PtyRunner(linux_user=name, command=req.command, cwd=cwd, env=process_env)
+    runner = PtyRunner(
+        linux_user=name,
+        command=req.command,
+        cwd=cwd,
+        env=process_env,
+        interactive=req.interactive,
+    )
     proc = BackgroundProcess(
         id=process_id,
         user_id=user_id,
@@ -1377,7 +1395,9 @@ async def exec_route(user_id: str, chat_id: str, req: ExecRequest, scope: str = 
         command = req.command
     _unshare_mentioned(name, workspace, (env or {}).get("TALOS_CELL_SRC") or command)
     started_at = time.time()
-    proc = await _start_process(user_id, chat_id, ExecuteRequest(command=command, env=env), scope)
+    proc = await _start_process(
+        user_id, chat_id, ExecuteRequest(command=command, env=env, interactive=False), scope
+    )
     try:
         await asyncio.wait_for(asyncio.shield(proc.log_task), timeout=timeout)
     except asyncio.TimeoutError:
