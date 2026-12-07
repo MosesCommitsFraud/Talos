@@ -107,8 +107,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
         <p className="font-medium text-foreground">{t('monitoring.logs.disabled')}</p>
         <p className="mt-1">{t('monitoring.logs.disabledHint')}</p>
         <pre className="mt-3 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs text-foreground">
-          {'echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env\n' +
-            'docker compose -f docker-compose.yml … -f docker-compose.monitoring.yml up -d'}
+          {'docker compose -f docker-compose.yml … -f docker-compose.monitoring.yml up -d'}
         </pre>
       </div>
     );

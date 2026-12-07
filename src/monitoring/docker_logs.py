@@ -22,7 +22,6 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-_API_VERSION = "v1.41"
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _TS = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))\s?")
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
@@ -130,7 +129,7 @@ async def list_containers() -> List[Dict[str, Any]]:
     if not base:
         return []
     async with httpx.AsyncClient(timeout=5.0) as client:
-        resp = await client.get(f"{base}/{_API_VERSION}/containers/json", params={"all": "true"})
+        resp = await client.get(f"{base}/containers/json", params={"all": "true"})
         resp.raise_for_status()
         items = resp.json() or []
     out: List[Dict[str, Any]] = []
@@ -178,7 +177,7 @@ async def read_logs(
     if since:
         params["since"] = f"{float(since):.6f}"
     async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(f"{base}/{_API_VERSION}/containers/{container}/logs", params=params)
+        resp = await client.get(f"{base}/containers/{container}/logs", params=params)
         if resp.status_code == 404:
             raise LookupError(f"container {container} not found")
         resp.raise_for_status()
