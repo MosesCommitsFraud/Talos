@@ -43,6 +43,8 @@ LOGIN_TIMEOUT_S = 15 * 60
 CHECK_TIMEOUT_S = 45
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)|\x1b[()][A-Z0-9]")
+# The CLI draws the gap between words as a cursor jump, not as a space.
+_MOVE = re.compile(r"\x1b\[\d*[CG]")
 _URL = re.compile(r"https://[^\s\"'<>]+")
 _TOKEN = re.compile(r"sk-ant-oat\d*-[A-Za-z0-9_\-]{20,}")
 
@@ -241,7 +243,7 @@ def submit_code(code: str) -> Dict[str, Any]:
         time.sleep(0.5)
     with _lock:
         if _login.get("state") == "checking":
-            tail = _last_line(_ANSI.sub("", _login.get("output", "")))
+            tail = _last_line(clean(_login.get("output", "")))
             _login["state"] = "failed"
             _login["error"] = "Claude Code hat nach dem Code kein Token geliefert." + (
                 f" Letzte Ausgabe: {tail}" if tail else ""
@@ -324,7 +326,7 @@ def _login_worker(path: str) -> None:
             if not chunk:
                 break
             buf += chunk.decode("utf-8", "replace")
-            text = _ANSI.sub("", buf)
+            text = clean(buf)
             with _lock:
                 _login["output"] = buf[-4000:]
                 if _login.get("state") == "starting":
@@ -337,14 +339,9 @@ def _login_worker(path: str) -> None:
                 with _lock:
                     _login.update(state="done", url=None)
                 break
-            low = text.lower()
-            if (
-                "error" in low
-                and _login.get("state") == "checking"
-                and ("invalid" in low or "failed" in low)
-            ):
+            if _login.get("state") == "checking" and rejected(text):
                 with _lock:
-                    _login.update(state="failed", error=_last_line(text))
+                    _login.update(state="failed", error=_error_line(text))
                 break
     except Exception as e:
         with _lock:
@@ -356,7 +353,7 @@ def _login_worker(path: str) -> None:
             if _login.get("state") in ("starting", "waiting_code", "checking"):
                 _login.update(
                     state="failed",
-                    error=_last_line(_ANSI.sub("", buf)) or "Anmeldung beendet ohne Token.",
+                    error=_last_line(clean(buf)) or "Anmeldung beendet ohne Token.",
                 )
         try:
             os.kill(pid, 15)
@@ -427,6 +424,29 @@ def extract_token(text: str) -> Optional[str]:
         if _TOKEN.fullmatch(token):
             return token
     return None
+
+
+def clean(raw: str) -> str:
+    """Terminal output as plain text: cursor jumps become spaces, escape
+    sequences go."""
+    return _ANSI.sub("", _MOVE.sub(" ", raw))
+
+
+def rejected(text: str) -> bool:
+    """Whether the CLI turned the code down. Claude Code 2.1 says "OAuth error:
+    That code wasn't accepted ... Press Enter to retry"; older ones said invalid
+    or failed."""
+    low = " ".join(text.lower().split())
+    return (
+        "oauth error" in low
+        or "press enter to retry" in low
+        or ("error" in low and ("invalid" in low or "failed" in low))
+    )
+
+
+def _error_line(text: str) -> str:
+    lines = [ln.strip() for ln in text.splitlines() if "error" in ln.lower()]
+    return lines[-1][:300] if lines else _last_line(text)
 
 
 def _last_line(text: str) -> str:

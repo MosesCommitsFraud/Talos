@@ -381,3 +381,16 @@ def test_wrapped_link_and_token_are_joined():
     )
     assert claude_auth.extract_token(printed) == tok
     assert claude_auth.extract_token("nothing here") is None
+
+
+def test_rejected_code_is_recognised_in_claude_code_2_1_output():
+    # Claude Code 2.1 draws word gaps as cursor jumps and words it differently.
+    raw = (
+        "\x1b[2GPaste\x1b[8Gcode\x1b[13Ghere\r\n"
+        "\r\u2718OAuth\x1b[8Gerror:\x1b[15GThat code wasn't accepted.\r\n"
+        "Press\x1b[7GEnter\x1b[13Gto\x1b[16Gretry\r\n"
+    )
+    text = claude_auth.clean(raw)
+    assert "Paste code here" in text
+    assert claude_auth.rejected(text)
+    assert not claude_auth.rejected(claude_auth.clean(raw.split("\r\u2718")[0]))
