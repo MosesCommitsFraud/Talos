@@ -358,7 +358,6 @@ function ClaudeCard({ model }: { model: string }) {
           </Button>
         </div>
       </details>
-      <p className="text-xs text-muted-foreground">{t('modelTest.settings.notice')}</p>
     </section>
   );
 }
