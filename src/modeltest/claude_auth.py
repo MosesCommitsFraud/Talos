@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 TOKEN_PATH = os.path.join(DATA_DIR, "modeltest", "claude_token.enc")
 CONFIG_DIR = os.path.join(DATA_DIR, "modeltest", "claude")
 LOGIN_TIMEOUT_S = 15 * 60
+CHECK_TIMEOUT_S = 45
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)|\x1b[()][A-Z0-9]")
 _URL = re.compile(r"https://[^\s\"'<>]+")
@@ -219,21 +220,50 @@ def submit_code(code: str) -> Dict[str, Any]:
         if _login.get("state") != "waiting_code" or fd is None:
             raise RuntimeError("Es wartet keine Anmeldung auf einen Code. Bitte neu starten.")
         _login["state"] = "checking"
-    os.write(fd, code.encode("utf-8") + b"\r")
-    deadline = time.time() + 60
-    while time.time() < deadline:
+    # Claude Code's prompt is a terminal UI (Ink): a chunk "code\r" arrives as
+    # one input event and counts as pasted text, so the Enter inside it never
+    # submits. Type the code, pause, then press Enter on its own.
+    os.write(fd, code.encode("utf-8"))
+    time.sleep(0.4)
+    os.write(fd, b"\r")
+    start = time.time()
+    pressed_again = False
+    while time.time() - start < CHECK_TIMEOUT_S:
         state = login_state()
         if state.get("state") in ("done", "failed"):
             return state
+        if not pressed_again and time.time() - start > 8:
+            pressed_again = True  # in case the first Enter still went into the paste
+            try:
+                os.write(fd, b"\r")
+            except OSError:
+                pass
         time.sleep(0.5)
+    with _lock:
+        if _login.get("state") == "checking":
+            tail = _last_line(_ANSI.sub("", _login.get("output", "")))
+            _login["state"] = "failed"
+            _login["error"] = "Claude Code hat nach dem Code kein Token geliefert." + (
+                f" Letzte Ausgabe: {tail}" if tail else ""
+            )
+            logger.warning(
+                "modelltest: sign-in got no token; CLI output: %r", _login.get("output", "")[-1500:]
+            )
+    cancel_login_process()
     return login_state()
 
 
 def cancel_login() -> None:
     with _lock:
+        _login["state"] = "cancelled"
+    cancel_login_process()
+
+
+def cancel_login_process() -> None:
+    """End the CLI process of a sign-in, keeping its state."""
+    with _lock:
         pid = _login.get("pid")
         fd = _login.get("fd")
-        _login["state"] = "cancelled"
     if pid:
         try:
             os.kill(pid, 15)
@@ -272,6 +302,7 @@ def _login_worker(path: str) -> None:
             os.execve(path, [path, "setup-token"], env)
         finally:
             os._exit(127)
+    _set_winsize(fd, 50, 400)  # wide, so link and token are not wrapped
     with _lock:
         _login.update(pid=pid, fd=fd)
     buf = ""
@@ -295,6 +326,7 @@ def _login_worker(path: str) -> None:
             buf += chunk.decode("utf-8", "replace")
             text = _ANSI.sub("", buf)
             with _lock:
+                _login["output"] = buf[-4000:]
                 if _login.get("state") == "starting":
                     url = extract_url(text)
                     if url:
@@ -316,7 +348,9 @@ def _login_worker(path: str) -> None:
                 break
     except Exception as e:
         with _lock:
-            _login.update(state="failed", error=str(e)[:300])
+            # submit_code may have ended the process and set its own error.
+            if _login.get("state") not in ("failed", "cancelled"):
+                _login.update(state="failed", error=str(e)[:300])
     finally:
         with _lock:
             if _login.get("state") in ("starting", "waiting_code", "checking"):
@@ -335,6 +369,18 @@ def _login_worker(path: str) -> None:
         with _lock:
             _login.pop("pid", None)
             _login.pop("fd", None)
+
+
+def _set_winsize(fd: int, rows: int, cols: int) -> None:
+    """Terminal size for the CLI. COLUMNS alone does not reach a terminal UI."""
+    try:
+        import fcntl
+        import struct
+        import termios
+
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    except Exception:
+        pass
 
 
 _URL_PART = re.compile(r"[A-Za-z0-9\-._~%!$&'()*+,;=:@/?#\[\]]+")
