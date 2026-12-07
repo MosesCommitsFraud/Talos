@@ -52,11 +52,14 @@ TEST_USER = "modelltest"
 TEST_USER_DISPLAY = "Modelltest (System)"
 CHAT_PATH = "/api/chat_stream"
 POLL_S = 2.0
+LIVE_STATUSES = ("queued", "running", "grading")
+RESUME_DELAY_S = 10
 TOOL_OUTPUT_CLIP = 1500
 
 _app: Any = None
 _auth_manager: Any = None
-_task: Optional[asyncio.Task] = None
+_loop: Optional[asyncio.AbstractEventLoop] = None  # the server's loop, the runs live on it
+_task: Any = None  # asyncio.Task, or a concurrent Future when started from a worker thread
 _active_run: Optional[str] = None
 _stop_requested: set = set()
 _current_session: Dict[str, str] = {}  # run id -> chat being asked
@@ -68,9 +71,13 @@ hooks: Dict[str, Optional[Callable[..., Awaitable[None]]]] = {"answered": None, 
 
 def attach(app: Any, auth_manager: Any = None) -> None:
     """Called at startup: the app to send requests into, and the user store."""
-    global _app, _auth_manager
+    global _app, _auth_manager, _loop
     _app = app
     _auth_manager = auth_manager or getattr(getattr(app, "state", None), "auth_manager", None)
+    try:
+        _loop = asyncio.get_running_loop()
+    except RuntimeError:
+        pass
 
 
 def active_run() -> Optional[str]:
@@ -604,21 +611,56 @@ def _run_dict(run: ModelTestRun) -> Dict[str, Any]:
 
 
 def start(run_id: str) -> None:
-    """Start (or continue) a test run in the background. One at a time."""
+    """Start (or continue) a test run in the background. One at a time.
+
+    The run is a task on the server's event loop, so it goes on when the
+    browser that started it is closed or loses the connection. Callable from
+    the loop itself and from a worker thread (sync routes run in one)."""
     global _task, _active_run
     if active_run():
         raise RuntimeError(f"Es läuft schon ein Test ({active_run()}).")
+    try:
+        here = asyncio.get_running_loop()
+    except RuntimeError:
+        here = None
+    if here is None and (_loop is None or not _loop.is_running()):
+        raise RuntimeError("Talos ist noch nicht fertig gestartet. Bitte gleich nochmal versuchen.")
     _stop_requested.discard(run_id)
-    _active_run = run_id
-    _task = asyncio.create_task(_execute(run_id))
+    _active_run = run_id  # before the task exists: its end clears it
+    if here is not None:
+        _task = here.create_task(_execute(run_id))
+    else:
+        _task = asyncio.run_coroutine_threadsafe(_execute(run_id), _loop)
+
+
+def _mark_orphan(run_id: str, status: str, note: str) -> bool:
+    """A run the database calls live but no task is working on (start failed,
+    or Talos stopped while it waited). Returns True if one was marked."""
+    with SessionLocal() as db:
+        run = db.get(ModelTestRun, run_id)
+        if run is None or run.status not in LIVE_STATUSES:
+            return False
+        run.status = status
+        run.status_note = note
+        run.current_question = None
+        run.finished_at = utcnow_naive()
+        for r in db.query(ModelTestResult).filter_by(run_id=run_id, status="running"):
+            r.status = "pending"
+        db.commit()
+    return True
+
+
+def mark_failed_start(run_id: str, reason: str) -> None:
+    _mark_orphan(run_id, "failed", f"Start fehlgeschlagen: {reason}"[:500])
 
 
 async def stop(run_id: str) -> bool:
-    """Stop a running test after cancelling the turn being asked."""
+    """Stop a running test after cancelling the turn being asked. A run that
+    only the database thinks is live is marked stopped right away."""
     from src import agent_runs
 
     if active_run() != run_id:
-        return False
+        return _mark_orphan(run_id, "stopped", "Gestoppt (lief nicht im Hintergrund)")
     _stop_requested.add(run_id)
     sid = _current_session.get(run_id)
     if sid and agent_runs.is_active(sid):
@@ -714,16 +756,30 @@ async def _execute_inner(run_id: str) -> None:
 
 
 async def resume_unfinished() -> None:
-    """At startup: continue the test that was running when Talos stopped."""
-    await asyncio.sleep(10)  # let the app finish starting
+    """At startup: continue the test that was running when Talos stopped.
+    Other runs still marked live (only one runs at a time) are marked
+    interrupted, so they can be continued by hand."""
+    global _loop
+    _loop = asyncio.get_running_loop()
+    await asyncio.sleep(RESUME_DELAY_S)  # let the app finish starting
     with SessionLocal() as db:
-        run = (
+        live = (
             db.query(ModelTestRun)
-            .filter(ModelTestRun.status.in_(("running", "grading")))
-            .order_by(ModelTestRun.started_at)
-            .first()
+            .filter(ModelTestRun.status.in_(LIVE_STATUSES))
+            .order_by(ModelTestRun.started_at.is_(None), ModelTestRun.started_at)
+            .all()
         )
-        run_id = run.id if run else None
-    if run_id and not active_run():
-        logger.info("modelltest: continuing test run %s after restart", run_id)
-        start(run_id)
+        ids = [(r.id, r.status) for r in live]
+    if active_run():
+        return
+    resumed = None
+    for run_id, status in ids:
+        if resumed is None and status in ("running", "grading"):
+            resumed = run_id
+            continue
+        _mark_orphan(
+            run_id, "interrupted", "Nicht gestartet bzw. unterbrochen. Fortsetzen möglich."
+        )
+    if resumed:
+        logger.info("modelltest: continuing test run %s after restart", resumed)
+        start(resumed)

@@ -245,3 +245,55 @@ async def test_one_test_at_a_time(env):
         runner.start(run_id)
     await runner._task
     assert runner.active_run() is None
+
+
+async def test_start_from_a_worker_thread_runs_on_the_server_loop(env, monkeypatch):
+    """Sync routes run in a thread without an event loop; starting there used to
+    fail with "no running event loop" and left a run that only looked live."""
+    import asyncio
+
+    monkeypatch.setattr(runner, "_loop", asyncio.get_running_loop())
+    run_id = _run(env, runs=1)
+    await asyncio.to_thread(runner.start, run_id)
+    assert runner.active_run() == run_id
+    await asyncio.wrap_future(runner._task)
+    assert runner.active_run() is None
+    with env["local"]() as db:
+        assert db.get(ModelTestRun, run_id).status == "done"
+
+
+def test_start_without_a_loop_refuses_and_keeps_nothing_live(env, monkeypatch):
+    monkeypatch.setattr(runner, "_loop", None)
+    monkeypatch.setattr(runner, "_task", None)
+    run_id = _run(env, runs=1)
+    with pytest.raises(RuntimeError):
+        runner.start(run_id)
+    runner.mark_failed_start(run_id, "kein Loop")
+    assert runner.active_run() is None
+    with env["local"]() as db:
+        assert db.get(ModelTestRun, run_id).status == "failed"
+
+
+async def test_stop_marks_a_run_nobody_is_working_on(env, monkeypatch):
+    monkeypatch.setattr(runner, "_task", None)
+    run_id = _run(env, runs=1)  # status "queued", no task
+    assert await runner.stop(run_id) is True
+    with env["local"]() as db:
+        assert db.get(ModelTestRun, run_id).status == "stopped"
+    assert await runner.stop(run_id) is False  # already stopped
+
+
+async def test_restart_resumes_one_run_and_marks_the_others(env, monkeypatch):
+    monkeypatch.setattr(runner, "_task", None)
+    monkeypatch.setattr(runner, "RESUME_DELAY_S", 0)
+    first, second = _run(env, runs=1), _run(env, runs=1)
+    with env["local"]() as db:
+        db.get(ModelTestRun, first).status = "running"
+        db.get(ModelTestRun, first).started_at = runner.utcnow_naive()
+        db.commit()
+    await runner.resume_unfinished()
+    assert runner.active_run() == first
+    await runner._task
+    with env["local"]() as db:
+        assert db.get(ModelTestRun, first).status == "done"
+        assert db.get(ModelTestRun, second).status == "interrupted"

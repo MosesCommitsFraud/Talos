@@ -244,9 +244,14 @@ def setup_modeltest_routes():
                 note=str(body.get("note") or ""),
                 started_by=get_current_user(request) or "",
             )
-            runner.start(run_id)
-        except (ValueError, RuntimeError) as e:
+        except ValueError as e:
             raise HTTPException(400, str(e))
+        try:
+            runner.start(run_id)
+        except RuntimeError as e:
+            # Don't leave a run that looks live but has nothing working on it.
+            runner.mark_failed_start(run_id, str(e))
+            raise HTTPException(409, str(e))
         return {"id": run_id}
 
     @router.get("/runs/{run_id}")
