@@ -6,7 +6,7 @@ the workbook's grading columns as JSON (structured output). At the end of a
 test Claude gets the figures of this test and of earlier ones and writes the
 assessment, including how this model compares.
 
-Claude runs as Claude Code through the Agent SDK, signed in with the token from
+Claude runs as Claude Code through the Agent SDK, signed in as set up in
 claude_auth.py, without file or shell tools (optionally web search to check
 facts). A usage limit pauses grading until it resets; the questions to the
 tested model keep going meanwhile.
@@ -170,8 +170,7 @@ async def ask_claude(
     schema) or the final text. Raises UsageLimited, GraderError."""
     from claude_agent_sdk import ClaudeAgentOptions, RateLimitEvent, ResultMessage, query
 
-    token = claude_auth.get_token()
-    if not token:
+    if not claude_auth.signed_in():
         raise GraderError("Claude ist nicht angemeldet (Modelltest → Einstellungen).")
     os.makedirs(WORK_DIR, exist_ok=True)
     tools = ["WebSearch", "WebFetch"] if web else []
@@ -183,7 +182,7 @@ async def ask_claude(
         max_turns=12 if web else 3,
         cwd=WORK_DIR,
         cli_path=claude_auth.cli_path(),
-        env=claude_auth.cli_env(token),
+        env=claude_auth.cli_env(),
         setting_sources=[],
         effort=effort,
         output_format={"type": "json_schema", "schema": schema} if schema else None,

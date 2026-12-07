@@ -1,9 +1,11 @@
 """Model test grader (src/modeltest/grader.py), Claude sign-in (claude_auth.py)
 and the figures (stats.py). Claude itself is replaced by a fake query()."""
 
+import json
 import os
 import stat
 import sys
+import time
 from datetime import datetime, timedelta
 
 import claude_agent_sdk
@@ -303,27 +305,163 @@ def test_token_is_stored_encrypted(token):
     assert claude_auth.clear_token() and claude_auth.get_token() is None
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="pseudo-terminals only on Linux/macOS")
-def test_login_in_talos_with_a_fake_cli(token, monkeypatch, tmp_path):
-    claude_auth.clear_token()
-    (tmp_path / "bin").mkdir()
+def _fake_cli(tmp_path, body: str):
+    (tmp_path / "bin").mkdir(exist_ok=True)
     fake = tmp_path / "bin" / "claude"  # tmp_path/claude is the config dir
-    fake.write_text(
-        "#!" + sys.executable + "\n"
-        "import sys\n"
-        "print('Browser didn\\'t open? Use the URL below to sign in')\n"
-        "print('https://claude.ai/oauth/authorize?code=true&client_id=abc')\n"
-        "sys.stdout.flush()\n"
-        "code = input('Paste code here if prompted > ')\n"
-        "print('Your OAuth token (valid for 1 year):')\n"
-        "print('sk-ant-oat01-' + 'b' * 40 if code == 'XYZ' else 'error: invalid code')\n"
-    )
+    fake.write_text("#!" + sys.executable + "\n" + body)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    return fake
+
+
+# What `claude auth login` does without a terminal (measured with 2.1.334).
+LOGIN_CLI = (
+    "import os, sys\n"
+    "if sys.argv[1:] == ['--version']:\n"
+    "    print('2.1.300 (Claude Code)'); sys.exit(0)\n"
+    "assert sys.argv[1:] == ['auth', 'login', '--claudeai'], sys.argv\n"
+    "assert 'CLAUDE_CODE_OAUTH_TOKEN' not in os.environ\n"
+    "print('Opening browser to sign in\u2026')\n"
+    "print('If the browser didn\\'t open, visit:')\n"
+    "print('https://claude.ai/oauth/authorize?abc')\n"
+    "sys.stdout.write('Paste code here if prompted > '); sys.stdout.flush()\n"
+    "code = sys.stdin.readline().strip()\n"
+    "if code != 'XYZ':\n"
+    "    print(\"Couldn't log in: That code wasn't accepted. Sign in again.\"); sys.exit(1)\n"
+    "open(os.path.join(os.environ['CLAUDE_CONFIG_DIR'], '.credentials.json'), 'w').write('{}')\n"
+    "print('Login successful.')\n"
+)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a script with a shebang")
+def test_sign_in_in_talos_with_a_fake_cli(token, monkeypatch, tmp_path):
+    fake = _fake_cli(tmp_path, LOGIN_CLI)
     monkeypatch.setattr(claude_auth, "cli_path", lambda: str(fake))
     state = claude_auth.start_login()
-    assert state["state"] == "waiting_code" and state["url"].startswith("https://claude.ai/oauth")
+    assert (
+        state["state"] == "waiting_code" and state["url"] == "https://claude.ai/oauth/authorize?abc"
+    )
     assert claude_auth.submit_code("XYZ")["state"] == "done"
-    assert claude_auth.get_token() == "sk-ant-oat01-" + "b" * 40
+    # The saved sign-in is used from now on; the old token would win over it.
+    assert claude_auth.has_saved_login() and claude_auth.get_token() is None
+    assert claude_auth.signed_in() and "CLAUDE_CODE_OAUTH_TOKEN" not in claude_auth.cli_env()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a script with a shebang")
+def test_rejected_code_fails_with_the_cli_s_reason(token, monkeypatch, tmp_path):
+    fake = _fake_cli(tmp_path, LOGIN_CLI)
+    monkeypatch.setattr(claude_auth, "cli_path", lambda: str(fake))
+    assert claude_auth.start_login()["state"] == "waiting_code"
+    state = claude_auth.submit_code("wrong")
+    assert state["state"] == "failed"
+    assert state["error"].startswith("Couldn't log in: That code wasn't accepted")
+    assert claude_auth.get_token() == TOKEN and not claude_auth.has_saved_login()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a script with a shebang")
+async def test_status_names_account_plan_and_cli(token, monkeypatch, tmp_path):
+    fake = _fake_cli(
+        tmp_path,
+        "import json, sys\n"
+        "if sys.argv[1:] == ['--version']:\n"
+        "    print('2.1.300 (Claude Code)'); sys.exit(0)\n"
+        "print(json.dumps({'loggedIn': True, 'authMethod': 'claude.ai', 'email': 'a@b.de',"
+        " 'orgName': 'Firma', 'subscriptionType': 'max', 'planTier': 'max_5x',"
+        " 'loginExpiresAt': '2027-01-02T05:19:20Z', 'configDirectory': '/x'}))\n",
+    )
+    monkeypatch.setattr(claude_auth, "cli_path", lambda: str(fake))
+    monkeypatch.setattr(claude_auth, "cli_source", lambda: "bundled")
+    monkeypatch.setattr(
+        claude_auth,
+        "check_releases",
+        lambda force=False: {"latest": "2.1.337", "stable": "2.1.332"},
+    )
+    info = await claude_auth.auth_status()
+    assert info["status"]["email"] == "a@b.de" and info["status"]["planTier"] == "max_5x"
+    assert "configDirectory" not in info["status"]
+    assert info["cli_info"] == {"version": "2.1.300", "source": "bundled"}
+    assert info["releases"]["latest"] == "2.1.337"
+    assert (
+        info["token"]["expires_at"] == info["token"]["saved_at"] + claude_auth.SETUP_TOKEN_VALID_S
+    )
+
+
+def test_update_installs_a_checked_release_and_bundled_goes_back(monkeypatch, tmp_path):
+    import hashlib
+    import io
+
+    monkeypatch.setattr(claude_auth, "CLI_DIR", str(tmp_path / "cli"))
+    monkeypatch.setattr(claude_auth, "platform_key", lambda: "linux-arm64")
+    monkeypatch.setattr(claude_auth, "bundled_cli", lambda: "/bundled/claude")
+    body = b"binary" * 1000
+    manifest = {
+        "platforms": {
+            "linux-arm64": {
+                "binary": "claude",
+                "checksum": hashlib.sha256(body).hexdigest(),
+                "size": len(body),
+            }
+        }
+    }
+
+    def fetch(url, timeout=15):
+        if url.endswith("/latest"):
+            return b"2.1.337\n"
+        if url.endswith("/manifest.json"):
+            return json.dumps(manifest).encode()
+        raise AssertionError(url)
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(claude_auth, "_fetch", fetch)
+    monkeypatch.setattr(claude_auth.urllib.request, "urlopen", lambda req, timeout=60: Resp(body))
+    monkeypatch.setattr(claude_auth, "cli_version", lambda path=None: "2.1.337")
+    claude_auth.start_update("latest")
+    for _ in range(100):
+        if claude_auth.update_state()["state"] != "downloading":
+            break
+        time.sleep(0.05)
+    state = claude_auth.update_state()
+    assert state["state"] == "done" and state["version"] == "2.1.337" and state["done"] == len(body)
+    inst = claude_auth.installed_cli()
+    assert inst["version"] == "2.1.337" and open(inst["path"], "rb").read() == body
+    assert claude_auth.cli_path() == inst["path"] and claude_auth.cli_source() == "installed"
+
+    claude_auth.use_bundled()
+    assert claude_auth.installed_cli() is None and claude_auth.cli_path() == "/bundled/claude"
+    assert os.listdir(tmp_path / "cli") == []
+
+
+def test_update_with_a_wrong_checksum_is_discarded(monkeypatch, tmp_path):
+    import io
+
+    monkeypatch.setattr(claude_auth, "CLI_DIR", str(tmp_path / "cli"))
+    monkeypatch.setattr(claude_auth, "platform_key", lambda: "linux-x64")
+    manifest = {"platforms": {"linux-x64": {"binary": "claude", "checksum": "0" * 64, "size": 3}}}
+    monkeypatch.setattr(
+        claude_auth, "_fetch", lambda url, timeout=15: json.dumps(manifest).encode()
+    )
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(claude_auth.urllib.request, "urlopen", lambda req, timeout=60: Resp(b"bad"))
+    claude_auth.start_update("2.1.337")
+    for _ in range(100):
+        if claude_auth.update_state()["state"] != "downloading":
+            break
+        time.sleep(0.05)
+    assert claude_auth.update_state()["state"] == "failed"
+    assert "Prüfsumme" in claude_auth.update_state()["error"]
+    assert claude_auth.installed_cli() is None and os.listdir(tmp_path / "cli") == []
 
 
 def test_figures_per_category():
@@ -366,7 +504,7 @@ def test_cli_env_uses_its_own_config_dir(token):
     )
 
 
-def test_wrapped_link_and_token_are_joined():
+def test_wrapped_link_is_joined():
     out = (
         "Browser didn't open? Use the URL below to sign in\n"
         "https://claude.ai/oauth/authorize?code=true&client_id=abc&scope=user%3Ainfer\n"
@@ -375,22 +513,11 @@ def test_wrapped_link_and_token_are_joined():
         "Paste code here if prompted >\n"
     )
     assert claude_auth.extract_url(out).endswith("scope=user%3Ainference&state=xyz")
-    tok = "sk-ant-oat01-" + "c" * 30
-    printed = (
-        "Your OAuth token:\n" + tok[:25] + "\n" + tok[25:] + "\n\nStore this token securely.\n"
-    )
-    assert claude_auth.extract_token(printed) == tok
-    assert claude_auth.extract_token("nothing here") is None
 
 
-def test_rejected_code_is_recognised_in_claude_code_2_1_output():
-    # Claude Code 2.1 draws word gaps as cursor jumps and words it differently.
-    raw = (
-        "\x1b[2GPaste\x1b[8Gcode\x1b[13Ghere\r\n"
-        "\r\u2718OAuth\x1b[8Gerror:\x1b[15GThat code wasn't accepted.\r\n"
-        "Press\x1b[7GEnter\x1b[13Gto\x1b[16Gretry\r\n"
+def test_failure_line_drops_the_prompt():
+    text = (
+        "If the browser didn't open, visit:\nhttps://claude.ai/oauth/authorize?x\n"
+        "Paste code here if prompted > Couldn't log in: That code wasn't accepted.\n"
     )
-    text = claude_auth.clean(raw)
-    assert "Paste code here" in text
-    assert claude_auth.rejected(text)
-    assert not claude_auth.rejected(claude_auth.clean(raw.split("\r\u2718")[0]))
+    assert claude_auth.failure_line(text) == "Couldn't log in: That code wasn't accepted."

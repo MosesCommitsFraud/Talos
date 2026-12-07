@@ -11,10 +11,13 @@
 /api/admin/model-tests/runs/{id}          one run with all results (polled while it runs)
 /api/admin/model-tests/runs/{id}/results/{rid}   one answer: turns, tool calls, grade
 /api/admin/model-tests/runs/{id}/stop|resume     control
+
+/api/admin/model-tests/claude/...         grader sign-in, account, CLI version and update
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -425,8 +428,6 @@ def setup_modeltest_routes():
     @router.post("/claude/login")
     async def claude_login(request: Request):
         require_admin(request)
-        import asyncio
-
         try:
             return await asyncio.to_thread(claude_auth.start_login)
         except RuntimeError as e:
@@ -435,8 +436,6 @@ def setup_modeltest_routes():
     @router.post("/claude/login/code")
     async def claude_login_code(request: Request, body: Dict[str, Any]):
         require_admin(request)
-        import asyncio
-
         try:
             return await asyncio.to_thread(claude_auth.submit_code, str(body.get("code") or ""))
         except (RuntimeError, ValueError) as e:
@@ -458,9 +457,31 @@ def setup_modeltest_routes():
         return {"ok": True}
 
     @router.delete("/claude/token")
-    def claude_logout(request: Request):
+    async def claude_logout(request: Request):
         require_admin(request)
-        return {"removed": claude_auth.clear_token()}
+        await asyncio.to_thread(claude_auth.logout)
+        return {"removed": True}
+
+    @router.post("/claude/cli/check")
+    async def claude_cli_check(request: Request):
+        require_admin(request)
+        return await asyncio.to_thread(claude_auth.check_releases, True)
+
+    @router.post("/claude/cli/update")
+    def claude_cli_update(request: Request, body: Optional[Dict[str, Any]] = None):
+        require_admin(request)
+        try:
+            return claude_auth.start_update(str((body or {}).get("version") or "latest"))
+        except (RuntimeError, ValueError) as e:
+            raise HTTPException(400, str(e))
+
+    @router.post("/claude/cli/bundled")
+    async def claude_cli_bundled(request: Request):
+        require_admin(request)
+        try:
+            return await asyncio.to_thread(claude_auth.use_bundled)
+        except RuntimeError as e:
+            raise HTTPException(400, str(e))
 
     @router.post("/claude/test")
     async def claude_test(request: Request, body: Optional[Dict[str, Any]] = None):
