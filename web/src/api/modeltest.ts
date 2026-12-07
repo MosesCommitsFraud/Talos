@@ -156,10 +156,31 @@ export type Config = Record<string, number | string | boolean>;
 
 export interface ClaudeStatus {
   cli: boolean;
-  token: { present: boolean; source?: string; saved_at?: number };
-  status?: Record<string, unknown>;
+  token: { present: boolean; source?: string; saved_at?: number; expires_at?: number | null };
+  saved_login: boolean;
+  /** From `claude auth status --json`; account fields only with a claude.ai sign-in. */
+  status?: {
+    loggedIn?: boolean;
+    authMethod?: string;
+    email?: string;
+    orgName?: string;
+    subscriptionType?: string;
+    planTier?: string;
+    loginExpiresAt?: string | null;
+  };
   status_error?: string;
+  cli_info?: { version: string | null; source: 'installed' | 'bundled' | 'system' | null };
+  releases?: { latest?: string; stable?: string; checked_at?: number; error?: string };
+  update?: ClaudeUpdate;
   login: { state: 'idle' | 'starting' | 'waiting_code' | 'checking' | 'done' | 'failed' | 'cancelled'; url?: string; error?: string };
+}
+
+export interface ClaudeUpdate {
+  state: 'idle' | 'downloading' | 'done' | 'failed';
+  version?: string;
+  done?: number;
+  total?: number;
+  error?: string;
 }
 
 // Catalog
@@ -223,6 +244,10 @@ export const sendClaudeCode = (code: string) =>
 export const cancelClaudeLogin = () => request<{ ok: boolean }>(`${BASE}/claude/login/cancel`, json('POST'));
 export const saveClaudeToken = (token: string) => request<{ ok: boolean }>(`${BASE}/claude/token`, json('PUT', { token }));
 export const removeClaudeToken = () => request<{ removed: boolean }>(`${BASE}/claude/token`, { method: 'DELETE' });
+export const checkClaudeReleases = () => request<NonNullable<ClaudeStatus['releases']>>(`${BASE}/claude/cli/check`, json('POST'));
+export const updateClaudeCli = (version = 'latest') =>
+  request<ClaudeUpdate>(`${BASE}/claude/cli/update`, json('POST', { version }));
+export const switchToBundledCli = () => request<{ source: string; version: string }>(`${BASE}/claude/cli/bundled`, json('POST'));
 export const testClaude = (model?: string) =>
   request<{ reply: string; model: string }>(`${BASE}/claude/test`, json('POST', { model }));
 

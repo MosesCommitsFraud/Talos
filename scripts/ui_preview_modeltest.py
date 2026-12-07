@@ -127,7 +127,14 @@ for i, q in enumerate(QUESTIONS):
     q["sort"] = i
 
 RUNS: dict[str, dict] = {}
-CLAUDE = {"token": False, "login": {"state": "idle"}}
+CLAUDE: dict = {
+    "token": False,
+    "saved_login": False,
+    "login": {"state": "idle"},
+    "cli": {"version": "2.1.332", "source": "bundled"},
+    "update": {"state": "idle"},
+}
+CLI_SIZE = 411_100_672
 
 
 def _iso(ts: float | None) -> str | None:
@@ -484,33 +491,99 @@ def handle(method: str, path: str, query: dict, data: dict):
     if parts[:1] == ["claude"]:
         action = "/".join(parts[1:])
         if action == "status":
-            return 200, {
-                "cli": True,
-                "token": {"present": CLAUDE["token"], "source": "Talos (verschlüsselt)"}
-                if CLAUDE["token"]
-                else {"present": False},
-                "status": {"email": "admin@example.com", "subscriptionType": "max"}
-                if CLAUDE["token"]
-                else None,
-                "login": CLAUDE["login"],
-            }
+            return 200, _claude_status()
         if action == "login":
             CLAUDE["login"] = {
                 "state": "waiting_code",
-                "url": "https://claude.ai/oauth/authorize?code=true&client_id=mock",
+                "url": "https://claude.ai/oauth/authorize?mock",
             }
             return 200, CLAUDE["login"]
         if action == "login/code":
+            if data.get("code") == "falsch":
+                CLAUDE["login"] = {
+                    "state": "failed",
+                    "error": "Couldn't log in: That code wasn't accepted. Sign in again.",
+                }
+                return 200, CLAUDE["login"]
             CLAUDE["login"] = {"state": "done"}
-            CLAUDE["token"] = True
+            CLAUDE["saved_login"], CLAUDE["token"] = True, False
             return 200, CLAUDE["login"]
         if action == "login/cancel":
             CLAUDE["login"] = {"state": "cancelled"}
             return 200, {"ok": True}
         if action == "token":
-            CLAUDE["token"] = method == "PUT"
-            return 200, {"ok": True} if method == "PUT" else {"removed": True}
+            if method == "PUT":
+                CLAUDE["token"] = True
+                return 200, {"ok": True}
+            CLAUDE["token"] = CLAUDE["saved_login"] = False
+            return 200, {"removed": True}
+        if action == "cli/check":
+            return 200, _releases()
+        if action == "cli/update":
+            CLAUDE["update"] = {
+                "state": "downloading",
+                "version": "2.1.337",
+                "started": time.time(),
+            }
+            return 200, _update_state()
+        if action == "cli/bundled":
+            CLAUDE["cli"] = {"version": "2.1.332", "source": "bundled"}
+            CLAUDE["update"] = {"state": "idle"}
+            return 200, CLAUDE["cli"]
         if action == "test":
             return 200, {"reply": "OK", "model": data.get("model") or "opus"}
 
     return 404, {"detail": "unbekannte Modelltest-Route"}
+
+
+def _releases() -> dict:
+    return {"latest": "2.1.337", "stable": "2.1.332", "checked_at": time.time()}
+
+
+def _update_state() -> dict:
+    """A download that takes 12 s."""
+    upd = CLAUDE["update"]
+    if upd.get("state") != "downloading":
+        return upd
+    frac = min(1.0, (time.time() - upd["started"]) / 12)
+    if frac >= 1:
+        CLAUDE["update"] = {"state": "done", "version": upd["version"]}
+        CLAUDE["cli"] = {"version": upd["version"], "source": "installed"}
+        return CLAUDE["update"]
+    return {**upd, "done": int(CLI_SIZE * frac), "total": CLI_SIZE}
+
+
+def _claude_status() -> dict:
+    update = _update_state()
+    status: dict = {"loggedIn": False}
+    if CLAUDE["token"]:
+        status = {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"}
+    elif CLAUDE["saved_login"]:
+        status = {
+            "loggedIn": True,
+            "authMethod": "claude.ai",
+            "apiProvider": "firstParty",
+            "email": "pruefer@example.com",
+            "orgName": "Beispiel GmbH",
+            "subscriptionType": "max",
+            "planTier": "max_5x",
+            "loginExpiresAt": "2027-01-06T09:00:00Z",
+        }
+    saved = int(time.time()) - 86400
+    return {
+        "cli": True,
+        "token": {
+            "present": True,
+            "source": "eingefügt",
+            "saved_at": saved,
+            "expires_at": saved + 365 * 86400,
+        }
+        if CLAUDE["token"]
+        else {"present": False},
+        "saved_login": CLAUDE["saved_login"],
+        "status": status,
+        "cli_info": CLAUDE["cli"],
+        "releases": _releases(),
+        "update": update,
+        "login": CLAUDE["login"],
+    }

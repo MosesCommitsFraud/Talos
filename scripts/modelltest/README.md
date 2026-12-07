@@ -14,17 +14,26 @@ er steht unten als Notlösung.
 1. **Claude anmelden** (Tab „Einstellungen“, einmalig). „Mit Claude anmelden“ zeigt einen
    Link. Im eigenen Browser öffnen, mit dem Konto anmelden, das die Tests nutzen soll
    (Firmenaccount), den angezeigten Code in Talos einfügen. Talos führt dafür im Container
-   `claude setup-token` aus und speichert das Token verschlüsselt unter
-   `data/modeltest/claude_token.enc`. „Verbindung testen“ prüft es.
+   `claude auth login --claudeai` aus; die CLI legt die Anmeldung in
+   `data/modeltest/claude/.credentials.json` ab (Rechte 600) und erneuert sie selbst. Die
+   Karte zeigt danach Konto (E-Mail verschwommen, Klick zeigt sie), Plan, Organisation und
+   Ablaufdatum. „Verbindung testen“ prüft die Anmeldung.
    - Ersatzweg per SSH, wenn die Anmeldung in der Oberfläche hakt:
 
      ```bash
      docker exec -it talos sh -c '"$(python -c "from src.modeltest.claude_auth import cli_path; print(cli_path())")" setup-token'
      ```
 
-     Das ausgegebene Token (`sk-ant-oat…`) unter „Stattdessen ein Token einfügen“ speichern.
-   - Die Claude-Code-CLI kommt mit dem Python-Paket `claude-agent-sdk` (keine eigene
-     Installation). Der Container muss `api.anthropic.com` und `claude.ai` erreichen.
+     Das ausgegebene Token (`sk-ant-oat…`) unter „Stattdessen ein Token einfügen“ speichern
+     (verschlüsselt in `data/modeltest/claude_token.enc`). Ein solches Token darf nur
+     Anfragen stellen, Konto und Plan bleiben dann unbekannt. Ein gespeichertes Token hat
+     Vorrang vor der Anmeldung; eine neue Anmeldung in Talos löscht es.
+   - Die Claude-Code-CLI kommt mit dem Python-Paket `claude-agent-sdk`. Die Karte zeigt ihre
+     Version und prüft auf `downloads.claude.ai`, ob es eine neuere gibt. „Aktualisieren“
+     lädt die neueste Version nach `data/modeltest/cli/` (ca. 400 MB, SHA-256 gegen das
+     Release-Manifest geprüft) und nutzt sie ab dann; „Mitgelieferte Version nutzen“ geht
+     zurück. Der Container muss `api.anthropic.com`, `claude.ai` und für Updates
+     `downloads.claude.ai` erreichen.
    - Hinweis: Laut Anthropic-Doku dürfen auf Claude Code aufbauende Produkte ohne Freigabe
      kein claude.ai-Abo nutzen. Die Nutzung hier ist Entscheidung des Betreibers. Jede
      Bewertung zählt gegen das Abo-Kontingent (bei 73 Fragen × 3 Läufen 219 Bewertungen
