@@ -124,7 +124,7 @@ function ServerTable({ servers }: { servers: Server[] }) {
                     </span>
                   </>
                 ) : (
-                  <span className="col-span-7 text-right text-muted-foreground">
+                  <span className="col-span-7 truncate text-right text-muted-foreground" title={s.error ?? undefined}>
                     {t(`monitoring.status.${s.status}`)}
                     {s.error ? ` · ${s.error}` : ''}
                   </span>
@@ -335,12 +335,12 @@ export function LiveTab({ live }: { live: Live }) {
         }
       />
 
-      <Section title={t('monitoring.live.calls')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
-        <CallsTable calls={live.calls} now={live.now} />
-      </Section>
-
       <Section title={t('monitoring.live.users')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.live.usersHint')}</span>}>
         <UsersTable live={live} />
+      </Section>
+
+      <Section title={t('monitoring.live.calls')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
+        <CallsTable calls={live.calls} now={live.now} />
       </Section>
     </div>
   );

@@ -16,6 +16,10 @@ const ROW_H = 8;
 const ROW_GAP = 3;
 const GROUP_GAP = 14;
 const LABEL_W = 130;
+// The timeline keeps this height whatever runs: more lanes scroll inside it,
+// so a burst of parallel requests never pushes the rest of the page down.
+const LANES_H = 200;
+const AXIS_H = 16;
 
 function who(c: Call, t: (k: string) => string): string {
   if (c.anonymous) return t('monitoring.live.incognito');
@@ -68,6 +72,7 @@ function Timeline({
   const { t } = useTranslation();
   const f = useFmt();
   const ref = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<{ call: Call; x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
@@ -112,7 +117,7 @@ function Timeline({
       groups.push({ model, top, lanes: laneEnd.length, bars });
       top += laneEnd.length * (ROW_H + ROW_GAP) + GROUP_GAP;
     }
-    return { groups, height: Math.max(60, top + 14) };
+    return { groups, height: Math.max(LANES_H, top + 4) };
   }, [calls, now, start, end, span]);
 
   const tickCount = width > 600 ? 6 : 3;
@@ -121,10 +126,15 @@ function Timeline({
 
   return (
     <div ref={ref} className="relative w-full select-none">
-      {layout.groups.length === 0 && <Empty>{t('monitoring.requests.none')}</Empty>}
+      {layout.groups.length === 0 && (
+        <p className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center text-sm text-muted-foreground" style={{ height: LANES_H }}>
+          {t('monitoring.requests.none')}
+        </p>
+      )}
+      <div ref={scroller} className="overflow-x-hidden overflow-y-auto" style={{ height: LANES_H }} onScroll={() => setHover(null)}>
       <svg
         width={width}
-        height={layout.height + 16}
+        height={layout.height}
         className="block cursor-crosshair"
         onMouseDown={(e) => {
           if (e.button !== 0) return;
@@ -146,18 +156,8 @@ function Timeline({
         }}
         onDoubleClick={onReset}
       >
-        {ticks.map((tk, i) => (
-          <g key={tk}>
-            <line x1={x(tk)} x2={x(tk)} y1={0} y2={layout.height} stroke="var(--border)" strokeDasharray="2 4" />
-            <text
-              x={x(tk)}
-              y={layout.height + 12}
-              textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
-              className="fill-muted-foreground text-[10px] tabular-nums"
-            >
-              {f.clock(tk)}
-            </text>
-          </g>
+        {ticks.map((tk) => (
+          <line key={tk} x1={x(tk)} x2={x(tk)} y1={0} y2={layout.height} stroke="var(--border)" strokeDasharray="2 4" />
         ))}
         {now <= end && <line x1={x(now)} x2={x(now)} y1={0} y2={layout.height} stroke="var(--primary)" strokeOpacity={0.5} />}
         {layout.groups.map((g) => (
@@ -185,7 +185,7 @@ function Timeline({
                   onClick={() => onSelect(call.id)}
                   onMouseMove={(e) => {
                     const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                    setHover({ call, x: e.clientX - box.left, y: y });
+                    setHover({ call, x: e.clientX - box.left, y: y - (scroller.current?.scrollTop ?? 0) });
                   }}
                   onMouseLeave={() => setHover(null)}
                 >
@@ -214,6 +214,20 @@ function Timeline({
             fillOpacity={0.12}
           />
         )}
+      </svg>
+      </div>
+      <svg width={width} height={AXIS_H} className="block">
+        {ticks.map((tk, i) => (
+          <text
+            key={tk}
+            x={x(tk)}
+            y={12}
+            textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
+            className="fill-muted-foreground text-[10px] tabular-nums"
+          >
+            {f.clock(tk)}
+          </text>
+        ))}
       </svg>
       {hover && (
         <div
@@ -398,7 +412,7 @@ export function RequestsTab({ live }: { live: Live }) {
         )}
       </div>
 
-      <p className="-mt-3 text-xs text-muted-foreground tabular-nums">
+      <p className="-mt-3 truncate text-xs text-muted-foreground tabular-nums">
         {t('monitoring.requests.summary', {
           n: inRange.length,
           running: inRange.filter((c) => c.status === 'running').length,
