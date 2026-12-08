@@ -178,6 +178,45 @@ def _build_external_sql_url() -> tuple[Optional[str], Optional[str]]:
     return _build_env_sql_url()
 
 
+# Database each chat last queried by name, so a later call without "database"
+# goes to the same one. In memory only: after a restart the first configured
+# database is the default again, which is also what the system prompt says.
+_LAST_SQL_DB: Dict[str, str] = {}
+_LAST_SQL_DB_MAX = 2000
+
+
+def pick_sql_connection(
+    conns: list[dict], requested: str, session_id: Optional[str] = None
+) -> tuple[Optional[dict], str, str]:
+    """(connection, error, note) for a query_sql/db_memory call.
+
+    Without "database" the call goes to the database this chat used last, else
+    to the first configured one, and the note says which. In the model test a
+    missing "database" with two configured databases cost 24 failed calls, each
+    a whole extra round; naming the choice keeps it visible instead.
+    """
+    if not conns:
+        return None, "No SQL databases are configured.", ""
+    if requested:
+        conn = next((c for c in conns if c["name"].lower() == requested.lower()), None)
+        if conn is None:
+            names = ", ".join(c["name"] for c in conns)
+            return None, f"Unknown database '{requested}'. Available: {names}.", ""
+        if session_id:
+            if len(_LAST_SQL_DB) >= _LAST_SQL_DB_MAX:
+                _LAST_SQL_DB.clear()
+            _LAST_SQL_DB[session_id] = conn["name"]
+        return conn, "", ""
+    if len(conns) == 1:
+        return conns[0], "", ""
+    last = _LAST_SQL_DB.get(session_id or "")
+    conn = next((c for c in conns if c["name"] == last), None) if last else None
+    why = "used last in this chat" if conn else "the default"
+    conn = conn or conns[0]
+    others = ", ".join(c["name"] for c in conns if c is not conn)
+    return conn, "", f'database "{conn["name"]}" ({why}; also available: {others})'
+
+
 def _build_env_sql_url() -> tuple[Optional[str], Optional[str]]:
     """Return (url, error) from backend environment variables only."""
     explicit = _sql_env(
@@ -373,12 +412,30 @@ def _sql_tables_in(query: str, dialect: str) -> List[str]:
     out: List[str] = []
     for table in tree.find_all(exp.Table):
         name = table.name
+        if not name and isinstance(table.this, exp.Func):
+            name = table.this.name  # a table-valued function: FROM dbo.fn(...)
         if not name or name.lower() in ctes:
             continue
         full = f"{table.db}.{name}" if table.db else name
         if full not in out:
             out.append(full)
     return out
+
+
+def _mssql_object_columns(engine: Any, name: str) -> List[str]:
+    try:
+        from sqlalchemy import text
+
+        with engine.connect() as c:
+            rows = c.execute(
+                text(
+                    "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(:n) ORDER BY column_id"
+                ),
+                {"n": name},
+            ).fetchall()
+        return [str(r[0]) for r in rows]
+    except Exception:
+        return []
 
 
 def _sql_columns_note(engine: Any, query: str, dialect: str, limit: int = 3) -> str:
@@ -397,12 +454,33 @@ def _sql_columns_note(engine: Any, query: str, dialect: str, limit: int = 3) -> 
         try:
             cols = [c.get("name") for c in inspector.get_columns(table, schema=schema)]
         except Exception:
-            continue
+            cols = []
+        if not cols and dialect == "mssql":
+            # Table-valued functions (FROM dbo.fn(...)) are not tables to the
+            # inspector, but SQL Server lists their result columns all the same.
+            cols = _mssql_object_columns(engine, full)
         if cols:
             shown = ", ".join(str(c) for c in cols[:80])
             more = f" (+{len(cols) - 80} more)" if len(cols) > 80 else ""
             parts.append(f"{full}: {shown}{more}")
     return (" Columns that exist — " + "; ".join(parts) + ".") if parts else ""
+
+
+def _clean_sql_error(message: str) -> str:
+    """The driver's message without boilerplate: pymssql repeats "DB-Lib error
+    message 20018 … Check messages from the SQL Server" once per statement, and
+    SQLAlchemy adds a link. Within the 500 characters shown that pushed out the
+    failing SQL itself."""
+    # The driver message is a bytes repr, so its line breaks are a literal "\n".
+    gap = r"(?:\\n|\s)*"
+    message = re.sub(
+        gap + r"DB-Lib error message \d+, severity \d+:" + gap + r"General SQL Server error: "
+        r"Check messages from the SQL Server" + gap,
+        "",
+        message,
+    )
+    message = re.sub(r"\s*\(Background on this error at: [^)]*\)", "", message)
+    return re.sub(r"[ \t]{2,}", " ", message).strip()
 
 
 def _sql_error_hint(message: str, dialect: str) -> str:
@@ -699,19 +777,9 @@ async def do_query_sql(
         return {"error": err or "No SQL database is configured.", "exit_code": 1}
 
     requested = str(args.get("database") or "").strip()
-    if requested:
-        conn = next((c for c in conns if c["name"].lower() == requested.lower()), None)
-        if conn is None:
-            names = ", ".join(c["name"] for c in conns)
-            return {"error": f"Unknown database '{requested}'. Available: {names}.", "exit_code": 1}
-    elif len(conns) == 1:
-        conn = conns[0]
-    else:
-        names = ", ".join(c["name"] for c in conns)
-        return {
-            "error": f'Multiple databases are configured ({names}). Pass "database" to choose one.',
-            "exit_code": 1,
-        }
+    conn, err, db_note = pick_sql_connection(conns, requested, session_id)
+    if conn is None:
+        return {"error": err, "exit_code": 1}
 
     url, err = _resolve_conn_url(conn)
     if err or not url:
@@ -859,7 +927,7 @@ async def do_query_sql(
                     out["output"] = f"({rewrite_note})\n{out['output']}"
                 return out
         except SQLAlchemyError as exc:
-            message = str(exc)
+            message = _clean_sql_error(str(exc))
             dialect = getattr(getattr(engine, "dialect", None), "name", "")
             hint = _sql_error_hint(message, dialect)
             if (
@@ -881,6 +949,11 @@ async def do_query_sql(
             }
 
     result = await asyncio.to_thread(_run)
+    if db_note:
+        if result.get("error"):
+            result["error"] = f"{result['error']} (Ran on {db_note}.)"
+        elif isinstance(result.get("output"), str):
+            result["output"] = f"(Ran on {db_note}.)\n{result['output']}"
 
     widget_columns = result.pop("_columns", None)
     widget_rows = result.pop("_widget_rows", None)

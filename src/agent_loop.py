@@ -2678,8 +2678,8 @@ async def stream_agent_loop(
         if len(_db_names) > 1:
             _db_list_note = (
                 f" Multiple databases are configured: {', '.join(_db_names)}. "
-                "Pass the `database` argument on every `query_sql` call to choose "
-                "one (use action=list_databases if unsure)."
+                "Choose one with the `database` argument of `query_sql`; without it a "
+                f"call goes to the database this chat used last, else to {_db_names[0]}."
             )
         else:
             _db_list_note = ""

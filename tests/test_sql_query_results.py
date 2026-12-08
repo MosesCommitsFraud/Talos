@@ -125,3 +125,58 @@ def test_a_reserved_word_as_alias_gets_the_bracket_hint():
 def test_tables_of_a_query_leave_out_ctes():
     q = "WITH p AS (SELECT * FROM dbo.vccc25t02 x) SELECT * FROM p JOIN dbo.ent323 e ON 1=1"
     assert sorted(ti._sql_tables_in(q, "mssql")) == ["dbo.ent323", "dbo.vccc25t02"]
+
+
+@pytest.fixture
+def two_dbs(tmp_path, monkeypatch):
+    conns = []
+    for name, value in (("main", "A"), ("test", "B")):
+        path = tmp_path / f"{name}.db"
+        con = sqlite3.connect(path)
+        con.execute("CREATE TABLE t (v TEXT)")
+        con.execute("INSERT INTO t VALUES (?)", (value,))
+        con.commit()
+        con.close()
+        conns.append({"name": name, "_url": f"sqlite:///{path.as_posix()}"})
+    monkeypatch.setattr(ti, "_sql_connections", lambda: list(conns))
+    monkeypatch.setattr(ti, "_LAST_SQL_DB", {})
+
+
+async def test_without_database_the_first_one_is_used_and_named(two_dbs):
+    """K5 model test: 24 calls failed only because "database" was missing."""
+    out = await ti.do_query_sql(json.dumps({"query": "SELECT v FROM t"}), session_id="s1")
+    assert out["exit_code"] == 0
+    assert 'Ran on database "main" (the default; also available: test)' in out["output"]
+    assert "A" in out["output"]
+
+
+async def test_without_database_the_chat_keeps_its_last_one(two_dbs):
+    await ti.do_query_sql(
+        json.dumps({"query": "SELECT v FROM t", "database": "test"}), session_id="s1"
+    )
+    out = await ti.do_query_sql(json.dumps({"query": "SELECT v FROM t"}), session_id="s1")
+    assert "used last in this chat" in out["output"] and "B" in out["output"]
+    other = await ti.do_query_sql(json.dumps({"query": "SELECT v FROM t"}), session_id="s2")
+    assert '"main"' in other["output"]
+
+
+async def test_unknown_database_still_fails(two_dbs):
+    out = await ti.do_query_sql(json.dumps({"query": "SELECT 1", "database": "nope"}))
+    assert "Unknown database 'nope'" in out["error"]
+
+
+def test_sql_server_boilerplate_is_dropped_from_errors():
+    raw = (
+        "(pymssql.exceptions.ProgrammingError) (207, b\"Invalid column name 'no'.DB-Lib error "
+        "message 20018, severity 16:\nGeneral SQL Server error: Check messages from the SQL "
+        'Server\n") [SQL: SELECT no FROM ent321] (Background on this error at: '
+        "https://sqlalche.me/e/21/f405)"
+    )
+    clean = ti._clean_sql_error(raw)
+    assert "DB-Lib" not in clean and "sqlalche.me" not in clean
+    assert "Invalid column name 'no'." in clean and "[SQL: SELECT no FROM ent321]" in clean
+
+
+def test_table_valued_functions_count_as_tables():
+    q = "SELECT * FROM dbo.mAI_fn_finde_datenart(N'Absatz', NULL, NULL) f JOIN dbo.ent1 e ON 1=1"
+    assert ti._sql_tables_in(q, "mssql") == ["dbo.mAI_fn_finde_datenart", "dbo.ent1"]
