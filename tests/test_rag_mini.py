@@ -674,3 +674,17 @@ def test_the_default_base_leaves_the_named_bases_alone(uploads):
     assert not (uploads / "sql_knowledge" / "f.txt").exists()
     assert (uploads / "kb-db-abc123" / "f.txt").exists()
     assert (uploads / "kb-manuals" / "f.txt").exists()
+
+
+def test_sql_knowledge_query_is_the_users_words_only():
+    """K5 model test: memory/attachment context stood in as the "question
+    before" on first turns and went into every DB-knowledge search."""
+    from src.agent_loop import _sql_kb_question
+    from src.prompt_security import untrusted_context_message
+
+    messages = [
+        {"role": "system", "content": "sys"},
+        untrusted_context_message("memory", "Der Nutzer heißt Max."),
+        {"role": "user", "content": "Auf welchen Entitäten ist der Absatz gespeichert?"},
+    ]
+    assert _sql_kb_question(messages) == "Auf welchen Entitäten ist der Absatz gespeichert?"

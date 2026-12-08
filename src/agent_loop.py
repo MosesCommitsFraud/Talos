@@ -55,7 +55,7 @@ from src.llm_core import (
     stream_llm_with_fallback,
 )
 from src.model_context import estimate_tokens
-from src.prompt_security import untrusted_context_message
+from src.prompt_security import UNTRUSTED_CONTEXT_HEADER, untrusted_context_message
 from src.repeat_guard import call_signature
 from src.settings import get_setting, get_user_setting
 from src.tool_catalog import RUN_TOOL, unwrap_run_tool
@@ -788,7 +788,11 @@ def _sql_kb_question(messages: List[Dict], max_questions: int = 2, max_chars: in
         if isinstance(content, list):
             content = " ".join(b.get("text", "") for b in content if isinstance(b, dict))
         content = str(content or "")
-        if content.startswith(TOOL_RESULT_PREFIX):
+        # Supplied context (memory, attachments, documents) rides in user-role
+        # messages too. In the model test it stood in as the "question before"
+        # on every first turn, blurring the search and lengthening every
+        # reranker pair.
+        if content.startswith(TOOL_RESULT_PREFIX) or content.startswith(UNTRUSTED_CONTEXT_HEADER):
             continue
         text = content.rpartition(USER_QUESTION_MARKER)[2].strip()
         if text:
