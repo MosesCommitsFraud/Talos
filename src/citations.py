@@ -161,6 +161,13 @@ def cite_web(
     return cite(session_id, "web:" + (url or "").rstrip("/"), entry)
 
 
+def known_web(session_id: Optional[str], url: str) -> bool:
+    """Whether a search of this turn returned this address."""
+    with _lock:
+        turn = _turns.get(session_id or "")
+        return bool(turn) and ("web:" + (url or "").rstrip("/")) in turn["keys"]
+
+
 def rag_key(source: dict) -> str:
     key = source.get("_id") or "|".join(
         str(x)

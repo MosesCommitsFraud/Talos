@@ -432,6 +432,15 @@ def test_a_site_that_refused_twice_is_not_asked_a_third_time(fake_site):
 
     fake_site.status = {"example.com": 403, "www.example.com": 403, "example.org": 404}
     citations.begin_turn("s-fetch")
+    # All from a search, so the stop for guessed addresses stays out of it.
+    for u in (
+        "example.org/x",
+        "example.com/a",
+        "www.example.com/b",
+        "example.com/c",
+        "example.net/",
+    ):
+        citations.cite_web("s-fetch", "https://" + u, "t", "s")
     # Not found is no refusal, however often it happens.
     for _ in range(3):
         assert "does not exist" in _fetch("https://example.org/x", "s-fetch")["error"]
@@ -461,3 +470,25 @@ def test_html_extraction_strips_chrome():
     assert title == "Titel"
     assert "Der Inhalt." in text
     assert "Menü" not in text and "evil" not in text
+
+
+def test_after_two_guessed_addresses_only_search_results_are_fetched(fake_site):
+    """K5 model test: about 15 fetches of addresses made up from memory in one turn."""
+    from src import citations
+
+    fake_site.status = {"example.org": 404}
+    citations.begin_turn("s-guess")
+    citations.cite_web("s-guess", "https://example.org/found", "t", "s")
+    # A search result that 404s is no guess.
+    assert "does not exist" in _fetch("https://example.org/found", "s-guess")["error"]
+    assert "does not exist" in _fetch("https://example.org/a", "s-guess")["error"]
+    assert "does not exist" in _fetch("https://example.org/b", "s-guess")["error"]
+    before = len(fake_site.requested)
+    stopped = _fetch("https://example.net/c", "s-guess")
+    assert "Not fetched: 2 addresses" in stopped["error"] and "web_search" in stopped["error"]
+    assert len(fake_site.requested) == before
+    # Asked again on purpose (the user's address, a link on a page): fetched.
+    assert "Der Inhalt." in _fetch("https://example.net/c", "s-guess")["results"]
+    # Search results stay open.
+    citations.cite_web("s-guess", "https://example.net/d", "t", "s")
+    assert "Der Inhalt." in _fetch("https://example.net/d", "s-guess")["results"]

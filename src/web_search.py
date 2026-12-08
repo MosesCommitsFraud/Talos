@@ -635,11 +635,21 @@ FETCH_REFUSED_AGAIN = (
     "protection) and was not asked again. Read a different source, or tell the user "
     "this site could not be read."
 )
+FETCH_GUESS_STOPPED = (
+    "Not fetched: {n} addresses that were not search results led nowhere in this turn, "
+    "and {url} is not from a search either. Find the page with web_search and fetch an "
+    "address from its results. If the user gave you this address or you read it on a "
+    "page, call web_fetch with it once more and it will be fetched."
+)
 FETCH_FAILED = (
     "{url} returned HTTP {status}, an error on the site's side. Try another result from the search."
 )
 _NOT_FOUND_STATUS = (404, 410)
 _REFUSED_STATUS = (401, 403, 429, 451)
+# After this many 404s in a turn, an address no search returned needs a second
+# call (or a search) before it is fetched. K5 model test: ALG-15 made 138 tool
+# calls, about 15 of them fetches of addresses put together from memory.
+FETCH_GUESSES_BEFORE_STOP = 2
 # One refusal can be about that one page (a private file on a storage host), so
 # a site is left alone only after the second.
 FETCH_REFUSALS_BEFORE_SKIP = 2
@@ -655,6 +665,8 @@ def _fetch_status_error(url: str, status: int, session_id: str) -> str:
     from src import citations
 
     if status in _NOT_FOUND_STATUS:
+        if not citations.known_web(session_id, url):
+            citations.tally(session_id, "fetch_guess_missed")
         return FETCH_NOT_FOUND.format(url=url, status=status)
     if status in _REFUSED_STATUS:
         citations.tally(session_id, _refusal_key(url))
@@ -696,6 +708,14 @@ async def fetch(
         ),
         "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
     }
+
+    missed = citations.tallied(session_id, "fetch_guess_missed")
+    if (
+        missed >= FETCH_GUESSES_BEFORE_STOP
+        and not citations.known_web(session_id, url)
+        and citations.tally(session_id, "fetch_guess_asked:" + url.rstrip("/")) == 1
+    ):
+        return {"error": FETCH_GUESS_STOPPED.format(n=missed, url=url), "exit_code": 1}
 
     # Redirects are followed by hand so every hop passes the SSRF check —
     # otherwise a public URL could bounce us onto an internal address.
