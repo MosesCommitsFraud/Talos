@@ -58,6 +58,15 @@ _SCALE_WORDS = re.compile(
     re.I,
 )
 
+_HEDGE = r"(?:fast|knapp|rund|etwa|gut|über|ungefähr|almost|nearly|about|roughly|over)"
+_FACTOR_RE = re.compile(
+    rf"(?:\b{_HEDGE}\s+)?(?:\b(?:doppelt|zweimal|dreimal|viermal|fünfmal|sechsmal|zehnmal|"
+    r"verdoppelt|verdreifacht|vervierfacht|halb so|twice|three times|four times|five times|"
+    r"ten times|tripled|doubled)\b|\b\d+(?:[.,]\d+)?\s*-?\s*(?:fach|mal)\b)",
+    re.I,
+)
+_HEDGE_RE = re.compile(rf"^{_HEDGE}\b", re.I)
+
 _PROMPT = (
     "You map figures in an answer to the tool results they were computed from. You do "
     "not calculate. For each listed figure, give the arithmetic that produces it from "
@@ -147,6 +156,14 @@ def untraced_numbers(answer: str, results: str, question: str = "") -> List[str]
         if any(_close(c, k, dec) for c in candidates for k in known if k):
             continue
         out.append(raw)
+    # Factors in words ("fast dreimal", "doppelt so hoch", "3-fach") have no
+    # number of two digits, but they are derived figures all the same.
+    for m in _FACTOR_RE.finditer(answer or ""):
+        phrase = m.group(0).strip()
+        if phrase and phrase not in out:
+            # The phrase says more than its bare number ("fast 2,4-mal" vs "2,4").
+            out = [n for n in out if n not in phrase]
+            out.append(phrase)
     return out
 
 
@@ -232,8 +249,10 @@ def judge(checks: Iterable[Dict[str, Any]], answer: str, known: Set[float]) -> L
             continue
         raw = re.search(r"\d+(?:[.,]\d+)?", figure)
         dec = _decimals(raw.group(0)) if raw else 0
-        # Words like "fast dreimal" or "knapp 60 %" round generously.
         tolerance = max(0.5 * 10 ** (-dec) * 1.01, abs(actual) * 0.02)
+        if _HEDGE_RE.match(figure):
+            # "knapp 2,5-fach" for 2.41 is fair; "fast dreimal" for 2.41 is not.
+            tolerance = max(tolerance, abs(actual) * 0.1)
         if abs(stated - actual) > tolerance:
             wrong.append({"figure": figure, "stated": stated, "actual": actual, "formula": formula})
     return wrong

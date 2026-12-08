@@ -25,7 +25,7 @@ def test_numbers_found_in_the_results_count_as_traced():
 
 def test_derived_figures_are_untraced():
     answer = "Amazon macht 58 % des Umsatzes und ist fast 2,4-mal so groß wie Otto."
-    assert nc.untraced_numbers(answer, nc.results_text(RESULTS)) == ["58", "2,4"]
+    assert nc.untraced_numbers(answer, nc.results_text(RESULTS)) == ["58", "fast 2,4-mal"]
 
 
 def test_display_tools_do_not_vouch_for_numbers():
@@ -103,4 +103,24 @@ def test_off_and_failures_never_add_a_note(model, monkeypatch):
     monkeypatch.setattr("src.llm_core.llm_call", boom)
     assert (
         nc.number_note({"number_gate": "on"}, "q", answer, RESULTS, endpoint=("u", "m", None)) == ""
+    )
+
+
+def test_factors_in_words_are_checked_too():
+    answer = "Amazon ist fast dreimal so groß wie Otto, Gesamt 2.185.000 €."
+    assert nc.untraced_numbers(answer, nc.results_text(RESULTS)) == ["fast dreimal"]
+    known = {1234567.89, 512340.1, 2185000.0}
+    wrong = nc.judge(
+        [{"figure": "fast dreimal", "value": 3, "formula": "1234567.89/512340.1"}], answer, known
+    )
+    assert wrong and wrong[0]["actual"] == pytest.approx(2.41, abs=0.01)
+    # A hedge with a fair value passes.
+    fair = "Amazon ist knapp 2,5-fach so groß wie Otto."
+    assert (
+        nc.judge(
+            [{"figure": "knapp 2,5-fach", "value": 2.5, "formula": "1234567.89/512340.1"}],
+            fair,
+            known,
+        )
+        == []
     )
