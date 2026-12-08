@@ -31,7 +31,14 @@ logger = logging.getLogger(__name__)
 GATE_MODES = ("off", "shadow", "on")
 DEFAULT_SUFFICIENCY_GATE = "off"
 DEFAULT_GROUNDING_GATE = "on"
-_DEFAULTS = {"sufficiency_gate": DEFAULT_SUFFICIENCY_GATE, "grounding_gate": DEFAULT_GROUNDING_GATE}
+# Figures derived from tool results (src/number_check.py); costs nothing when
+# every number of the answer is found in the results.
+DEFAULT_NUMBER_GATE = "on"
+_DEFAULTS = {
+    "sufficiency_gate": DEFAULT_SUFFICIENCY_GATE,
+    "grounding_gate": DEFAULT_GROUNDING_GATE,
+    "number_gate": DEFAULT_NUMBER_GATE,
+}
 _MAX_PASSAGE_CHARS = 24000
 _MAX_ANSWER_CHARS = 6000
 

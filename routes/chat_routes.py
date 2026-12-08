@@ -50,12 +50,14 @@ from src.chat_helpers import coerce_message_and_session
 from src.endpoint_resolver import build_chat_url
 from src.endpoint_resolver import normalize_base as _normalize_base
 from src.history_replay import WIRE_KEY, collect_turn_messages, make_turn_wire, stamp_answer
+from src.language_guard import repair_patches as repair_language_patches
 from src.llm_core import (
     llm_call_async,
     stream_llm,
 )
 from src.model_capabilities import EFFORT_NAME_RE
 from src.monitoring import inflight as _inflight
+from src.number_check import number_note
 from src.prompt_security import untrusted_context_message
 from src.rag_config import effective_config
 from src.rag_gates import grounding_note
@@ -1335,6 +1337,47 @@ def setup_chat_routes(
                                     ]
                                     if _extra_fig:
                                         _rt[-1] = _rt[-1] + _extra_fig
+                                # Words that slipped into another script ("Рот",
+                                # a Chinese word mid-sentence): the helper model
+                                # rewrites just those lines, see src/language_guard.
+                                if full_response:
+                                    _lang_patches = await asyncio.to_thread(
+                                        repair_language_patches,
+                                        full_response,
+                                        message,
+                                        _user,
+                                    )
+                                    if _lang_patches:
+                                        full_response = apply_line_patches(
+                                            full_response, _lang_patches
+                                        )
+                                        if isinstance(_rt, list) and _rt:
+                                            _rt[:] = [
+                                                apply_line_patches(str(_t), _lang_patches)
+                                                for _t in _rt
+                                            ]
+                                        yield f"data: {json.dumps({'type': 'content_patch', 'patches': _lang_patches})}\n\n"
+                                # Figures worked out from the turn's tool results
+                                # (shares, factors, rankings): recomputed from the
+                                # formula the model names, see src/number_check.
+                                _tool_events = (last_metrics or {}).get("tool_events") or []
+                                if _tool_events and full_response:
+                                    _num_note = await asyncio.to_thread(
+                                        number_note,
+                                        effective_config(None),
+                                        message,
+                                        str(_rt[-1])
+                                        if isinstance(_rt, list) and _rt
+                                        else full_response,
+                                        _tool_events,
+                                        _user,
+                                        (sess.endpoint_url, sess.model, sess.headers),
+                                    )
+                                    if _num_note:
+                                        full_response += _num_note
+                                        if isinstance(_rt, list) and _rt:
+                                            _rt[-1] = _rt[-1] + _num_note
+                                        yield f"data: {json.dumps({'delta': _num_note})}\n\n"
                                 # Does the answer say more than its sources? Already
                                 # streamed, so all that's left is to say so below it.
                                 if ctx.rag_sources:

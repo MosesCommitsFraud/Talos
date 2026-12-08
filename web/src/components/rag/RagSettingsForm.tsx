@@ -52,7 +52,7 @@ const TAB_KEYS: Record<Tab, Array<keyof RagConfig>> = {
   search: [
     'chat_top_k', 'search_top_k', 'candidate_top_k', 'rerank_min_score', 'similarity_threshold',
     'max_context_chars', 'auto_inject_enabled', 'query_rewrite_enabled',
-    'sufficiency_gate', 'grounding_gate',
+    'sufficiency_gate', 'grounding_gate', 'number_gate',
     'expand_to_parent_enabled', 'parent_max_chars', 'context_window', 'query_prefix',
     'context_prompt',
   ],
@@ -571,7 +571,7 @@ export function RagSettingsForm({
     );
   };
 
-  const gate = (k: 'sufficiency_gate' | 'grounding_gate', label: string, note: string, hint: string) => (
+  const gate = (k: 'sufficiency_gate' | 'grounding_gate' | 'number_gate', label: string, note: string, hint: string) => (
     <FeatureRow
       label={label}
       note={note}
@@ -580,7 +580,7 @@ export function RagSettingsForm({
       control={
         <Segmented
           label={label}
-          value={draft[k] ?? (k === 'grounding_gate' ? 'on' : 'off')}
+          value={draft[k] ?? (k === 'sufficiency_gate' ? 'off' : 'on')}
           onChange={(v) => set(k, v)}
           options={[
             { value: 'off', label: t('settings.rag.gateMode.off') },
@@ -782,6 +782,7 @@ export function RagSettingsForm({
         {toggle('query_rewrite_enabled', t('settings.rag.queryRewriteEnabled'), t('settings.rag.note.rewrite'), t('settings.rag.hint.queryRewriteEnabled'))}
         {gate('sufficiency_gate', t('settings.rag.sufficiencyGate'), t('settings.rag.note.sufficiency'), t('settings.rag.hint.sufficiencyGate'))}
         {gate('grounding_gate', t('settings.rag.groundingGate'), t('settings.rag.note.grounding'), t('settings.rag.hint.groundingGate'))}
+        {gate('number_gate', t('settings.rag.numberGate'), t('settings.rag.note.numbers'), t('settings.rag.hint.numberGate'))}
         {toggle('expand_to_parent_enabled', t('settings.rag.expandToParent'), t('settings.rag.note.expand'), t('settings.rag.hint.expandToParent'), {
           children: draft.expand_to_parent_enabled && (
             <>

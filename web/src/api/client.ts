@@ -961,6 +961,7 @@ export interface RagConfig {
   query_rewrite_enabled?: boolean;
   sufficiency_gate?: RagGateMode;
   grounding_gate?: RagGateMode;
+  number_gate?: RagGateMode;
   /** Advanced — ingest-time Contextual Retrieval + the LLM endpoint it uses. */
   contextual_retrieval_enabled?: boolean;
   llm_url?: string;

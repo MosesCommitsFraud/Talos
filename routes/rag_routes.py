@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from core.middleware import require_admin
 from src.rag_gates import (
     DEFAULT_GROUNDING_GATE,
+    DEFAULT_NUMBER_GATE,
     DEFAULT_SUFFICIENCY_GATE,
     gate_mode,
     recent_verdicts,
@@ -161,6 +162,7 @@ class RagPipelineConfig(BaseModel):
     # "off" | "shadow" | "on", see src/rag_gates.py.
     sufficiency_gate: str = DEFAULT_SUFFICIENCY_GATE
     grounding_gate: str = DEFAULT_GROUNDING_GATE
+    number_gate: str = DEFAULT_NUMBER_GATE
     # Advanced — ingest-time Contextual Retrieval + the LLM endpoint it uses.
     contextual_retrieval_enabled: bool = False
     llm_url: str = ""
@@ -337,6 +339,7 @@ def _normalize(body, current: dict) -> dict:
             {"sufficiency_gate": body.sufficiency_gate}, "sufficiency_gate"
         ),
         "grounding_gate": gate_mode({"grounding_gate": body.grounding_gate}, "grounding_gate"),
+        "number_gate": gate_mode({"number_gate": body.number_gate}, "number_gate"),
         "contextual_retrieval_enabled": bool(body.contextual_retrieval_enabled),
         "llm_url": body.llm_url.strip(),
         "llm_model": body.llm_model.strip(),
@@ -415,6 +418,7 @@ def _public(cfg: dict) -> dict:
         "query_rewrite_enabled": bool(cfg.get("query_rewrite_enabled", True)),
         "sufficiency_gate": gate_mode(cfg, "sufficiency_gate"),
         "grounding_gate": gate_mode(cfg, "grounding_gate"),
+        "number_gate": gate_mode(cfg, "number_gate"),
         "contextual_retrieval_enabled": bool(cfg.get("contextual_retrieval_enabled", False)),
         "llm_url": cfg.get("llm_url", ""),
         "llm_model": cfg.get("llm_model", ""),
