@@ -132,7 +132,9 @@ services:
   # Vector store for RAG: dense + sparse (BM25/IDF) named vectors, server-side
   # RRF hybrid fusion. Multi-arch image (runs on both ARM64 and AMD64 hosts).
   qdrant:
-    image: qdrant/qdrant:latest
+    # Pinned: Qdrant supports upgrades one minor version at a time, so a
+    # floating tag could skip several on a pull. Raise it one minor per step.
+    image: qdrant/qdrant:v1.20.3
     container_name: qdrant
     restart: unless-stopped
     volumes:
