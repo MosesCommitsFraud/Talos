@@ -503,3 +503,17 @@ async def test_no_old_table_is_fine(notes, monkeypatch):
     monkeypatch.setattr(core.database, "engine", create_engine("sqlite://"))
     monkeypatch.setattr(db_memory, "_old_table_checked", False)
     assert "(no notes yet)" in (await _call(action="view"))["output"]
+
+
+async def test_notes_of_one_author_can_be_removed(notes, monkeypatch):
+    """The model test drops its own notes after each question."""
+    monkeypatch.setattr(rag_mini, "connections", lambda: list(TWO_DBS))
+    await _call(action="add", text="echte Notiz", database="macs")
+    await _call(owner="modelltest", action="add", text="Testnotiz macs", database="macs")
+    await _call(owner="modelltest", action="add", text="Testnotiz crm", database="crm")
+    removed = db_memory.remove_by_author("modelltest")
+    assert sorted(removed) == ["#2 Testnotiz macs", "#3 Testnotiz crm"]
+    both = (await _call(action="view"))["output"]
+    assert "echte Notiz" in both and "Testnotiz" not in both
+    assert db_memory.remove_by_author("modelltest") == []
+    assert db_memory.remove_by_author("") == []

@@ -288,6 +288,23 @@ def _remove(conns: List[Dict[str, Any]], raw_id: Any) -> Dict[str, Any]:
     return {"output": f"Note #{entry.id} removed.", "exit_code": 0}
 
 
+def remove_by_author(author: str) -> List[str]:
+    """Drop every note `author` wrote, across databases; returns "#id text" of each.
+    The model test uses it so one question's notes can't help the next."""
+    if not author:
+        return []
+    removed: List[str] = []
+    with memory_file.LOCK:
+        for connection_id in _stored_ids():
+            path = _path(connection_id)
+            rows, next_id = memory_file.read(path)
+            keep = [r for r in rows if r.created_by != author]
+            if len(keep) != len(rows):
+                removed += [f"#{r.id} {r.text[:60]}" for r in rows if r.created_by == author]
+                _save(connection_id, keep, next_id)
+    return removed
+
+
 def _text_problem(action: str, text: str) -> str:
     if not text:
         return f'The "{action}" action needs "text", the note itself.'

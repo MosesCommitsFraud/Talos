@@ -112,6 +112,39 @@ def clear_memory() -> List[str]:
     return entries
 
 
+def remove_traces(skills_before: Dict[str, Any]) -> List[str]:
+    """Undo what a question left behind for the next one: library skills the
+    test user created and database notes it wrote. In K5 the skill made in
+    SKL-15 was there for every later question, and DB notes from SQL-01 helped
+    later SQL questions. Returns a note per removal."""
+    notes: List[str] = []
+    try:
+        from core.database import SessionLocal as CoreSession
+        from core.database import SharedSkill
+        from services.memory import shared_skills
+
+        with CoreSession() as db:
+            made = [
+                k.name
+                for k in db.query(SharedSkill).filter(SharedSkill.uploaded_by == TEST_USER)
+                if k.name not in (skills_before or {})
+            ]
+        for name in made:
+            if shared_skills.delete_skill(name, TEST_USER, is_admin=True):
+                notes.append(f"Skill {name} nach der Frage entfernt")
+    except Exception as e:
+        logger.warning("modelltest: could not remove test skills: %s", e)
+    try:
+        from src import db_memory
+
+        removed = db_memory.remove_by_author(TEST_USER)
+        if removed:
+            notes.append("DB-Notizen nach der Frage entfernt: " + "; ".join(removed))
+    except Exception as e:
+        logger.warning("modelltest: could not remove test db notes: %s", e)
+    return notes
+
+
 def memory_titles() -> List[str]:
     from src import user_memory
 
@@ -504,6 +537,7 @@ async def ask_question(
     new_memory = memory_titles()
     if new_memory:
         notes.append("Memory neu: " + ", ".join(new_memory))
+    notes += remove_traces(before.get("skills") or {})
     summary = summarize_chat(chat_messages(session_id), session_id)
     for n, turn in enumerate(summary["turns"], start=1):
         if turn.get("stop_reason"):

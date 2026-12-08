@@ -27,6 +27,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "ensure_test_user", lambda: runner.TEST_USER)
     monkeypatch.setattr(runner, "clear_memory", lambda: [])
     monkeypatch.setattr(runner, "memory_titles", lambda: [])
+    monkeypatch.setattr(runner, "remove_traces", lambda before: [])
     snap = {"value": dict(SNAP)}
     monkeypatch.setattr(runner, "setup_snapshot", lambda: dict(snap["value"]))
     monkeypatch.setattr(runner, "hooks", {"answered": None, "finished": None})
