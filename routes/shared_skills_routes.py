@@ -27,6 +27,15 @@ class SkillToggleRequest(BaseModel):
     enabled: bool
 
 
+class SkillDraftRequest(BaseModel):
+    # The editor's brief (goal, triggers, not_for, inputs, steps, output,
+    # example, pitfalls, name), the SKILL.md as it stands, and what to change.
+    brief: dict = {}
+    content: str = ""
+    instruction: str = ""
+    lang: str = "de"
+
+
 def _is_admin(request: Request) -> bool:
     if os.getenv("AUTH_ENABLED", "true").lower() == "false":
         return True
@@ -68,6 +77,33 @@ def setup_shared_skills_routes() -> APIRouter:
         except ValueError as e:
             raise HTTPException(400, str(e))
         return {"ok": True, "skill": meta}
+
+    @router.post("/draft")
+    async def draft_skill(request: Request, body: SkillDraftRequest):
+        """Write out a SKILL.md from the skill editor's brief (and/or improve the
+        draft it holds) with the default model. Nothing is saved: the editor
+        shows the result for the author to check, then saves it as usual."""
+        user = _require_admin(request)
+        from services.memory import skill_authoring
+
+        brief = {
+            k: str(v)
+            for k, v in (body.brief or {}).items()
+            if k in skill_authoring.BRIEF_FIELDS and v is not None
+        }
+        lang = "de" if (body.lang or "").lower().startswith("de") else "en"
+        try:
+            content = await skill_authoring.draft_skill(
+                brief, body.content, body.instruction, lang, owner=user
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.warning("Skill draft failed: %s", e)
+            raise HTTPException(502, f"The model could not write the draft: {e}")
+        return {"content": content}
 
     @router.post("/upload")
     async def upload_skill_file(request: Request, file: UploadFile = File(...)):

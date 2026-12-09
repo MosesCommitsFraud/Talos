@@ -12,6 +12,7 @@ from src import system_skills
 ROOT = Path(__file__).parents[1] / "system_skills"
 EXPECTED = {
     "interactive-answers",
+    "skill-creator",
     "ui-apps",
     "ui-data",
     "ui-diagrams",
@@ -31,7 +32,10 @@ def test_availability_follows_the_feature_not_a_switch():
     assert {s["name"] for s in system_skills.available()} == EXPECTED
     without_ui = {s["name"] for s in system_skills.available({"render_ui"})}
     assert "ui-maps" not in without_ui and "ui-diagrams" in without_ui
-    assert system_skills.available({"render_ui", "render_widget"}) == []
+    assert {s["name"] for s in system_skills.available({"render_ui", "render_widget"})} == {
+        "skill-creator"
+    }
+    assert "skill-creator" not in {s["name"] for s in system_skills.available({"create_skill"})}
 
 
 def _examples():
