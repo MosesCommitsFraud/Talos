@@ -4606,6 +4606,33 @@ class PreviewHandler(BaseHTTPRequestHandler):
             _SHARED_SKILLS.sort(key=lambda s: s["name"])
             self._send_json({"ok": True})
             return
+        if path == "/api/shared-skills/draft":
+            # The skill editor's "write out with AI": a canned draft built from
+            # the brief, after a short pause so the busy state shows.
+            time.sleep(1.2)
+            req = json.loads(body or b"{}")
+            brief = req.get("brief") or {}
+            name = brief.get("name") or "angebot-pruefen"
+            slug = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
+            goal = brief.get("goal") or "Prüft Lieferantenangebote gegen die Einkaufsrichtlinien."
+            self._send_json(
+                {
+                    "content": (
+                        f"---\nname: {slug}\n"
+                        f'description: "{goal} Verwenden bei: Angebot prüfen, Angebot '
+                        "vergleichen, PDF-Angebot angehängt; check this quote. Nicht "
+                        'verwenden für: Bestellungen schreiben, allgemeine Preisrecherche."\n'
+                        f"---\n\n# {name}\n\n## Ziel\n{goal}\n\n"
+                        "## Wann einsetzen\n- Ein Angebot liegt als PDF oder Text vor\n\n"
+                        "## Vorgehen\n1. Positionen mit Menge und Preis auslesen.\n"
+                        "2. Jede Position in der Preisliste nachschlagen.\n"
+                        "3. Abweichungen über 5 % markieren und begründen.\n\n"
+                        "## Ergebnis\nTabelle aller Positionen, danach eine Empfehlung.\n\n"
+                        "## Fallstricke\n- Netto/Brutto verwechselt → immer angeben.\n"
+                    )
+                }
+            )
+            return
         if path == "/api/shared-skills":
             try:
                 content = json.loads(body or b"{}").get("content", "")

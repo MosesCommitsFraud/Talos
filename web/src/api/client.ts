@@ -664,6 +664,28 @@ export async function uploadSharedSkill(content: string): Promise<void> {
   }
 }
 
+/** Have the default model write out a SKILL.md from the skill editor's brief
+ *  (and/or improve the draft it holds). Nothing is saved. */
+export async function draftSharedSkill(body: {
+  brief: Record<string, string>;
+  content?: string;
+  instruction?: string;
+  lang: string;
+}): Promise<string> {
+  const res = await fetch('/api/shared-skills/draft', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    let detail = `Draft failed (HTTP ${res.status})`;
+    try { detail = (await res.json()).detail ?? detail; } catch { /* keep default */ }
+    throw new Error(detail);
+  }
+  return ((await res.json()) as { content: string }).content;
+}
+
 export async function uploadSharedSkillBundle(file: File): Promise<void> {
   const form = new FormData();
   form.append('file', file);

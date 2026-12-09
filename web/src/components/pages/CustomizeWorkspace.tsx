@@ -1,5 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpenIcon, DownloadIcon, FileIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
+import {
+  BookOpenIcon,
+  ChevronDownIcon,
+  DownloadIcon,
+  FileIcon,
+  MessageSquareIcon,
+  PencilIcon,
+  PlusIcon,
+  SquarePenIcon,
+  Trash2Icon,
+  UploadIcon,
+  XIcon,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,12 +29,14 @@ import { cn } from '@/lib/utils';
 import { Markdown } from '../Markdown';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
+import { Menu, MenuItem, MenuPopup, MenuTrigger, roomyMenuClass } from '../ui/menu';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
 import { Switch } from '../ui/misc';
 import { toast } from '../ui/toast';
 import { useAuth } from '../auth/AuthGate';
 import { McpServersPanel } from '../settings/McpServersPanel';
+import { SkillChatStart, SkillEditor, type SkillEditorTarget } from '../skills/SkillEditor';
 import { Badge } from '../users/parts';
 import { EmptyState, Page } from './parts';
 
@@ -47,11 +61,13 @@ function SkillDialog({
   canManage,
   onClose,
   onToggle,
+  onEdit,
 }: {
   skill: SharedSkill | null;
   canManage: boolean;
   onClose: () => void;
   onToggle: (enabled: boolean) => void;
+  onEdit: () => void;
 }) {
   const { t } = useTranslation();
   const name = skill?.name ?? '';
@@ -96,6 +112,11 @@ function SkillDialog({
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {canManage && <Switch checked={skill.enabled} onCheckedChange={onToggle} aria-label={skill.name} className="mr-1.5" />}
+                {canManage && (
+                  <Button size="sm" variant="outline" className="mr-1" onClick={onEdit}>
+                    <PencilIcon /> {t('skillEditor.edit')}
+                  </Button>
+                )}
                 <Button
                   size="icon-sm"
                   variant="ghost-muted"
@@ -224,6 +245,8 @@ export function CustomizeWorkspace() {
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [openName, setOpenName] = useState<string | null>(null);
+  const [editor, setEditor] = useState<SkillEditorTarget | null>(null);
+  const [chatStart, setChatStart] = useState(false);
   const { data, isLoading } = useQuery({ queryKey: ['sharedSkills'], queryFn: fetchSharedSkills });
   const invalidate = () => qc.invalidateQueries({ queryKey: ['sharedSkills'] });
   // The library is everyone's to read and the admins' to change; the server
@@ -270,10 +293,39 @@ export function CustomizeWorkspace() {
       (s.description ?? '').toLowerCase().includes(needle),
   );
   const opened = openName ? (all.find((s) => s.name === openName) ?? null) : null;
+  // Three ways to a new skill: talk it through with the assistant, fill in the
+  // editor's brief, or upload a finished SKILL.md / bundle.
   const addButton = canManage && (
-    <Button onClick={() => fileRef.current?.click()}>
-      <PlusIcon /> {t('customize.addSkill')}
-    </Button>
+    <Menu>
+      <MenuTrigger asChild>
+        <Button>
+          <PlusIcon /> {t('customize.addSkill')} <ChevronDownIcon className="-me-1 opacity-70" />
+        </Button>
+      </MenuTrigger>
+      <MenuPopup align="end" className={cn(roomyMenuClass, 'w-72')}>
+        <MenuItem onSelect={() => setChatStart(true)}>
+          <MessageSquareIcon />
+          <span className="min-w-0 flex-1">
+            <span className="block">{t('customize.add.chat')}</span>
+            <span className="block text-[11px] text-muted-foreground">{t('customize.add.chatHint')}</span>
+          </span>
+        </MenuItem>
+        <MenuItem onSelect={() => setEditor({ mode: 'new' })}>
+          <SquarePenIcon />
+          <span className="min-w-0 flex-1">
+            <span className="block">{t('customize.add.editor')}</span>
+            <span className="block text-[11px] text-muted-foreground">{t('customize.add.editorHint')}</span>
+          </span>
+        </MenuItem>
+        <MenuItem onSelect={() => fileRef.current?.click()}>
+          <UploadIcon />
+          <span className="min-w-0 flex-1">
+            <span className="block">{t('customize.add.upload')}</span>
+            <span className="block text-[11px] text-muted-foreground">{t('customize.add.uploadHint')}</span>
+          </span>
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
   );
 
   return (
@@ -356,7 +408,14 @@ export function CustomizeWorkspace() {
             canManage={canManage}
             onClose={() => setOpenName(null)}
             onToggle={(enabled) => opened && toggle.mutate({ name: opened.name, enabled })}
+            onEdit={() => {
+              if (!opened) return;
+              setOpenName(null);
+              setEditor({ mode: 'edit', name: opened.name });
+            }}
           />
+          <SkillEditor target={editor} existing={all.map((s) => s.name)} onClose={() => setEditor(null)} />
+          <SkillChatStart open={chatStart} onClose={() => setChatStart(false)} />
         </>
       )}
     </Page>
