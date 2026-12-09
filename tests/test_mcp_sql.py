@@ -16,10 +16,10 @@ def configured(monkeypatch):
     monkeypatch.setenv("TALOS_SQL_SANDBOX_KEY", "test-secret")
     monkeypatch.setenv("TALOS_SQL_ALLOWED_HOSTS", "db.example")
     return {
-        "macs-sql-host": "db.example",
-        "macs-sql-database": "db",
-        "macs-sql-user": "reader",
-        "macs-sql-password": "secret+';",
+        "talos-sql-host": "db.example",
+        "talos-sql-database": "db",
+        "talos-sql-user": "reader",
+        "talos-sql-password": "secret+';",
     }
 
 
@@ -71,14 +71,14 @@ def test_reject_unsafe_queries(query):
 
 
 def test_header_mapping_and_secret_safe_failure(configured, monkeypatch):
-    monkeypatch.setenv("TALOS_MCP_SQL_HEADER_PASSWORD", "MAF-Password")
-    configured["MAF-Password"] = configured.pop("macs-sql-password")
+    monkeypatch.setenv("TALOS_MCP_SQL_HEADER_PASSWORD", "Client-Password")
+    configured["Client-Password"] = configured.pop("talos-sql-password")
     captured = []
 
     def handle(request):
         captured.append(json.loads(request.content))
         assert request.headers["X-Talos-Sandbox-Key"] == "test-secret"
-        raise RuntimeError(configured["MAF-Password"])
+        raise RuntimeError(configured["Client-Password"])
 
     client = httpx.AsyncClient
     monkeypatch.setattr(
@@ -87,8 +87,8 @@ def test_header_mapping_and_secret_safe_failure(configured, monkeypatch):
         lambda **kw: client(transport=httpx.MockTransport(handle), **kw),
     )
     text, failed = asyncio.run(mcp_sql.query_sql({"query": "SELECT 1"}, configured))
-    assert failed and configured["MAF-Password"] not in text
-    assert captured[0]["password"] == configured["MAF-Password"]
+    assert failed and configured["Client-Password"] not in text
+    assert captured[0]["password"] == configured["Client-Password"]
     assert captured[0]["host"] == "db.example"
     text, failed = asyncio.run(mcp_sql.query_sql({"query": "SELECT 1"}, {}))
     assert failed and len(captured) == 1  # no credential reuse
@@ -131,7 +131,7 @@ def test_route_propagates_request_headers(configured, monkeypatch):
     from routes.mcp_public_routes import _handle_message
 
     async def fake_query(args, headers):
-        assert headers["macs-sql-password"] == configured["macs-sql-password"]
+        assert headers["talos-sql-password"] == configured["talos-sql-password"]
         return '{"columns":["n"],"rows":[[1]]}', False
 
     monkeypatch.setattr(mcp_sql, "query_sql", fake_query)
@@ -287,15 +287,15 @@ def test_a_missing_header_is_reported_as_a_missing_header(configured):
     message possible. The other order blamed the deployment for a client's
     forgotten header, which cost a real debugging session."""
     headers = {**configured}
-    headers.pop("macs-sql-host")
+    headers.pop("talos-sql-host")
     text, failed = asyncio.run(mcp_sql.query_sql({"query": "SELECT 1"}, headers))
-    assert failed and "macs-sql-host" in text
+    assert failed and "talos-sql-host" in text
 
     # A host smuggling a port or a connection-string fragment never reaches the
     # sandbox; it is refused here with something the caller can act on.
     text, failed = asyncio.run(
         mcp_sql.query_sql(
-            {"query": "SELECT 1"}, {**configured, "macs-sql-host": "db.example:1433;trusted=yes"}
+            {"query": "SELECT 1"}, {**configured, "talos-sql-host": "db.example:1433;trusted=yes"}
         )
     )
     assert failed and "bare hostname" in text
@@ -319,9 +319,9 @@ def test_without_the_sandbox_there_is_no_second_path_to_the_database(monkeypatch
         ("*", "anything.example", True),
         ("db.example", "db.example", True),
         ("db.example", "other.example", False),
-        ("*.macs.local", "laptop7.macs.local", True),
-        ("*.macs.local", "macs.local", False),  # the suffix needs a label in front
-        ("*.macs.local", "evil-macs.local", False),
+        ("*.corp.local", "laptop7.corp.local", True),
+        ("*.corp.local", "corp.local", False),  # the suffix needs a label in front
+        ("*.corp.local", "evil-corp.local", False),
         ("a.example, *.b.example", "x.b.example", True),
         ("DB.Example", "db.example", True),  # case-insensitive both ways
     ],
@@ -504,7 +504,7 @@ def test_talos_logs_the_error_code_with_the_connection_it_was_for(configured, mo
     assert failed
     logged = caplog.text
     assert "query_failed" in logged and "db.example" in logged and "SELECT 42" in logged
-    assert configured["macs-sql-password"] not in logged
+    assert configured["talos-sql-password"] not in logged
 
 
 @pytest.mark.parametrize(
@@ -512,13 +512,13 @@ def test_talos_logs_the_error_code_with_the_connection_it_was_for(configured, mo
 )
 def test_a_loopback_host_is_refused_with_an_explanation(configured, monkeypatch, host):
     """The connection is opened inside the sandbox on the Talos server, so
-    `localhost` is that container — never the client's machine. A real MAF
+    `localhost` is that container — never the client's machine. A real client
     client sent exactly this and only got back a refused connection."""
     monkeypatch.setattr(
         mcp_sql.httpx, "AsyncClient", lambda **kw: pytest.fail("must not reach the sandbox")
     )
     text, failed = asyncio.run(
-        mcp_sql.query_sql({"query": "SELECT 1"}, {**configured, "macs-sql-host": host})
+        mcp_sql.query_sql({"query": "SELECT 1"}, {**configured, "talos-sql-host": host})
     )
     assert failed and "Talos server itself" in text
 

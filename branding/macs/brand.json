@@ -1,3 +1,11 @@
 {
-  "name": "macs"
+  "name": "macs",
+  "language": "de",
+  "dashboard_theme": "macs",
+  "sql_headers": {
+    "host": "macs-sql-host",
+    "database": "macs-sql-database",
+    "user": "macs-sql-user",
+    "password": "macs-sql-password"
+  }
 }

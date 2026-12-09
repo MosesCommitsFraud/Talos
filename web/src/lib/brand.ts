@@ -8,10 +8,13 @@ export interface Brand {
   logoSmall: string | null;
   /** URL of the wide logo, or null to show the name as text. */
   logoLarge: string | null;
+  /** UI language before a reader picks one (brand.json "language"); null =
+   *  the browser's language. */
+  language: 'de' | 'en' | null;
 }
 
 function readBrand(): Brand {
-  const fallback: Brand = { name: 'Talos', logoSmall: null, logoLarge: null };
+  const fallback: Brand = { name: 'Talos', logoSmall: null, logoLarge: null, language: null };
   try {
     const raw = document.querySelector('meta[name="talos-brand"]')?.getAttribute('content');
     return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;

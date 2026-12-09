@@ -1,10 +1,24 @@
-"""Per-deployment branding profiles (name + logos).
+"""Per-deployment branding profiles (name, logos and a few defaults).
 
 The code base stays "Talos"; a deployment picks a profile with
 ``TALOS_BRAND=<profile>`` in .env. A profile is a folder holding an optional
-``brand.json`` (``{"name": "..."}``) plus optional ``logo-small.*`` (favicon,
-chat marker, home screen) and ``logo-large.*`` (login screen, sidebar header).
-Anything a profile leaves out falls back to the built-in Talos defaults.
+``brand.json`` plus optional ``logo-small.*`` (favicon, chat marker, home
+screen) and ``logo-large.*`` (login screen, sidebar header). Anything a profile
+leaves out falls back to the built-in Talos defaults.
+
+``brand.json`` keys, all optional::
+
+    {
+      "name": "Acme AI",              product name in the UI and system prompt
+      "language": "de",               UI language before a user picks one
+      "dashboard_theme": "acme",      theme of sandbox/vendor/talos_dash.py
+                                      (default: the profile name; unknown = Talos)
+      "sql_headers": {"host": "acme-sql-host", ...}
+                                      HTTP header names of the MCP SQL tool
+                                      (host, database, user, password)
+    }
+
+A setting in .env still wins over the profile (e.g. TALOS_MCP_SQL_HEADER_HOST).
 
 Without ``TALOS_BRAND`` the profile is ``talos``, unless the checkout itself
 ships exactly one profile under ``branding/``: a copy of the code that carries
@@ -21,7 +35,7 @@ import json
 import logging
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 logger = logging.getLogger(__name__)
@@ -41,6 +55,9 @@ LOGO_TYPES = {
 }
 DEFAULT_NAME = "Talos"
 _PROFILE_NAME = re.compile(r"[a-z0-9_-]+")
+_LANGUAGES = ("de", "en")
+SQL_HEADER_FIELDS = ("host", "database", "user", "password")
+_HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 
 @dataclass(frozen=True)
@@ -49,6 +66,40 @@ class Brand:
     name: str
     logo_small: str | None  # absolute file path, or None for the built-in mark
     logo_large: str | None
+    language: str | None = None  # UI language before a user picks one; None = browser
+    dashboard_theme: str = "talos"
+    sql_headers: dict = field(default_factory=dict)  # field -> header name, may be partial
+
+
+def _read_meta(path: str) -> dict:
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError) as e:
+        logger.warning("Could not read %s: %s", path, e)
+        return {}
+    if not isinstance(meta, dict):
+        logger.warning("%s is not a JSON object — ignored", path)
+        return {}
+    return meta
+
+
+def _language(meta: dict) -> str | None:
+    lang = str(meta.get("language") or "").strip().lower()
+    return lang if lang in _LANGUAGES else None
+
+
+def _sql_headers(meta: dict) -> dict:
+    raw = meta.get("sql_headers")
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        k: str(raw[k]).strip().lower()
+        for k in SQL_HEADER_FIELDS
+        if isinstance(raw.get(k), str) and _HEADER_NAME.fullmatch(raw[k].strip())
+    }
 
 
 def _find_logo(folder: str, stem: str) -> str | None:
@@ -103,16 +154,19 @@ def get_brand() -> Brand:
     if folder is None:
         return Brand("talos", DEFAULT_NAME, None, None)
 
-    name = DEFAULT_NAME
-    meta_path = os.path.join(folder, "brand.json")
-    if os.path.isfile(meta_path):
-        try:
-            with open(meta_path, encoding="utf-8") as f:
-                name = str(json.load(f).get("name") or DEFAULT_NAME).strip() or DEFAULT_NAME
-        except (OSError, ValueError) as e:
-            logger.warning("Could not read %s: %s", meta_path, e)
+    meta = _read_meta(os.path.join(folder, "brand.json"))
+    name = str(meta.get("name") or DEFAULT_NAME).strip() or DEFAULT_NAME
+    theme = str(meta.get("dashboard_theme") or profile).strip().lower()
 
-    brand = Brand(profile, name, _find_logo(folder, "logo-small"), _find_logo(folder, "logo-large"))
+    brand = Brand(
+        profile,
+        name,
+        _find_logo(folder, "logo-small"),
+        _find_logo(folder, "logo-large"),
+        language=_language(meta),
+        dashboard_theme=theme if _PROFILE_NAME.fullmatch(theme) else profile,
+        sql_headers=_sql_headers(meta),
+    )
     logger.info(
         "Branding: profile=%s name=%r small_logo=%s large_logo=%s",
         brand.profile,
@@ -130,4 +184,21 @@ def brand_public() -> dict:
         "name": b.name,
         "logoSmall": "/branding/logo-small" if b.logo_small else None,
         "logoLarge": "/branding/logo-large" if b.logo_large else None,
+        "language": b.language,
     }
+
+
+# Neutral names of the MCP SQL tool's connection headers. A profile can rename
+# them (brand.json "sql_headers"), TALOS_MCP_SQL_HEADER_<FIELD> in .env wins
+# over both.
+DEFAULT_SQL_HEADERS = {f: f"talos-sql-{f}" for f in SQL_HEADER_FIELDS}
+
+
+def sql_header_names() -> dict:
+    """field -> HTTP header name for host, database, user and password."""
+    profile = get_brand().sql_headers
+    names = {}
+    for f in SQL_HEADER_FIELDS:
+        env = (os.getenv(f"TALOS_MCP_SQL_HEADER_{f.upper()}") or "").strip()
+        names[f] = env or profile.get(f) or DEFAULT_SQL_HEADERS[f]
+    return names

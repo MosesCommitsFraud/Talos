@@ -7,6 +7,8 @@ import re
 
 import httpx
 
+from core.branding import sql_header_names
+
 logger = logging.getLogger(__name__)
 
 # Same shape the sandbox enforces (sandbox/sql_sandbox.py): a bare hostname, so
@@ -71,20 +73,15 @@ async def query_sql(arguments, headers):
 
     query, rewrite_note = _adapt_sql_dialect(query, "mssql")
     payload = {"query": query, "max_rows": limit}
-    names = {}
-    for field, default in {
-        "host": "macs-sql-host",
-        "database": "macs-sql-database",
-        "user": "macs-sql-user",
-        "password": "macs-sql-password",
-    }.items():
-        header = os.getenv(f"TALOS_MCP_SQL_HEADER_{field.upper()}", default)
-        names[field] = header
+    # Header names: .env, then the branding profile, then talos-sql-* (see
+    # core/branding.sql_header_names).
+    names = sql_header_names()
+    for field, header in names.items():
         value = headers.get(header.lower())
         if not isinstance(value, str) or not value or len(value) > 4096:
             # Names only, never values: tells "missing" from "empty" from
             # "arrived under another spelling" without logging a password.
-            seen = sorted(k for k in headers if "sql" in k or k.startswith("macs"))
+            seen = sorted(k for k in headers if "sql" in k)
             logger.warning(
                 "sql_query rejected: %s header %s; SQL-looking headers received: %s",
                 header,

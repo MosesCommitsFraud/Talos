@@ -11,8 +11,19 @@ export const LANGUAGES = [
 
 export type Lang = (typeof LANGUAGES)[number]['value'];
 
-/** The UI ships in German. */
-export const DEFAULT_LANG: Lang = 'de';
+/** Until a reader picks a language: the branding profile's (brand.json
+ *  "language"), else the browser's — German for a German browser, English for
+ *  everything else. */
+function defaultLang(): Lang {
+  if (brand.language === 'de' || brand.language === 'en') return brand.language;
+  try {
+    return (navigator.languages?.[0] ?? navigator.language ?? '').toLowerCase().startsWith('de') ? 'de' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+export const DEFAULT_LANG: Lang = defaultLang();
 
 /* ── lang's flipped default ──
  * The UI used to default to English, so every install that predates the change

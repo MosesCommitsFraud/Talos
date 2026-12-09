@@ -25,7 +25,12 @@ def _profile(root, name, brand_name=None, logos=()):
 
 def test_unset_profile_is_stock_talos(profiles, monkeypatch):
     monkeypatch.delenv("TALOS_BRAND", raising=False)
-    assert branding.brand_public() == {"name": "Talos", "logoSmall": None, "logoLarge": None}
+    assert branding.brand_public() == {
+        "name": "Talos",
+        "logoSmall": None,
+        "logoLarge": None,
+        "language": None,
+    }
 
 
 def test_profile_supplies_name_and_logos(profiles, monkeypatch):
@@ -36,6 +41,7 @@ def test_profile_supplies_name_and_logos(profiles, monkeypatch):
         "name": "Acme AI",
         "logoSmall": "/branding/logo-small",
         "logoLarge": "/branding/logo-large",
+        "language": None,
     }
     assert branding.get_brand().logo_large.endswith("logo-large.png")
 
@@ -86,3 +92,98 @@ def test_unknown_or_invalid_profile_falls_back(profiles, monkeypatch, value):
     monkeypatch.setenv("TALOS_BRAND", value)
     assert branding.get_brand().name == "Talos"
     assert branding.get_brand().logo_small is None
+
+
+def _meta(root, name, meta):
+    folder = root / name
+    folder.mkdir(parents=True)
+    (folder / "brand.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
+def _clear_sql_env(monkeypatch):
+    for f in branding.SQL_HEADER_FIELDS:
+        monkeypatch.delenv(f"TALOS_MCP_SQL_HEADER_{f.upper()}", raising=False)
+
+
+def test_stock_talos_has_neutral_defaults(profiles, monkeypatch):
+    monkeypatch.delenv("TALOS_BRAND", raising=False)
+    _clear_sql_env(monkeypatch)
+    b = branding.get_brand()
+    assert (b.language, b.dashboard_theme) == (None, "talos")
+    assert branding.sql_header_names() == {
+        "host": "talos-sql-host",
+        "database": "talos-sql-database",
+        "user": "talos-sql-user",
+        "password": "talos-sql-password",
+    }
+
+
+def test_profile_supplies_language_theme_and_sql_headers(profiles, monkeypatch):
+    _, repo = profiles
+    _meta(
+        repo,
+        "acme",
+        {
+            "name": "Acme",
+            "language": "DE",
+            "sql_headers": {"host": "Acme-Host", "user": "bad header!", "password": 7},
+        },
+    )
+    monkeypatch.setenv("TALOS_BRAND", "acme")
+    _clear_sql_env(monkeypatch)
+    b = branding.get_brand()
+    assert b.language == "de"
+    assert b.dashboard_theme == "acme"  # defaults to the profile name
+    assert branding.brand_public()["language"] == "de"
+    # Invalid names fall back field by field.
+    assert branding.sql_header_names() == {
+        "host": "acme-host",
+        "database": "talos-sql-database",
+        "user": "talos-sql-user",
+        "password": "talos-sql-password",
+    }
+
+
+def test_env_wins_over_profile_sql_headers(profiles, monkeypatch):
+    _, repo = profiles
+    _meta(repo, "acme", {"sql_headers": {"host": "acme-host"}})
+    monkeypatch.setenv("TALOS_BRAND", "acme")
+    _clear_sql_env(monkeypatch)
+    monkeypatch.setenv("TALOS_MCP_SQL_HEADER_HOST", "my-host")
+    monkeypatch.setenv("TALOS_MCP_SQL_HEADER_USER", "")  # compose passes empty = unset
+    names = branding.sql_header_names()
+    assert names["host"] == "my-host"
+    assert names["user"] == "talos-sql-user"
+
+
+def test_unknown_language_and_bad_json_are_ignored(profiles, monkeypatch):
+    _, repo = profiles
+    _meta(repo, "acme", {"language": "fr", "dashboard_theme": "Not Valid!"})
+    folder = repo / "broken"
+    folder.mkdir()
+    (folder / "brand.json").write_text("[1, 2]", encoding="utf-8")
+    monkeypatch.setenv("TALOS_BRAND", "acme")
+    b = branding.get_brand()
+    assert (b.language, b.dashboard_theme) == (None, "acme")
+    branding.get_brand.cache_clear()
+    monkeypatch.setenv("TALOS_BRAND", "broken")
+    assert branding.get_brand().name == "Talos"
+
+
+def test_the_shipped_macs_profile_keeps_its_deployment_working(monkeypatch):
+    """TALOS_BRAND=macs alone must restore what the macs instances relied on
+    before these settings became neutral."""
+    monkeypatch.setenv("TALOS_BRAND", "macs")
+    _clear_sql_env(monkeypatch)
+    branding.get_brand.cache_clear()
+    try:
+        b = branding.get_brand()
+        assert (b.name, b.language, b.dashboard_theme) == ("macs", "de", "macs")
+        assert branding.sql_header_names() == {
+            "host": "macs-sql-host",
+            "database": "macs-sql-database",
+            "user": "macs-sql-user",
+            "password": "macs-sql-password",
+        }
+    finally:
+        branding.get_brand.cache_clear()
