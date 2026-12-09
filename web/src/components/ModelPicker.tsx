@@ -24,12 +24,19 @@ export function ModelPicker({ visible = true }: { visible?: boolean }) {
     .filter((e) => e.is_enabled && e.model_type !== 'embedding')
     .flatMap((e) => e.models.map((model) => ({ endpointId: e.id, endpointName: e.name, model })));
 
-  // Default to the first available model.
+  // Default to the first available model. A pick the endpoint no longer
+  // serves (its container was switched to another model) moves to that
+  // endpoint's model, else to the first one.
+  const stale =
+    !!pendingModel &&
+    options.length > 0 &&
+    !options.some((o) => o.endpointId === pendingModel.endpointId && o.model === pendingModel.model);
   useEffect(() => {
-    if (!pendingModel && options.length > 0) {
-      setPendingModel({ endpointId: options[0].endpointId, model: options[0].model });
+    if ((!pendingModel || stale) && options.length > 0) {
+      const next = (pendingModel && options.find((o) => o.endpointId === pendingModel.endpointId)) || options[0];
+      setPendingModel({ endpointId: next.endpointId, model: next.model });
     }
-  }, [options.length, pendingModel, setPendingModel]);
+  }, [options.length, pendingModel, stale, setPendingModel]);
 
   const label = pendingModel ? displayName(pendingModel.model) : t('modelPicker.selectModel');
 

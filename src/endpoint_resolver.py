@@ -43,6 +43,18 @@ def _first_chat_model(models) -> Optional[str]:
     return models[0] if models else None
 
 
+def _followed(ep, model: str) -> str:
+    """``model``, or the model the endpoint serves in its place now
+    (src/model_follow.py). Unchanged when that can't be decided."""
+    try:
+        from src.model_follow import follow_model
+
+        return follow_model(ep, model) or model
+    except Exception as e:
+        logger.debug("model follow for %r failed: %s", model, e)
+        return model
+
+
 def _endpoint_cached_models(ep) -> list:
     """Return cached model ids from the current or legacy endpoint field."""
     raw = getattr(ep, "cached_models", None) or getattr(ep, "models", None)
@@ -301,6 +313,10 @@ def resolve_endpoint(
         # instead of dispatching to a disabled model that 400s.
         if model and model in _endpoint_hidden_models(ep):
             model = ""
+        # A saved name the server no longer serves (its container was
+        # switched to another model) follows to the model it serves now.
+        if model:
+            model = _followed(ep, model)
         # If no (usable) model specified, pick the first enabled chat model.
         if not model:
             model = _first_chat_model(_endpoint_enabled_models(ep)) or ""
@@ -346,6 +362,8 @@ def resolve_endpoint_by_id(
         # enabled chat model rather than a hidden one.
         if m and m in _endpoint_hidden_models(ep):
             m = ""
+        if m:
+            m = _followed(ep, m)
         if not m:
             m = _first_chat_model(_endpoint_enabled_models(ep)) or ""
         if not m:

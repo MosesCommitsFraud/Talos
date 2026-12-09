@@ -207,6 +207,47 @@ def _clear_orphaned_session_endpoint(sess, owner: str | None = None) -> bool:
         db.close()
 
 
+def _follow_session_model(sess, session_id: str, owner: str | None = None) -> str | None:
+    """Move a chat onto the model its endpoint serves now, if the saved one is gone.
+
+    When the container behind an endpoint is switched to another model, the
+    chat's saved name no longer exists on the server. If the endpoint serves
+    exactly one chat model, the chat continues with it (src/model_follow.py).
+    Only the chat's current model changes; every earlier answer keeps the name
+    of the model that wrote it in its own metadata.
+
+    Returns the old model name when the chat was moved, else None.
+    """
+    old = (getattr(sess, "model", "") or "").strip()
+    if not old or not getattr(sess, "endpoint_url", ""):
+        return None
+    try:
+        from src.model_follow import endpoint_for_chat_url, follow_model
+
+        ep = endpoint_for_chat_url(sess.endpoint_url, owner=owner)
+        new = follow_model(ep, old)
+    except Exception as e:
+        logger.warning("Model follow check failed for %s: %s", session_id, e)
+        return None
+    if not new or new == old:
+        return None
+    db = SessionLocal()
+    try:
+        db_session = db.query(DBSession).filter(DBSession.id == session_id).first()
+        if db_session:
+            db_session.model = new
+            db_session.updated_at = datetime.utcnow()
+            db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.warning("Could not save followed model for %s: %s", session_id, e)
+    finally:
+        db.close()
+    sess.model = new
+    logger.info("Chat %s: endpoint no longer serves %r, continuing with %r", session_id, old, new)
+    return old
+
+
 def _endpoint_cache_contains_model(endpoint, model: str) -> bool:
     """Return True when a populated endpoint model cache includes ``model``.
 
@@ -405,6 +446,8 @@ def setup_chat_routes(
         # the endpoint's cached model list before privilege checks, which
         # otherwise see "" and behave inconsistently with the allowlist.
         _recover_empty_session_model(sess, session, owner=owner)
+        # Container switched to another model since this chat last ran.
+        await asyncio.to_thread(_follow_session_model, sess, session, owner)
         if not getattr(sess, "model", "").strip():
             raise HTTPException(
                 400,
@@ -645,6 +688,10 @@ def setup_chat_routes(
             # upstream isn't called with model="" (which surfaces as a
             # generic 401/503).
             _recover_empty_session_model(sess, session, owner=owner)
+            # The endpoint's container was switched to another model since
+            # this chat last ran: continue with the model it serves now. The
+            # stream tells the page, and the answer's metrics keep the note.
+            _followed_from = await asyncio.to_thread(_follow_session_model, sess, session, owner)
             if not getattr(sess, "model", "").strip():
                 raise HTTPException(
                     400,
@@ -1069,6 +1116,8 @@ def setup_chat_routes(
             if ctx.preset.character_name:
                 _model_info["character_name"] = ctx.preset.character_name
             yield f"data: {json.dumps(_model_info)}\n\n"
+            if _followed_from:
+                yield f"data: {json.dumps({'type': 'model_followed', 'from': _followed_from, 'model': sess.model})}\n\n"
 
             if _is_image_generation_session(sess, owner=_user):
                 from src.settings import get_setting
@@ -1275,6 +1324,8 @@ def setup_chat_routes(
                                 elif data.get("type") == "metrics":
                                     last_metrics = data.get("data", {})
                                     last_metrics["model"] = _answered_by or sess.model
+                                    if _followed_from:
+                                        last_metrics["model_followed_from"] = _followed_from
                                     # Time before the agent loop started (RAG
                                     # retrieval, query rewrite, compaction) — the
                                     # loop's time_to_first_token starts after it.

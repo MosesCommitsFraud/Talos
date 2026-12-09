@@ -447,6 +447,7 @@ const en = {
     viewArtifacts: 'View artifacts ({{count}})',
     openPreview: 'Open {{name}}',
     compacted: 'Earlier messages summarized to fit the context window',
+    modelFollowed: 'Model changed: {{from}} → {{to}} (the endpoint now serves this model)',
     stopped: {
       rounds_exhausted: 'The configured step limit was reached before the task was finished.',
       budget_exceeded: 'The configured tool call limit was reached before the task was finished.',
@@ -2161,6 +2162,7 @@ const en = {
       uiMapAttributionHint: 'Required by the tile server. Leave empty for OpenStreetMap.',
       interactiveAnswersHint: 'The agent may answer with charts, calculators and diagrams you can interact with, rendered right in the chat (sandboxed, no network access). Works best with large models.',
       endpointOffline: 'offline',
+      modelAuto: 'Automatic (whatever the endpoint serves)',
       endpointOfflineHint: 'Talos cannot reach this endpoint right now and does not know its models yet. Check the URL (as seen from the Talos container) and that the server is running; the list reloads by itself afterwards.',
       subagentLabel: 'Subagents',
       subagentModelHint: 'Empty = same model as the chat. A small model (e.g. 4B) makes subagents much faster.',

@@ -400,6 +400,7 @@ function metricsFromMetadata(metadata: Record<string, unknown> | undefined): Met
     'usage_source',
     'context_breakdown',
     'stop_reason',
+    'model_followed_from',
   ];
   const metrics: Metrics = {};
   for (const key of keys) {
@@ -1239,6 +1240,13 @@ export const useChat = create<ChatState>((set, get) => {
               writeRuntime(sid, () => ({ goal: serverGoal ? goalFromServer(serverGoal) : null }));
               break;
             }
+            case 'model_followed':
+              // The endpoint no longer serves the chat's model; the server
+              // continued with the one it serves now.
+              patchAi((m) => ({
+                metrics: { ...m.metrics, model: ev.model as string, model_followed_from: ev.from as string },
+              }));
+              break;
             case 'compacted':
               // Auto-compaction ran before this turn streamed — surface it so
               // the user knows older messages were summarized to fit context.

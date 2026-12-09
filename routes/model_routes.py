@@ -2268,17 +2268,29 @@ def setup_model_routes(model_discovery):
                 return {"endpoint_id": "", "endpoint_url": "", "model": ""}
             base = _normalize_base(ep.base_url)
             chat_url = build_chat_url(base)
+            # A saved default the server no longer serves (its container was
+            # switched to another model) follows to the model it serves now.
+            if model:
+                try:
+                    from src.model_follow import follow_model
+
+                    model = follow_model(ep, model) or model
+                except Exception:
+                    pass
+            # No model saved ("Automatic"): the endpoint's first chat model.
             if not model and (
                 getattr(ep, "cached_models", None) or getattr(ep, "pinned_models", None)
             ):
                 try:
+                    from src.endpoint_resolver import _first_chat_model
+
                     visible = _visible_models(
                         ep.cached_models,
                         getattr(ep, "hidden_models", None),
                         getattr(ep, "pinned_models", None),
                     )
                     if visible:
-                        model = visible[0]
+                        model = _first_chat_model(visible) or ""
                 except Exception:
                     pass
             return {"endpoint_id": ep.id, "endpoint_url": chat_url, "model": model}

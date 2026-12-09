@@ -295,7 +295,12 @@ function EndpointModelRows({ s, epKey, modelKey, label }: { s: Draft; epKey: str
           className="w-56"
           value={current}
           onChange={(v) => s.setValue(modelKey, v)}
-          options={[{ value: '', label: '—' }, ...models.map((m) => ({ value: m }))]}
+          // Automatic stores no model name, so switching the endpoint's
+          // container to another model never leaves a stale name behind.
+          options={[
+            { value: '', label: epId ? t('settings.ai.modelAuto') : '—' },
+            ...models.map((m) => ({ value: m })),
+          ]}
         />
       </Row>
     </>

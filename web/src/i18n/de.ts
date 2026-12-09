@@ -450,6 +450,7 @@ const de: typeof en = {
     viewArtifacts: 'Artefakte anzeigen ({{count}})',
     openPreview: '{{name}} öffnen',
     compacted: 'Frühere Nachrichten zusammengefasst, um ins Kontextfenster zu passen',
+    modelFollowed: 'Modell gewechselt: {{from}} → {{to}} (der Endpunkt bedient jetzt dieses Modell)',
     stopped: {
       rounds_exhausted: 'Das eingestellte Schrittlimit wurde erreicht, bevor die Aufgabe fertig war.',
       budget_exceeded: 'Das eingestellte Limit für Werkzeugaufrufe wurde erreicht, bevor die Aufgabe fertig war.',
@@ -2168,6 +2169,7 @@ const de: typeof en = {
       uiMapAttributionHint: 'Pflichtangabe des Kachelservers. Leer lassen für OpenStreetMap.',
       interactiveAnswersHint: 'Der Agent darf mit Diagrammen, Rechnern und Schaubildern antworten, die direkt im Chat bedienbar sind (abgeschottet, ohne Netzwerkzugriff). Funktioniert am besten mit großen Modellen.',
       endpointOffline: 'offline',
+      modelAuto: 'Automatisch (was der Endpunkt bedient)',
       endpointOfflineHint: 'Talos erreicht diesen Endpoint gerade nicht und kennt seine Modelle noch nicht. Prüfe die URL (aus Sicht des Talos-Containers) und ob der Server läuft; die Liste lädt sich danach von selbst neu.',
       subagentLabel: 'Subagenten',
       subagentModelHint: 'Leer = gleiches Modell wie im Chat. Ein kleines Modell (z. B. 4B) macht Subagenten deutlich schneller.',

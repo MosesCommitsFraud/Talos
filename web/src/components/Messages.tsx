@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronDownIcon, CopyIcon, CornerDownLeftIcon, FoldVerticalIcon, PinIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, CopyIcon, CornerDownLeftIcon, FoldVerticalIcon, PinIcon, RefreshCwIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
@@ -792,6 +792,23 @@ function OutputCards({ sessionId, files }: { sessionId: string; files: SessionFi
   );
 }
 
+/** Centered divider above a turn that ran on another model than the chat's
+ *  saved one, because the endpoint no longer served that (its container was
+ *  switched). Earlier answers keep the name of the model that wrote them. */
+function ModelSwitchMarker({ from, to }: { from: string; to?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="my-2 flex items-center gap-2.5 text-muted-foreground/70" role="status">
+      <span className="h-px flex-1 bg-border" />
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+        <RefreshCwIcon className="size-3.5" />
+        {t('messages.modelFollowed', { from, to: to ?? '?' })}
+      </span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
+}
+
 /** Centered divider shown above a turn when auto-compaction ran before it —
  *  tells the user older messages were summarized to keep the chat in-context. */
 function CompactionMarker() {
@@ -926,11 +943,16 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
   // received the turn's deltas.
   const planMsg = [...turn].reverse().find((m) => m.plan);
   const compacted = turn.some((m) => m.compacted);
+  const followed = turn.find((m) => m.metrics?.model_followed_from)?.metrics;
+  const switchMarker = followed?.model_followed_from ? (
+    <ModelSwitchMarker from={followed.model_followed_from} to={followed.model} />
+  ) : null;
   const stopReason = [...turn].reverse().find((m) => m.metrics?.stop_reason)?.metrics?.stop_reason;
 
   if (streaming) {
     return (
       <>
+        {switchMarker}
         {compacted && <CompactionMarker />}
         <TurnBody turn={turn} showThinking={showThinking} />
         {/* Live plan checklist as the agent ticks steps off via update_plan. */}
@@ -990,6 +1012,7 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
   ) : null;
   return (
     <>
+      {switchMarker}
       {compacted && <CompactionMarker />}
       {hasActivity && (
         <ActivityFold turn={turn} showThinking={showThinking} durationMs={durationMs} shownOutside={shownOutside} />

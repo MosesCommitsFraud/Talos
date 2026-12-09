@@ -281,6 +281,10 @@ export interface Metrics {
   /** Why the turn ended when it was not the model finishing (agent loop
    *  STOP_REASONS). Shown under the answer, with a way to continue. */
   stop_reason?: StopReason;
+  /** The chat's saved model was no longer served by its endpoint (the
+   *  container was switched to another model), so this turn ran on `model`
+   *  instead. Shown as a divider above the turn. */
+  model_followed_from?: string;
 }
 
 export type StopReason =
