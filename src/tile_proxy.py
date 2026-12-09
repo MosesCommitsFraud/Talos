@@ -21,8 +21,8 @@ asks of an application, and what a browser-side setup cannot deliver here:
 
 As a side effect the users' IP addresses no longer reach the tile server.
 
-Only the configured tile server is proxied (`ui_map_tile_url`, an https URL
-template), only valid z/x/y coordinates up to the configured zoom, rate-limited
+Only OpenStreetMap's tile server is proxied (`interactive_ui.DEFAULT_TILE_URL`),
+only valid z/x/y coordinates up to zoom 19, rate-limited
 per client. The cache is bounded (`ui_map_cache_mb`) and trims the least
 recently used tiles.
 """

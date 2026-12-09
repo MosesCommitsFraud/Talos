@@ -224,12 +224,21 @@ def test_map_config_defaults_to_openstreetmap(monkeypatch):
     assert cfg["maxZoom"] <= 19  # OSM tiles stop at 19
 
 
-def test_map_config_rejects_insecure_tile_servers(monkeypatch):
+def test_map_config_ignores_an_old_tile_server_setting(monkeypatch):
     import src.settings as settings
 
-    values = {"ui_map_tile_url": "http://tiles.example.org/{z}/{x}/{y}.png"}
+    values = {"ui_map_tile_url": "https://tiles.example.org/{z}/{x}/{y}.png"}
     monkeypatch.setattr(settings, "get_setting", lambda key, default=None: values.get(key, default))
-    assert ui.map_config()["enabled"] is False
+    assert ui.map_config()["upstream"] == ui.DEFAULT_TILE_URL
+
+
+def test_map_config_switch_turns_maps_off(monkeypatch):
+    import src.settings as settings
+
+    values = {"ui_maps_enabled": False}
+    monkeypatch.setattr(settings, "get_setting", lambda key, default=None: values.get(key, default))
+    cfg = ui.map_config()
+    assert cfg["enabled"] is False and cfg["tileUrl"] == ""
 
 
 def test_shell_csp_allows_only_this_instance():

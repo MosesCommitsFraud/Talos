@@ -12,6 +12,7 @@ import { ArchiveDialog } from './components/ArchiveDialog';
 import { HelpDialog } from './components/HelpDialog';
 import { RightDock } from './components/RightPanel';
 import { RagWorkspace } from './components/rag/RagWorkspace';
+import { AiWorkspace } from './components/ai/AiWorkspace';
 import { ProjectPage, ReadOnlyChatNotice } from './components/pages/ProjectPage';
 import { ProjectsWorkspace } from './components/pages/ProjectsWorkspace';
 import { ArtifactsWorkspace } from './components/pages/ArtifactsWorkspace';
@@ -112,7 +113,9 @@ export default function App() {
               }}
               onOpenTicketDialog={() => setTicketOpen(true)}
             />
-            {view === 'rag' ? (
+            {view === 'ai' ? (
+              <AiWorkspace />
+            ) : view === 'rag' ? (
               <RagWorkspace />
             ) : view === 'users' ? (
               <UsersWorkspace />

@@ -98,22 +98,20 @@ DEFAULT_SETTINGS = {
     # Subagents (`delegate`, src/subagents.py): parallel read-only helper turns.
     # Reasoning off|low|medium|high — off by default: they read and extract,
     # and a thinking pass each costs more wall-clock than parallelism saves.
-    # Parallelism 3 suits a DGX Spark (vLLM batches, bandwidth-bound decode).
+    # Parallelism 3 suits a single GPU server (vLLM batches, bandwidth-bound decode).
     "subagents_enabled": True,
     # Interactive answers (`render_ui`, src/interactive_ui.py): the model may
     # answer with a sandboxed HTML/CSS/JS UI rendered inline in the chat. Off
     # until rolled out — small local models produce broken JS more often.
     "interactive_answers_enabled": False,
-    # Maps in interactive answers (Leaflet in the frame). Default tile server is
-    # OpenStreetMap, used under its tile usage policy: attribution always shown,
-    # on-demand tiles only, origin-only Referer. Heavy use → own tile server.
+    # Maps in interactive answers (Leaflet in the frame). The tile server is
+    # always OpenStreetMap, used under its tile usage policy: attribution always
+    # shown, on-demand tiles only, origin-only Referer (src/interactive_ui.py).
     "ui_maps_enabled": True,
-    "ui_map_tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "ui_map_attribution": "",
-    "ui_map_max_zoom": 19,
     # Tiles are fetched by Talos and cached on disk (src/tile_proxy.py): size
-    # limit of that cache, and a contact (URL or e-mail) the tile server's
-    # operators can reach — sent in the User-Agent, as OSM's policy asks.
+    # limit of that cache, and a contact (URL or e-mail) OSM's operators can
+    # reach — sent in the User-Agent. Not in the UI: the cache size rarely needs
+    # a change, and the contact falls back to app_public_url.
     "ui_map_cache_mb": 1024,
     "ui_map_contact": "",
     "subagent_reasoning": "off",

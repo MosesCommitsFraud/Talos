@@ -15,8 +15,8 @@ digest of. So the agent can hand each piece to a *subagent*:
   never gets ``delegate`` itself, so it cannot fan out further;
 * the main agent picks the model per task: ``small`` (default) runs on the
   configured subagent model (``subagent_endpoint_id`` / ``subagent_model``) —
-  on a DGX Spark decode speed scales with model size, so a 4B helper writes
-  several times faster than the 27B main model — and ``large`` on the chat's
+  decode speed scales with model size, so a small helper (e.g. 4B) writes
+  several times faster than a large main model — and ``large`` on the chat's
   own model, for tasks that need judgement. Without a configured small model
   both run on the chat model;
 * reasoning is off or low by default (``subagent_reasoning``);

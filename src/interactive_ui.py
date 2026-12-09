@@ -104,32 +104,29 @@ TILE_PROXY_PATH = "/api/ui/tiles/{z}/{x}/{y}.png"
 
 
 def map_config() -> Dict[str, Any]:
-    """Map tiles for interactive answers. OpenStreetMap by default.
+    """Map tiles for interactive answers: always OpenStreetMap.
+
+    The tile server is fixed on purpose: a choice of servers, attributions and
+    zoom limits was a page of settings nobody needed. Only the on/off switch
+    remains (`ui_maps_enabled`).
 
     The browser never talks to the tile server: frames load tiles from this
-    instance (TILE_PROXY_PATH), which fetches and caches them under the tile
-    server's usage policy (src/tile_proxy.py). `upstream` is the real template
-    and stays on the server; `public()` is what the frame gets."""
+    instance (TILE_PROXY_PATH), which fetches and caches them under OSM's tile
+    usage policy (src/tile_proxy.py). `upstream` is the real template and stays
+    on the server; `public()` is what the frame gets."""
     try:
         from src.settings import get_setting
 
         enabled_ = bool(get_setting("ui_maps_enabled", True))
-        url = str(get_setting("ui_map_tile_url", DEFAULT_TILE_URL) or "").strip()
-        attribution = str(get_setting("ui_map_attribution", "") or "").strip()
-        max_zoom = int(get_setting("ui_map_max_zoom", 19) or 19)
     except Exception:
-        enabled_, url, attribution, max_zoom = True, DEFAULT_TILE_URL, "", 19
-    if not url.startswith("https://") or "{z}" not in url:
-        enabled_ = False
-    if not attribution and url == DEFAULT_TILE_URL:
-        attribution = DEFAULT_TILE_ATTRIBUTION
+        enabled_ = True
     return {
         "enabled": enabled_,
         "tileUrl": TILE_PROXY_PATH if enabled_ else "",
-        "upstream": url if enabled_ else "",
-        "attribution": attribution,
-        "osm": url == DEFAULT_TILE_URL,
-        "maxZoom": max(1, min(max_zoom, 19 if url == DEFAULT_TILE_URL else 22)),
+        "upstream": DEFAULT_TILE_URL if enabled_ else "",
+        "attribution": DEFAULT_TILE_ATTRIBUTION,
+        "osm": True,
+        "maxZoom": 19,
     }
 
 

@@ -89,7 +89,7 @@ import {
 import type { AssistantEndpoint } from '@/api/types';
 import type { GitRepoConfig } from '@/api/client';
 import { applyDensity, applyLang, applyTheme, usePrefs, type Density, type Lang, type LlmLang, type Theme, type Visibility } from '@/state/prefs';
-import { openRagBase } from '@/state/ui';
+import { openRagBase, useUi } from '@/state/ui';
 import { LANGUAGES } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
@@ -100,7 +100,6 @@ import { KeybindingPill } from './ui/kbd';
 import { SearchInput } from './ui/search';
 import { useAuth } from './auth/AuthGate';
 import { UsersPanel } from './settings/UsersPanel';
-import { AgentTypesSection } from './settings/AgentTypesSection';
 import { SandboxesPanel } from './settings/SandboxesPanel';
 import { Segmented, useActiveBox } from './ui/segmented';
 import { toast, toastSaved, toastText } from './ui/toast';
@@ -200,7 +199,7 @@ function SaveBar({ dirty, saving, error, onSave }: { dirty: boolean; saving: boo
 }
 
 /** Draft editing over the flat /api/auth/settings dict; Save POSTs changed keys. */
-function useSettingsDraft() {
+export function useSettingsDraft() {
   const { data } = useQuery({ queryKey: ['app-settings'], queryFn: fetchAppSettings });
   const [draft, setDraft] = useState<AppSettings>({});
   const queryClient = useQueryClient();
@@ -215,11 +214,15 @@ function useSettingsDraft() {
       void queryClient.invalidateQueries({ queryKey: ['app-settings'] });
     },
   });
-  return { ready: !!data, value, setValue, dirty, save };
+  const discard = () => {
+    setDraft({});
+    save.reset();
+  };
+  return { ready: !!data, value, setValue, dirty, save, discard };
 }
-type Draft = ReturnType<typeof useSettingsDraft>;
+export type Draft = ReturnType<typeof useSettingsDraft>;
 
-function BoolRow({ s, k, label, hint }: { s: Draft; k: string; label: string; hint?: string }) {
+export function BoolRow({ s, k, label, hint }: { s: Draft; k: string; label: string; hint?: string }) {
   return (
     <Row label={label} hint={hint}>
       <Switch checked={!!s.value(k)} onCheckedChange={(v) => s.setValue(k, v)} />
@@ -227,7 +230,7 @@ function BoolRow({ s, k, label, hint }: { s: Draft; k: string; label: string; hi
   );
 }
 
-function TextRow({ s, k, label, hint, placeholder, type, width }: { s: Draft; k: string; label: string; hint?: string; placeholder?: string; type?: string; width?: string }) {
+export function TextRow({ s, k, label, hint, placeholder, type, width }: { s: Draft; k: string; label: string; hint?: string; placeholder?: string; type?: string; width?: string }) {
   return (
     <Row label={label} hint={hint}>
       <Input
@@ -242,7 +245,7 @@ function TextRow({ s, k, label, hint, placeholder, type, width }: { s: Draft; k:
 }
 
 /** A setting with a fixed set of values. */
-function SelectRow({ s, k, label, hint, options }: { s: Draft; k: string; label: string; hint?: string; options: { value: string; label: string }[] }) {
+export function SelectRow({ s, k, label, hint, options }: { s: Draft; k: string; label: string; hint?: string; options: { value: string; label: string }[] }) {
   return (
     <Row label={label} hint={hint}>
       <Select className="w-56" value={String(s.value(k) ?? options[0]?.value ?? '')} onChange={(v) => s.setValue(k, v)} options={options} />
@@ -257,7 +260,7 @@ function useEndpoints() {
   return (data ?? []).filter((e) => e.is_enabled && e.model_type !== 'embedding');
 }
 
-function EndpointModelRows({ s, epKey, modelKey, label }: { s: Draft; epKey: string; modelKey: string; label: string }) {
+export function EndpointModelRows({ s, epKey, modelKey, label }: { s: Draft; epKey: string; modelKey: string; label: string }) {
   const { t } = useTranslation();
   const { data } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
   // Unreachable endpoints stay listed (marked offline) instead of vanishing:
@@ -308,7 +311,7 @@ function EndpointModelRows({ s, epKey, modelKey, label }: { s: Draft; epKey: str
 }
 
 /** Vision model — legacy offers "Auto-detect" ('' value) plus every model. */
-function VisionModelRow({ s }: { s: Draft }) {
+export function VisionModelRow({ s }: { s: Draft }) {
   const { t } = useTranslation();
   const endpoints = useEndpoints();
   const models = endpoints.flatMap((e) => e.models);
@@ -326,7 +329,7 @@ function VisionModelRow({ s }: { s: Draft }) {
 
 interface Fallback { endpoint_id: string; model: string }
 
-function FallbacksEditor({ s, k }: { s: Draft; k: string }) {
+export function FallbacksEditor({ s, k }: { s: Draft; k: string }) {
   const { t } = useTranslation();
   const endpoints = useEndpoints();
   const list: Fallback[] = Array.isArray(s.value(k)) ? (s.value(k) as Fallback[]) : [];
@@ -1086,108 +1089,6 @@ function ModelDisplayNamesSection() {
       </p>
       <SaveBar dirty={s.dirty} saving={s.save.isPending} error={s.save.isError ? (s.save.error as Error).message : undefined} onSave={() => s.save.mutate()} />
     </>
-  );
-}
-
-/* ── AI Defaults (full legacy AI tab) ── */
-
-function AiDefaultsPanel() {
-  const { t } = useTranslation();
-  const s = useSettingsDraft();
-  if (!s.ready) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
-  return (
-    <Page>
-      <Section title={t('settings.ai.systemPrompt')} padded>
-        <p className="mb-2.5 text-xs text-muted-foreground/80">
-          {t('settings.ai.systemPromptHint')}
-        </p>
-        <Textarea
-          className="min-h-[140px] font-mono text-[13px]"
-          placeholder={t('settings.ai.systemPromptPlaceholder')}
-          value={String(s.value('custom_system_prompt') ?? '')}
-          onChange={(e) => s.setValue('custom_system_prompt', e.target.value)}
-        />
-      </Section>
-
-      <Section title={t('settings.ai.defaultModel')}>
-        <EndpointModelRows s={s} epKey="default_endpoint_id" modelKey="default_model" label={t('settings.ai.defaultLabel')} />
-        <FallbacksEditor s={s} k="default_model_fallbacks" />
-      </Section>
-
-      <Section title={t('settings.ai.utilityModel')}>
-        <Row label={t('settings.ai.utilityRow')} hint={t('settings.ai.utilityHint')} />
-        <EndpointModelRows s={s} epKey="utility_endpoint_id" modelKey="utility_model" label={t('settings.ai.utilityLabel')} />
-        <FallbacksEditor s={s} k="utility_model_fallbacks" />
-      </Section>
-
-      <Section title={t('settings.ai.contextMgmt')}>
-        <TextRow s={s} k="compact_threshold" label={t('settings.ai.autoCompact')} hint={t('settings.ai.autoCompactHint')} width="w-24" />
-        <SelectRow
-          s={s}
-          k="compaction_model"
-          label={t('settings.ai.compactionModel')}
-          hint={t('settings.ai.compactionModelHint')}
-          options={[
-            { value: 'main', label: t('settings.ai.compactionModelMain') },
-            { value: 'utility', label: t('settings.ai.compactionModelUtility') },
-          ]}
-        />
-        <BoolRow s={s} k="context_compression" label={t('settings.ai.toolCompression')} hint={t('settings.ai.toolCompressionHint')} />
-      </Section>
-
-      <Section title={t('settings.ai.vision')}>
-        <BoolRow s={s} k="vision_enabled" label={t('settings.ai.visionEnabled')} />
-        <VisionModelRow s={s} />
-        <FallbacksEditor s={s} k="vision_model_fallbacks" />
-      </Section>
-
-      <Section title={t('settings.ai.agent')}>
-        <TextRow s={s} k="agent_max_tool_calls" label={t('settings.ai.toolCallLimit')} hint={t('settings.ai.toolCallLimitHint')} type="number" width="w-24" />
-        <TextRow s={s} k="agent_max_rounds" label={t('settings.ai.maxSteps')} hint={t('settings.ai.toolCallLimitHint')} type="number" width="w-24" />
-        <TextRow s={s} k="agent_tool_parallelism" label={t('settings.ai.toolParallelism')} hint={t('settings.ai.toolParallelismHint')} type="number" width="w-24" />
-        <SelectRow
-          s={s}
-          k="agent_prompt_style"
-          label={t('settings.ai.promptStyle')}
-          hint={t('settings.ai.promptStyleHint')}
-          options={[
-            { value: 'lean', label: t('settings.ai.promptStyleLean') },
-            { value: 'classic', label: t('settings.ai.promptStyleClassic') },
-          ]}
-        />
-        <BoolRow s={s} k="reasoning_passback" label={t('settings.ai.reasoningPassback')} hint={t('settings.ai.reasoningPassbackHint')} />
-        <BoolRow s={s} k="tool_scripts_enabled" label={t('settings.ai.toolScripts')} hint={t('settings.ai.toolScriptsHint')} />
-        <TextRow s={s} k="goal_max_rounds" label={t('settings.ai.goalMaxRounds')} hint={t('settings.ai.toolCallLimitHint')} type="number" width="w-24" />
-        <BoolRow s={s} k="interactive_answers_enabled" label={t('settings.ai.interactiveAnswers')} hint={t('settings.ai.interactiveAnswersHint')} />
-        <BoolRow s={s} k="ui_maps_enabled" label={t('settings.ai.uiMaps')} hint={t('settings.ai.uiMapsHint')} />
-        <TextRow s={s} k="ui_map_tile_url" label={t('settings.ai.uiMapTiles')} hint={t('settings.ai.uiMapTilesHint')} width="w-80" />
-        <TextRow s={s} k="ui_map_attribution" label={t('settings.ai.uiMapAttribution')} hint={t('settings.ai.uiMapAttributionHint')} width="w-80" />
-        <TextRow s={s} k="ui_map_contact" label={t('settings.ai.uiMapContact')} hint={t('settings.ai.uiMapContactHint')} width="w-80" />
-        <TextRow s={s} k="ui_map_cache_mb" label={t('settings.ai.uiMapCache')} hint={t('settings.ai.uiMapCacheHint')} type="number" width="w-24" />
-      </Section>
-
-      <Section title={t('settings.ai.subagents')}>
-        <BoolRow s={s} k="subagents_enabled" label={t('settings.ai.subagentsEnabled')} hint={t('settings.ai.subagentsEnabledHint')} />
-        <EndpointModelRows s={s} epKey="subagent_endpoint_id" modelKey="subagent_model" label={t('settings.ai.subagentLabel')} />
-        <Row label={t('settings.ai.subagentReasoning')} hint={t('settings.ai.subagentReasoningHint')}>
-          <Select
-            className="w-40"
-            value={String(s.value('subagent_reasoning') ?? 'off')}
-            onChange={(v) => s.setValue('subagent_reasoning', v)}
-            options={['off', 'low', 'medium', 'high'].map((v) => ({ value: v, label: t(`settings.ai.subagentReasoning_${v}`) }))}
-          />
-        </Row>
-        <TextRow s={s} k="subagent_parallelism" label={t('settings.ai.subagentParallelism')} hint={t('settings.ai.subagentParallelismHint')} type="number" width="w-24" />
-        <TextRow s={s} k="subagent_max_rounds" label={t('settings.ai.subagentMaxRounds')} hint={t('settings.ai.toolCallLimitHint')} type="number" width="w-24" />
-        <TextRow s={s} k="deep_research_subagent_max_rounds" label={t('settings.ai.deepResearchMaxRounds')} hint={t('settings.ai.deepResearchMaxRoundsHint')} type="number" width="w-24" />
-      </Section>
-
-      <Section title={t('settings.ai.agentTypes.title')}>
-        <AgentTypesSection />
-      </Section>
-
-      <SaveBar dirty={s.dirty} saving={s.save.isPending} error={s.save.isError ? (s.save.error as Error).message : undefined} onSave={() => s.save.mutate()} />
-    </Page>
   );
 }
 
@@ -2344,7 +2245,11 @@ export function SettingsDialog({
   // available in the active scope) so menu entries land where they should.
   const [query, setQuery] = useState('');
   useEffect(() => {
-    if (open) {
+    if (open && initialPanel === 'ai') {
+      // Asked for by name (search, deep link): that is the page, not a panel.
+      useUi.getState().setView('ai');
+      onClose();
+    } else if (open) {
       setPanel(initialPanel ?? (scope === 'admin' ? 'models' : 'appearance'));
       setQuery('');
     }
@@ -2383,7 +2288,11 @@ export function SettingsDialog({
   // These two entries route to their dedicated workspaces instead of swapping
   // an in-dialog panel; everything else selects a panel as before.
   const navClick = (id: Panel) => {
-    if (id === 'rag' && onOpenRag) {
+    if (id === 'ai') {
+      // KI-Standards is a page of its own now, like the knowledge bases.
+      useUi.getState().setView('ai');
+      onClose();
+    } else if (id === 'rag' && onOpenRag) {
       onOpenRag();
       onClose();
     } else if (id === 'users' && onOpenUsers) {
@@ -2535,7 +2444,6 @@ export function SettingsDialog({
               {panel === 'usage' && <UsagePanel />}
               {panel === 'skills' && <SharedSkillsPanel />}
               {panel === 'models' && <AddModelsPanel />}
-              {panel === 'ai' && <AiDefaultsPanel />}
               {panel === 'assistants' && <AssistantsPanel />}
               {panel === 'integrations' && <IntegrationsPanel onClose={onClose} />}
               {panel === 'web' && <WebPanel />}

@@ -8,9 +8,10 @@ import type { ArtifactSelection } from '@/api/types';
  *  swaps in the full-screen knowledge-base workspace (deep-linkable at `#/rag`),
  *  `users` in the admin user/usage workspace (`#/users`), `tickets` in the
  *  admin support-ticket workspace (`#/tickets`), `memories` in the admin page for
- *  the model's notes on the databases (`#/memories`), and `projects` / `artifacts`
+ *  the model's notes on the databases (`#/memories`), `ai` in the admin page
+ *  for the AI defaults (`#/ai/<section>`), and `projects` / `artifacts`
  *  / `customize` in the three pages the sidebar's primary nav opens. */
-export type AppView = 'chat' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring';
+export type AppView = 'chat' | 'ai' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring';
 
 export interface PreviewFile {
   sessionId: string;
@@ -35,7 +36,7 @@ function viewFromHash(): AppView {
   // (`#/rag/<id>`, `#/rag/global`) to deep-link one base, and all of them still
   // resolve to the `rag` view.
   const slug = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring'
+  return slug === 'ai' || slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring'
     ? slug
     : 'chat';
 }

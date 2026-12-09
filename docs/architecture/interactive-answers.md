@@ -128,19 +128,16 @@ unknown.
 | Prompts sent "as the user" | host-side user-activation check, one per gesture |
 | Data sources | stored spec only, typed parameters, owner-bound, tool permissions, rate limit |
 | Web images | rewritten at render time to `/api/ui/img?u=…&s=…` (HMAC from a key derived from the app key); the proxy serves signed URLs only, with the SSRF guard, image-type and size checks shared with the news thumbnails (`src/image_proxy.py`) |
-| Maps | Browsers never contact the tile server: tiles come from `/api/ui/tiles/{z}/{x}/{y}.png`, a caching proxy (`src/tile_proxy.py`) that follows OpenStreetMap's tile usage policy — identifying User-Agent (with `ui_map_contact`), the instance's origin as `Referer`, disk cache honouring the server's caching headers (7 days when absent) with conditional revalidation, valid coordinates only, rate-limited, Leaflet look-ahead of one ring. Attribution and a "report a map issue" link in the frame and under it |
+| Maps | Browsers never contact the tile server: tiles come from `/api/ui/tiles/{z}/{x}/{y}.png`, a caching proxy (`src/tile_proxy.py`) that follows OpenStreetMap's tile usage policy — identifying User-Agent (with `ui_map_contact` or `app_public_url`), the instance's origin as `Referer`, disk cache honouring the server's caching headers (7 days when absent) with conditional revalidation, valid coordinates only, rate-limited, Leaflet look-ahead of one ring. Attribution and a "report a map issue" link in the frame and under it |
 
 ## Settings
 
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `interactive_answers_enabled` | `false` | enables `render_ui` and `render_widget` (never in subagents) |
-| `ui_maps_enabled` | `true` | maps in interactive answers |
-| `ui_map_tile_url` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | tile server (https, `{z}/{x}/{y}`); use your own for heavy use |
-| `ui_map_attribution` | (OSM) | attribution required by the tile server |
-| `ui_map_max_zoom` | `19` | capped at 19 for OSM |
-| `ui_map_contact` | `""` | e-mail or URL sent in the tile requests' User-Agent |
-| `ui_map_cache_mb` | `1024` | size of the shared tile cache (`data/tile_cache/`) |
+| `ui_maps_enabled` | `true` | maps in interactive answers; tiles always come from OpenStreetMap (zoom ≤ 19) |
+| `ui_map_contact` | `""` | e-mail or URL sent in the tile requests' User-Agent (not in the UI; falls back to `app_public_url`) |
+| `ui_map_cache_mb` | `1024` | size of the shared tile cache (`data/tile_cache/`, not in the UI) |
 
 ## Evaluating a model
 
