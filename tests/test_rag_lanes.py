@@ -138,7 +138,7 @@ def test_keyframes_require_both_toggle_and_vlm_url(monkeypatch):
     monkeypatch.setenv("VIDEO_FRAMES_ENABLED", "true")
     monkeypatch.delenv("VLM_URL", raising=False)
     assert rv._keyframes_active() is False  # toggle on but no vision endpoint
-    monkeypatch.setenv("VLM_URL", "http://192.168.10.91:8000/v1/chat/completions")
+    monkeypatch.setenv("VLM_URL", "http://192.168.1.91:8000/v1/chat/completions")
     assert rv._keyframes_active() is True
 
 
@@ -205,7 +205,7 @@ def test_pdf_vlm_requires_both_toggle_and_url(monkeypatch):
     monkeypatch.setenv("PDF_VLM_ENABLED", "true")
     monkeypatch.delenv("VLM_URL", raising=False)
     assert rv._pdf_vlm_active() is False  # toggle on but no endpoint
-    monkeypatch.setenv("VLM_URL", "http://192.168.10.91:8000/v1/chat/completions")
+    monkeypatch.setenv("VLM_URL", "http://192.168.1.91:8000/v1/chat/completions")
     assert rv._pdf_vlm_active() is True
 
 

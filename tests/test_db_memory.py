@@ -7,7 +7,7 @@ import pytest
 
 from src import agent_loop, db_memory, interactive_ui, rag_mini
 
-ONE_DB = [{"id": "c1", "name": "macs", "enabled": True}]
+ONE_DB = [{"id": "c1", "name": "acme", "enabled": True}]
 TWO_DBS = ONE_DB + [{"id": "c2", "name": "crm", "enabled": True}]
 
 
@@ -91,18 +91,18 @@ async def test_bad_calls_get_a_clear_answer(notes):
 async def test_several_databases_keep_their_own_notes(notes, monkeypatch):
     monkeypatch.setattr(rag_mini, "connections", lambda: list(TWO_DBS))
     assert "Multiple databases" in (await _call(action="add", text="n"))["error"]
-    assert (await _call(action="add", text="nur macs", database="macs"))["exit_code"] == 0
+    assert (await _call(action="add", text="nur acme", database="acme"))["exit_code"] == 0
     assert (await _call(action="add", text="nur crm", database="CRM"))["exit_code"] == 0
-    assert "nur crm" not in (await _call(action="view", database="macs"))["output"]
+    assert "nur crm" not in (await _call(action="view", database="acme"))["output"]
     both = (await _call(action="view"))["output"]
-    assert "macs (" in both and "crm (" in both
+    assert "acme (" in both and "crm (" in both
     assert "holds 2 notes" in db_memory.turn_hint()
 
 
 async def test_a_disabled_database_is_out_of_reach(notes, monkeypatch):
     await _call(action="add", text="alte Notiz")
     monkeypatch.setattr(
-        rag_mini, "connections", lambda: [{"id": "c1", "name": "macs", "enabled": False}]
+        rag_mini, "connections", lambda: [{"id": "c1", "name": "acme", "enabled": False}]
     )
     assert db_memory.turn_hint() == ""
     assert "no note #1" in (await _call(action="remove", id=1))["error"]
@@ -291,7 +291,7 @@ async def test_admin_sees_every_database_with_authors_and_usage(admin_api, monke
     body = client.get("/api/admin/memories").json()
     assert (body["entry_limit"], body["total_limit"]) == (600, 12000)
     database = body["databases"][0]
-    assert (database["name"], database["used"], database["removed"]) == ("macs", 10, False)
+    assert (database["name"], database["used"], database["removed"]) == ("acme", 10, False)
     note = database["entries"][0]
     assert (note["id"], note["text"], note["created_by"]) == (1, "Absatz: c1", "anna")
     assert note["created_at"]
@@ -359,12 +359,12 @@ def _file(connection_id="c1"):
 
 async def test_every_database_has_its_own_readable_file(notes, monkeypatch):
     monkeypatch.setattr(rag_mini, "connections", lambda: list(TWO_DBS))
-    await _call(owner="anna", action="add", text="nur macs", database="macs")
+    await _call(owner="anna", action="add", text="nur acme", database="acme")
     await _call(owner="ben", action="add", text="nur crm", database="crm")
 
-    macs = _file("c1").read_text(encoding="utf-8")
-    assert "## #1\n" in macs and "\nnur macs\n" in macs and "created_by=anna" in macs
-    assert "nur crm" not in macs
+    acme = _file("c1").read_text(encoding="utf-8")
+    assert "## #1\n" in acme and "\nnur acme\n" in acme and "created_by=anna" in acme
+    assert "nur crm" not in acme
     assert "nur crm" in _file("c2").read_text(encoding="utf-8")
 
 
@@ -383,12 +383,12 @@ async def test_changes_update_the_file_in_place(notes):
 
 async def test_numbers_are_unique_across_databases_and_never_reused(notes, monkeypatch):
     monkeypatch.setattr(rag_mini, "connections", lambda: list(TWO_DBS))
-    await _call(action="add", text="a", database="macs")
+    await _call(action="add", text="a", database="acme")
     assert (await _call(action="add", text="b", database="crm"))["output"] == "Noted as #2."
     assert (await _call(action="remove", id=2))["exit_code"] == 0
     assert (await _call(action="add", text="c", database="crm"))["output"] == "Noted as #3."
     assert (await _call(action="edit", id=1, text="a2"))["exit_code"] == 0
-    assert "#1 a2" in (await _call(action="view", database="macs"))["output"]
+    assert "#1 a2" in (await _call(action="view", database="acme"))["output"]
 
 
 async def test_hand_edits_on_the_server_are_picked_up(notes):
@@ -508,11 +508,11 @@ async def test_no_old_table_is_fine(notes, monkeypatch):
 async def test_notes_of_one_author_can_be_removed(notes, monkeypatch):
     """The model test drops its own notes after each question."""
     monkeypatch.setattr(rag_mini, "connections", lambda: list(TWO_DBS))
-    await _call(action="add", text="echte Notiz", database="macs")
-    await _call(owner="modelltest", action="add", text="Testnotiz macs", database="macs")
+    await _call(action="add", text="echte Notiz", database="acme")
+    await _call(owner="modelltest", action="add", text="Testnotiz acme", database="acme")
     await _call(owner="modelltest", action="add", text="Testnotiz crm", database="crm")
     removed = db_memory.remove_by_author("modelltest")
-    assert sorted(removed) == ["#2 Testnotiz macs", "#3 Testnotiz crm"]
+    assert sorted(removed) == ["#2 Testnotiz acme", "#3 Testnotiz crm"]
     both = (await _call(action="view"))["output"]
     assert "echte Notiz" in both and "Testnotiz" not in both
     assert db_memory.remove_by_author("modelltest") == []

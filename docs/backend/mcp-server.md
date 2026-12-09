@@ -1,7 +1,7 @@
 # MCP server (outward-facing)
 
 Talos exposes its RAG knowledge base, its skill library and its web access to
-external MCP clients — Claude Desktop, Claude Code, MACS, or any other agent
+external MCP clients — Claude Desktop, Claude Code, or any other agent
 that speaks the Model Context Protocol — at a single endpoint:
 
 ```
@@ -58,7 +58,7 @@ read catalogue — it can already read all of this in the UI.
 ### Token-free access from the local network
 
 **On by default.** `POST /mcp` answers without any token for callers on the
-local network, so an agent framework on the same LAN (MACS) needs no bearer
+local network, so an agent framework on the same LAN needs no bearer
 token in its config and no setup step. It exempts that one read-only endpoint;
 everything else on the instance stays behind auth, and a caller that *does* send
 a token keeps its own scopes and owner.
@@ -72,7 +72,7 @@ changes is that a machine can read it without one.
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `MCP_OPEN` | `true` | `false` requires a token again. |
-| `MCP_OPEN_NETWORKS` | loopback + RFC1918 | CIDRs that may use it. Narrow it to the calling server (`192.168.10.42/32`) when you can. |
+| `MCP_OPEN_NETWORKS` | loopback + RFC1918 | CIDRs that may use it. Narrow it to the calling server (`192.168.1.42/32`) when you can. |
 | `MCP_OPEN_SCOPES` | all four read scopes | What an anonymous caller may reach — knowledge, skills, web and SQL by default. `sql:read` costs less than it looks: the caller still has to bring its own SQL login in the per-request headers, and `TALOS_SQL_ALLOWED_HOSTS`, once set, limits which hosts it may reach. Narrow it (e.g. `rag:read,skills:read`) to keep the web and SQL tools behind a token. |
 | `MCP_OPEN_OWNER` | unset | Pins the skills view to one user. Unset means the caller sees every skill on the instance, including other users' personal ones — without a token there is no owner to scope by. |
 
@@ -249,7 +249,7 @@ on the settings page, because finished jobs expire from the queue.
 - **`skill_<slug>`** — one tool per published skill, taking no arguments and
   returning that skill's `SKILL.md`. Same content as `skills_get`, reachable
   without the model first having to search: a client whose agent framework
-  filters tools *by name* (MACS does) can grant a role its skills through the
+  filters tools *by name* can grant a role its skills through the
   tool list itself. A skill is a written procedure, not something Talos
   executes — the tool description says so, so a model doesn't sit waiting for
   side effects. Capped at `MAX_SKILL_TOOLS` (60) so a large library can't bury
@@ -425,7 +425,7 @@ In `.env` setzen:
 TALOS_SQL_SANDBOX_KEY=<eigener-zufaelliger-langer-secret>
 TALOS_SQL_PORT=1433
 # Optional. Leer = jeder vom Client genannte Host wird akzeptiert.
-TALOS_SQL_ALLOWED_HOSTS=sqlserver.example.internal,*.macs.local
+TALOS_SQL_ALLOWED_HOSTS=sqlserver.example.internal,*.corp.example
 # Optional. Suchdomänen, mit denen ein Kurzname vervollständigt wird.
 TALOS_SQL_DNS_SEARCH=example.internal
 ```
@@ -477,13 +477,18 @@ SQL-Server-spezifischen Funktionen werden von der konservativen Prüfung abgeleh
 Die Zugangsdaten gehören **auf jeden tools/call-HTTP-Request**, nicht in die
 Tool-Argumente oder den Prompt:
 
+Die Headernamen sind die Standardnamen. Ein Branding-Profil kann sie umbenennen
+(`brand.json` → `sql_headers`, siehe `branding/README.md`), die Variablen in
+der letzten Spalte haben Vorrang vor beidem. Die Beschreibung des Tools
+`sql_query` nennt immer die Namen, die die Instanz tatsächlich erwartet.
+
 | Header | Inhalt | Optionaler abweichender Headername via Env |
 |---|---|---|
 | `Authorization` | `Bearer ody_…` | bestehende Talos-Authentifizierung |
-| `macs-sql-host` | DNS-Name oder IPv4-Adresse, ohne Port | `TALOS_MCP_SQL_HEADER_HOST` |
-| `macs-sql-database` | Datenbankname | `TALOS_MCP_SQL_HEADER_DATABASE` |
-| `macs-sql-user` | SQL-Login | `TALOS_MCP_SQL_HEADER_USER` |
-| `macs-sql-password` | Passwort | `TALOS_MCP_SQL_HEADER_PASSWORD` |
+| `talos-sql-host` | DNS-Name oder IPv4-Adresse, ohne Port | `TALOS_MCP_SQL_HEADER_HOST` |
+| `talos-sql-database` | Datenbankname | `TALOS_MCP_SQL_HEADER_DATABASE` |
+| `talos-sql-user` | SQL-Login | `TALOS_MCP_SQL_HEADER_USER` |
+| `talos-sql-password` | Passwort | `TALOS_MCP_SQL_HEADER_PASSWORD` |
 
 ```json
 {
@@ -520,7 +525,7 @@ docker compose logs -f talos | grep sql_query
 ```
 
 Hier erscheinen auch die Fälle, die den Container nie erreichen: ein fehlender
-`macs-sql-*`-Header, ein Host mit Port oder Connection-String-Fragment, und eine
+`talos-sql-*`-Header, ein Host mit Port oder Connection-String-Fragment, und eine
 nicht deployte Sandbox (mit dem Namen der fehlenden Variable).
 
 **Die Sandbox** — die Treibermeldung selbst:
@@ -538,7 +543,7 @@ Slot-Kontingent und ein Timeout.
 Das Passwort steht in keinem der beiden Logs, und der Request-Body wird nie
 protokolliert.
 
-## MAF-Beispiel (Python)
+## Beispiel: Microsoft Agent Framework (Python)
 
 Microsofts [MCPStreamableHTTPTool-Dokumentation](https://learn.microsoft.com/en-us/python/api/agent-framework-core/agent_framework.mcpstreamablehttptool?view=agent-framework-python-latest)
 beschreibt den `headers`-Parameter. Mit Geheimnissen aus der Umgebung:
@@ -552,19 +557,19 @@ sql_tool = MCPStreamableHTTPTool(
     url=os.environ["TALOS_MCP_URL"],  # https://talos.example/mcp
     headers={
         "Authorization": "Bearer " + os.environ["TALOS_API_TOKEN"],
-        "macs-sql-host": os.environ["DB_HOST"],
-        "macs-sql-database": os.environ["DB_NAME"],
-        "macs-sql-user": os.environ["SQL_USER"],
-        "macs-sql-password": os.environ["SQL_PASSWORD"],
+        "talos-sql-host": os.environ["DB_HOST"],
+        "talos-sql-database": os.environ["DB_NAME"],
+        "talos-sql-user": os.environ["SQL_USER"],
+        "talos-sql-password": os.environ["SQL_PASSWORD"],
     },
 )
 ```
 
-Das Tool innerhalb des MAF-Async-Kontexts verwenden. Für unterschiedliche
+Das Tool innerhalb des Async-Kontexts des Agent Frameworks verwenden. Für unterschiedliche
 DB-Zugangsdaten getrennte Client-Kontexte verwenden. Talos speichert diese
 Header nicht und übernimmt keine Zugangsdaten von vorherigen Requests.
-MAF → Talos über HTTPS betreiben und diese Header im vorgeschalteten Proxy
-nicht protokollieren. Ein echter MAF-/DB-Integrationstest benötigt den finalen
+Agent → Talos über HTTPS betreiben und diese Header im vorgeschalteten Proxy
+nicht protokollieren. Ein echter Agent-/DB-Integrationstest benötigt den finalen
 Client-Vertrag und eine erreichbare SQL-Server-Testdatenbank.
 
 # Sandbox aus Microsoft Agent Framework
@@ -640,9 +645,9 @@ keinem Pfad und keinem Log.
   `PASSWORD` endet.
 - Das Upload-Volume der App ist nicht in die Sandbox eingebunden.
 
-## Auf MAF-Seite
+## Auf Seite des Agenten
 
-Dateien sollten nicht durch das Modell laufen. Am einfachsten gibt das MAF dem
+Dateien sollten nicht durch das Modell laufen. Am einfachsten gibt das Agent Framework dem
 Modell eine eigene Funktion (etwa `run_code(code, files=[Namen])`), die die
 Dateien aus dem eigenen Speicher als base64 anhängt, `sandbox` aufruft, die
 zurückgegebenen Dateien speichert und dem Modell nur stdout und Dateinamen

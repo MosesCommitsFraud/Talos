@@ -201,7 +201,7 @@ from core.net_trust import (
 
 # --- Token-free MCP from the local network ----------------------------------
 # `POST /mcp` answers without an API token for callers on the local network, so
-# an agent framework on the same LAN (MACS) needs no long-lived bearer token in
+# an agent framework on the same LAN needs no long-lived bearer token in
 # its config and no setup step. Exactly one read-only endpoint is exempted;
 # everything else on the instance stays behind auth, and a caller that *does*
 # send a token keeps its own scopes and owner.
@@ -214,7 +214,7 @@ from core.net_trust import (
 # what changes is that a machine there can read it without one.
 #
 # Set MCP_OPEN=false to require a token again, or narrow MCP_OPEN_NETWORKS to
-# the one server that should have it (e.g. 192.168.10.42/32).
+# the one server that should have it (e.g. 192.168.1.42/32).
 MCP_OPEN = os.getenv("MCP_OPEN", "true").lower() != "false"
 _MCP_OPEN_NETWORKS = mcp_open_networks()
 if MCP_OPEN:

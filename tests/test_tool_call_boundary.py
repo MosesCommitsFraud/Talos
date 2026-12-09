@@ -95,7 +95,7 @@ def test_required_properties_of_this_turns_tools_are_checked_too():
     assert isinstance(rejected, RejectedToolCall)
     assert 'missing required property "customer"' in rejected.error
     ok = native_call_to_tool_block(
-        "mcp__crm__find", json.dumps({"customer": "macs"}), schemas=[mcp]
+        "mcp__crm__find", json.dumps({"customer": "acme"}), schemas=[mcp]
     )
     assert not isinstance(ok, RejectedToolCall)
 

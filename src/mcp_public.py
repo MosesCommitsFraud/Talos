@@ -5,7 +5,7 @@ Tool layer for Talos's *outward-facing* MCP server (mounted at ``/mcp``).
 
 This is the mirror image of `src/builtin_mcp.py`: that module wires external
 MCP servers *into* Talos, this one exposes Talos's own knowledge base and
-skill library *out* to external MCP clients (Claude Desktop/Code, MACS, other
+skill library *out* to external MCP clients (Claude Desktop/Code, other
 agents).
 
 Deliberately transport-free — no JSON-RPC, no HTTP, no stdio. The HTTP
@@ -1318,7 +1318,7 @@ def _visible_skills(owner: Optional[str], skills_manager) -> List[Dict[str, Any]
 def skill_tools(owner: Optional[str] = None, skills_manager=None) -> List[Dict[str, Any]]:
     """One MCP tool per published skill.
 
-    A caller whose agent framework filters tools by name (MACS does) can then
+    A caller whose agent framework filters tools by name can then
     grant a role its skills through the tool list itself, instead of hoping the
     model reaches for skills_search. Calling one returns that skill's SKILL.md —
     the same text skills_get gives — because a Talos skill *is* a written

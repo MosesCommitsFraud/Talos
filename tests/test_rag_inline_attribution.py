@@ -4,13 +4,13 @@ from routes.chat_helpers import apply_line_patches, attribute_rag_citations
 
 BAND = {
     "n": 2,
-    "filename": "macs_Report_Editor.pdf",
+    "filename": "acme_Report_Editor.pdf",
     "_text": "Ein neues Band wird im Report Editor über Neu und Band einfügen angelegt. "
     "Die Bandhöhe wird anschließend im Eigenschaftsfenster des Bandes eingestellt.",
 }
 DATASET = {
     "n": 3,
-    "filename": "macs_Datasets.pdf",
+    "filename": "acme_Datasets.pdf",
     "_text": "Ein freies Dataset verbindet eine eigene SQL Abfrage mit dem Bericht. "
     "Die Felder des Datasets erscheinen danach in der Feldliste.",
 }

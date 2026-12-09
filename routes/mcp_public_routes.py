@@ -1,6 +1,6 @@
 """Outward-facing MCP server — ``POST /mcp``.
 
-Lets external MCP clients (Claude Desktop/Code, MACS, other agents) reach
+Lets external MCP clients (Claude Desktop/Code, other agents) reach
 Talos's RAG knowledge base, its skill library and its web access. The tools
 themselves live in `src/mcp_public.py`; this module is only the JSON-RPC/HTTP
 shell.

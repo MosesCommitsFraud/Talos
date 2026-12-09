@@ -43,12 +43,12 @@ def test_fetch_rejects_unresolvable_host():
 
 
 def test_private_ip_literals_are_not_public():
-    for host in ("10.0.0.5", "192.168.10.91", "172.16.4.4", "127.0.0.1"):
+    for host in ("10.0.0.5", "192.168.1.91", "172.16.4.4", "127.0.0.1"):
         assert web_search._is_public_host(host) is False
 
 
 def test_fetch_tool_refuses_internal_url():
-    result = asyncio.run(web_search.fetch("http://192.168.10.91:8000/v1/models"))
+    result = asyncio.run(web_search.fetch("http://192.168.1.91:8000/v1/models"))
     assert result["exit_code"] == 1
     assert "private" in result["error"]
 

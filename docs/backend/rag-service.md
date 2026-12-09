@@ -7,7 +7,7 @@ port — no MCP, no Talos session, no agent framework required:
 http://<talos-host>:7010
 ```
 
-Use it when the calling software already has its own agent framework (MAF,
+Use it when the calling software already has its own agent framework (Microsoft Agent Framework,
 LangChain, a hand-rolled loop) and wants the knowledge bases as ordinary HTTP
 tools. `GET /openapi.json` describes the whole surface, so the endpoints can be
 imported as tool definitions instead of written by hand; `/docs` is the

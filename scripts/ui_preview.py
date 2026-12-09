@@ -1816,7 +1816,7 @@ print(result)
                 "data": {
                     "columns": ["schema", "table"],
                     "rows": (
-                        [["client_spark_user20", "pivot_ctx_1234"]]
+                        [["client_acme_user20", "pivot_ctx_1234"]]
                         + [["dbo", f"dim{i}"] for i in range(1, 120)]
                         + [["dbo", f"ent{200 + i}"] for i in range(0, 80)]
                         + [["", "unqualified_legacy_table"]]
@@ -2486,7 +2486,7 @@ _USER_MEMORIES: list[dict] = [
     {
         "id": 2,
         "title": "Rolle",
-        "text": "Entwickelt Talos und betreibt die Modelle auf einem DGX Spark.",
+        "text": "Entwickelt Talos und betreibt die Modelle auf einem eigenen GPU-Server.",
         "created_at": "2026-11-02T14:00:00",
         "updated_at": "2026-11-02T14:00:00",
     },
@@ -2899,8 +2899,8 @@ _MODEL_ENDPOINTS = [
         },
     },
     {
-        "id": "mock-spark",
-        "name": "Spark",
+        "id": "mock-gpu",
+        "name": "GPU-Server",
         "base_url": "http://host.docker.internal:8000/v1",
         "models": ["qwen4-35b-a3b", "inkling-2-mini"],
         "model_type": "llm",
@@ -3188,7 +3188,7 @@ _GIT_RUNS = {}
 _API_TOKENS = [
     {
         "id": "a1b2c3d4",
-        "name": "MACS Agenten",
+        "name": "Agenten-Framework",
         "owner": "preview",
         "token_prefix": "ody_x7Qa",
         "scopes": ["rag:read", "skills:read"],

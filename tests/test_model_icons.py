@@ -37,7 +37,7 @@ def test_name_and_org_keys():
     assert "mistral" in mi.org_keys("mistralai")
     assert "meta" in mi.org_keys("meta-llama")
     assert mi.host_keys("https://api.anthropic.com/v1") == ["anthropic"]
-    assert mi.host_keys("http://192.168.10.91:8000/v1") == []
+    assert mi.host_keys("http://192.168.1.91:8000/v1") == []
 
 
 def test_icon_from_the_model_name(icons):

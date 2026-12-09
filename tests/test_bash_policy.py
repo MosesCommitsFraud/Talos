@@ -17,7 +17,7 @@ from src.tool_security import (
 )
 
 BLOCKED = [
-    # exactly what the misbehaving Spark chat tried to run
+    # exactly what a misbehaving chat tried to run
     "docker --version",
     "docker compose version",
     "nvidia-smi",

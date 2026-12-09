@@ -340,7 +340,7 @@ def test_host_allow_list_rules(monkeypatch, configured_hosts, host, expected):
         ("", "sqldev", []),  # unset: nothing is completed
         ("corp.example", "sqldev", ["sqldev.corp.example"]),
         ("corp.example", "sqldev.corp.example", []),  # a full name is taken as written
-        ("corp.example", "192.168.10.16", []),
+        ("corp.example", "192.168.1.16", []),
         ("a.example, b.example", "sqldev", ["sqldev.a.example", "sqldev.b.example"]),
         (".Corp.Example. bad_domain;x", "sqldev", ["sqldev.corp.example"]),
     ],

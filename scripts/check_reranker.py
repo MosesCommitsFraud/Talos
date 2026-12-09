@@ -75,7 +75,7 @@ CASES: List[Case] = [
     ),
     Case("Was ist eine Pivot?", PIVOT, ["12 45 78 90 33 21 67 54", "Bitte hier klicken."]),
     Case(
-        "Was ist eine Pivot in macs?",
+        "Was ist eine Pivot in Excel?",
         PIVOT,
         ["12 45 78 90 33 21 67 54", "Die Kantine öffnet montags bis freitags um elf Uhr."],
     ),

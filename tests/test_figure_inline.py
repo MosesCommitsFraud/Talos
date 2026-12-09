@@ -95,14 +95,14 @@ def test_append_caps_at_max_figures():
 
 
 def test_same_pdf_filename_uses_exact_page_anchor_not_first_figure():
-    answer = "Im macs Report Editor wird das Band per Rechtsklick eingefügt."
+    answer = "Im acme Report Editor wird das Band per Rechtsklick eingefügt."
     source = "/u/training.pdf"
     band_text = {
         "filename": "training.pdf",
         "_id": "page6",
         "_source": source,
         "_page": 6,
-        "_text": "Im macs Report Editor können Bereiche mit einem Rechtsklick hinzugefügt werden. Band einfügen.",
+        "_text": "Im acme Report Editor können Bereiche mit einem Rechtsklick hinzugefügt werden. Band einfügen.",
     }
     drill_text = {
         "filename": "training.pdf",
@@ -224,9 +224,9 @@ def test_strips_retrieved_figure_when_forecast_answer_did_not_use_its_anchor():
         "Sie basiert auf 36 Monaten historischer Absatzdaten und einem stabilen "
         "saisonalen Muster aus der Tabelle ait_Absatzmenge_m_322_1."
     )
-    source = "/u/02_macs_Report_Training.pdf"
+    source = "/u/02_acme_Report_Training.pdf"
     page_text = {
-        "filename": "02_macs_Report_Training.pdf",
+        "filename": "02_acme_Report_Training.pdf",
         "_id": "page7",
         "_source": source,
         "_page": 7,
@@ -236,7 +236,7 @@ def test_strips_retrieved_figure_when_forecast_answer_did_not_use_its_anchor():
         ),
     }
     dropdown = {
-        "filename": "02_macs_Report_Training.pdf",
+        "filename": "02_acme_Report_Training.pdf",
         "_anchor_id": "page7",
         "_source": source,
         "_page": 7,
@@ -304,7 +304,7 @@ def test_two_topic_answer_gets_one_figure_per_used_anchor():
     # The answer genuinely covers BOTH topics — each used text anchor may
     # contribute its own figure (one per anchor, capped by RAG_MAX_ANSWER_FIGURES).
     answer = (
-        "Im macs Report Editor wird das Band per Rechtsklick eingefügt. "
+        "Im acme Report Editor wird das Band per Rechtsklick eingefügt. "
         "Im DrillDownControl kann anschließend die gewünschte Zelle ausgewählt werden."
     )
     source = "/u/training.pdf"
@@ -313,7 +313,7 @@ def test_two_topic_answer_gets_one_figure_per_used_anchor():
         "_id": "page6",
         "_source": source,
         "_page": 6,
-        "_text": "Im macs Report Editor wird das Band per Rechtsklick eingefügt.",
+        "_text": "Im acme Report Editor wird das Band per Rechtsklick eingefügt.",
     }
     drill_text = {
         "filename": "training.pdf",
@@ -349,7 +349,7 @@ def test_two_topic_answer_gets_one_figure_per_used_anchor():
     assert _BAD in out
 
     # A single-topic answer still gets exactly the one matching figure.
-    single = "Im macs Report Editor wird das Band per Rechtsklick eingefügt."
+    single = "Im acme Report Editor wird das Band per Rechtsklick eingefügt."
     eligible_single = ch._eligible_figures_for_answer(
         single, [band_text, drill_text, drill_fig, band_fig]
     )

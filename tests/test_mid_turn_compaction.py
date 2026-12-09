@@ -47,7 +47,7 @@ def _round(i):
 
 
 def _long_turn(rounds=8):
-    query = {"role": "user", "content": "SET UP THE SPARK"}
+    query = {"role": "user", "content": "SET UP THE GPU SERVER"}
     msgs = [{"role": "system", "content": "sys"}, query]
     for i in range(rounds):
         msgs += _round(i)
@@ -61,13 +61,13 @@ async def test_pinned_query_is_never_summarized_away():
     msgs, query = _long_turn()
     out, did = await cc.compact_mid_turn("u", "m", msgs, pinned=[query])
     assert did is True
-    assert any(m.get("content") == "SET UP THE SPARK" for m in out)
+    assert any(m.get("content") == "SET UP THE GPU SERVER" for m in out)
 
 
 async def test_pinned_query_appears_exactly_once():
     msgs, query = _long_turn()
     out, _ = await cc.compact_mid_turn("u", "m", msgs, pinned=[query])
-    assert sum(1 for m in out if m.get("content") == "SET UP THE SPARK") == 1
+    assert sum(1 for m in out if m.get("content") == "SET UP THE GPU SERVER") == 1
 
 
 async def test_system_messages_are_kept():

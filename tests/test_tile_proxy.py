@@ -54,7 +54,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 100
 
 
 def _get(z=3, x=4, y=2):
-    return asyncio.run(tile_proxy.get_tile(z, x, y, "http://192.168.10.91:7000"))
+    return asyncio.run(tile_proxy.get_tile(z, x, y, "http://192.168.1.91:7000"))
 
 
 def test_upstream_request_identifies_talos_and_sends_a_referer(proxy):

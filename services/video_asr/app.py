@@ -6,7 +6,7 @@ The contract Talos depends on (``src.rag_vector.VectorRAG._lane_av``):
       → 200 {"segments": [{"start": <sec>, "end": <sec>, "text": <str>}, ...]}
 
 This is the **reference implementation**. It ships a portable backend
-(faster-whisper) so the service is runnable anywhere; on the DGX Spark, point
+(faster-whisper) so the service is runnable anywhere; on a GPU host, point
 ``ASR_MODEL`` at the Qwen3-ASR-1.7B weights and swap ``_transcribe`` for the
 Qwen3-ASR + ForcedAligner path (see Bauplan §3 Video). The HTTP contract above
 stays identical, so nothing in Talos changes.
@@ -48,7 +48,7 @@ def _device() -> str:
 
 def _get_model():
     """Load the faster-whisper backend once. Replace this with the Qwen3-ASR
-    loader on the Spark — keep the return contract of ``_transcribe`` the same."""
+    loader on a GPU host — keep the return contract of ``_transcribe`` the same."""
     global _model
     if _model is not None:
         return _model

@@ -55,7 +55,7 @@ def _q(qid: str, cat: str, prompt: str, **kw) -> dict:
         "expected_tools": kw.get("tools", ""),
         "expected_result": kw.get("expected", ""),
         "grading_type": kw.get("grading", "prüfbar"),
-        "author": "Moritz",
+        "author": "Tester",
         "extra": kw.get("extra", {}),
         "enabled": True,
         "sort": kw.get("sort", 0),
@@ -379,8 +379,8 @@ def _result_detail(run: dict, r: dict) -> dict:
     return out
 
 
-_seed_done_run("K1 27B Spark", "Qwen3.6-27B", 14, 2)
-_seed_done_run("K2 27B FP8 IONOS", "Qwen3.6-27B-FP8", 7, 0)
+_seed_done_run("K1 27B local", "Qwen3.6-27B", 14, 2)
+_seed_done_run("K2 27B FP8 cloud", "Qwen3.6-27B-FP8", 7, 0)
 
 
 def handle(method: str, path: str, query: dict, data: dict):

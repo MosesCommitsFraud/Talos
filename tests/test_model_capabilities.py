@@ -295,22 +295,22 @@ def test_hosted_endpoints_are_not_probed(monkeypatch, server):
 
 def test_self_hosted_by_address(monkeypatch):
     monkeypatch.setattr("src.model_context._configured_endpoint_kind", lambda url: None)
-    assert mc.is_self_hosted("http://192.168.10.91:8000/v1")
+    assert mc.is_self_hosted("http://192.168.1.91:8000/v1")
     assert mc.is_self_hosted("http://localhost:8000/v1")
     assert mc.is_self_hosted("http://100.101.102.103:8000/v1")  # tailnet
 
     def resolve(host, port):
-        table = {"spark.intra": "192.168.10.91", "api.example.com": "93.184.216.34"}
+        table = {"gpu.lan": "192.168.1.91", "api.example.com": "93.184.216.34"}
         return [(None, None, None, "", (table[host], 0))]
 
     monkeypatch.setattr(mc.socket, "getaddrinfo", resolve)
-    assert mc.is_self_hosted("http://spark.intra:8000/v1")
+    assert mc.is_self_hosted("http://gpu.lan:8000/v1")
     assert not mc.is_self_hosted("https://api.example.com/v1")
 
 
 def test_marked_api_endpoint_is_never_self_hosted(monkeypatch):
     monkeypatch.setattr("src.model_context._configured_endpoint_kind", lambda url: "api")
-    assert not mc.is_self_hosted("http://192.168.10.91:8000/v1")
+    assert not mc.is_self_hosted("http://192.168.1.91:8000/v1")
 
 
 def test_detect_server_kinds(server):

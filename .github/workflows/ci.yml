@@ -2,8 +2,8 @@
 # build factory. On every push to main it lints, type-checks, builds the web
 # bundle, builds both Docker images for amd64 AND arm64, runs the test suite
 # inside each, and publishes multi-arch manifests to GHCR so "deploy" ==
-# "docker compose pull". arm64 matters: the prod host is a DGX Spark, which
-# cannot run an amd64-only image at all.
+# "docker compose pull". arm64 matters: arm64 servers (e.g. DGX Spark) cannot
+# run an amd64-only image at all.
 name: CI
 
 on:
@@ -243,8 +243,8 @@ jobs:
           retention-days: 1
 
   # Combine the per-architecture digests into one multi-arch manifest per image,
-  # so `docker pull ghcr.io/…/talos:latest` resolves to arm64 on the Spark and
-  # amd64 on a dev box without either side knowing.
+  # so `docker pull ghcr.io/…/talos:latest` resolves to arm64 on an arm64 server
+  # and amd64 on a dev box without either side knowing.
   merge:
     if: github.event_name == 'push'
     needs: build
@@ -274,7 +274,7 @@ jobs:
       - name: Create multi-arch manifest
         working-directory: /tmp/digests
         # Guard on the count: if one arch leg failed, publishing a "multi-arch"
-        # tag containing only amd64 would silently break the Spark, and the
+        # tag containing only amd64 would silently break arm64 hosts, and the
         # failure would only surface at `docker compose up` on prod.
         run: |
           set -euo pipefail

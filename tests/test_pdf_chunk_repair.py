@@ -95,7 +95,7 @@ def test_real_caption_is_not_overwritten():
 
 def test_pdf_visual_line_wraps_are_reflowed():
     raw = (
-        "macs Report Editor\n"
+        "acme Report Editor\n"
         "1. Editor\n"
         "-Bereich\n"
         "Im Editor wird der Bericht\n"

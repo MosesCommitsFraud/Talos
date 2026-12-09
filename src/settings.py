@@ -244,7 +244,7 @@ DEFAULT_SETTINGS = {
     "web_domain_allowlist": [],
     "web_domain_blocklist": [],
     # Outward MCP server (/mcp), i.e. what external clients (Claude Desktop,
-    # MACS, other agents) may reach through an API token. Deliberately its own
+    # Claude Code, other agents) may reach through an API token. Deliberately its own
     # block rather than reusing the settings above: the agent running inside a
     # logged-in browser session and a long-lived bearer token sitting on some
     # other machine are different trust levels, so they get different policy.

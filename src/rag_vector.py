@@ -4052,7 +4052,7 @@ class VectorRAG:
         return self._vl_embed(f"data:{mime};base64,{b64}")
 
     # In-memory text-vector cache for the pixel gate: chunk/query texts repeat
-    # across turns, and one text embed costs ~0.3s on the Spark.
+    # across turns, and one text embed costs ~0.3s on a small GPU box.
     _PIXEL_TEXT_VECS: Dict[str, List[float]] = {}
     _PIXEL_TEXT_VECS_MAX = 256
     # Downscale ceiling before embedding: the embed server's context is 8192

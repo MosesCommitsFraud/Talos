@@ -9,7 +9,7 @@ import pytest
 from src import model_follow as mf
 
 
-def _ep(cached=None, hidden=None, pinned=None, model_type="llm", base="http://spark:8000/v1"):
+def _ep(cached=None, hidden=None, pinned=None, model_type="llm", base="http://gpu:8000/v1"):
     return SimpleNamespace(
         id="ep1",
         base_url=base,

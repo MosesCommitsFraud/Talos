@@ -32,7 +32,7 @@ every task several times per variant (default 3) and the report gives totals;
 read a difference of one or two runs as noise.
 
 Usage:
-    python scripts/loop_eval.py --url http://192.168.10.91:8000/v1/chat/completions \\
+    python scripts/loop_eval.py --url http://localhost:8000/v1/chat/completions \\
         --model qwen3-llm --compare prompt --save loop_eval.json
 
     --compare prompt     lean against classic system prompt (default)

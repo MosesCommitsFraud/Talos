@@ -88,7 +88,7 @@ def test_sandbox_peer_is_recognised(monkeypatch):
 def test_other_private_peers_are_not_the_sandbox(monkeypatch):
     _fresh_cache(monkeypatch, {"172.20.0.2"})
     assert not asyncio.run(net_trust.is_sandbox_peer("172.19.0.1"))
-    assert not asyncio.run(net_trust.is_sandbox_peer("192.168.10.42"))
+    assert not asyncio.run(net_trust.is_sandbox_peer("192.168.1.42"))
     assert not asyncio.run(net_trust.is_sandbox_peer(None))
     assert not asyncio.run(net_trust.is_sandbox_peer("testclient"))
 

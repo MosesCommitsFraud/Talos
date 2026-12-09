@@ -526,17 +526,17 @@ def test_unexpected_tool_exception_becomes_a_tool_error(monkeypatch):
 
 def test_skills_list_uses_the_token_owner():
     sm = FakeSkills(index=[{"name": "deploy", "description": "Ship it", "category": "ops"}])
-    text, is_error = call("skills_list", {}, owner="moritz", sm=sm)
+    text, is_error = call("skills_list", {}, owner="erika", sm=sm)
 
     assert is_error is False
-    assert sm.owners_seen == ["moritz"]
+    assert sm.owners_seen == ["erika"]
     assert "deploy" in text and "ops" in text
 
 
 def test_skills_list_explains_an_empty_result_by_owner():
-    text, is_error = call("skills_list", {}, owner="moritz", sm=FakeSkills(index=[]))
+    text, is_error = call("skills_list", {}, owner="erika", sm=FakeSkills(index=[]))
     assert is_error is False
-    assert "moritz" in text  # tells the caller *why* it's empty
+    assert "erika" in text  # tells the caller *why* it's empty
 
 
 def test_skills_list_filters_by_category():
@@ -617,7 +617,7 @@ def _sm_with(*names):
 
 
 def test_each_published_skill_becomes_its_own_tool():
-    tools = mcp_public.list_tools({SKILLS}, owner="moritz", skills_manager=_sm_with("deploy"))
+    tools = mcp_public.list_tools({SKILLS}, owner="erika", skills_manager=_sm_with("deploy"))
     by_name = {t["name"]: t for t in tools}
 
     assert "skill_deploy" in by_name
@@ -631,7 +631,7 @@ def test_each_published_skill_becomes_its_own_tool():
 
 
 def test_calling_a_skill_tool_returns_that_skills_markdown():
-    text, is_error = call("skill_deploy", {}, owner="moritz", sm=_sm_with("deploy"))
+    text, is_error = call("skill_deploy", {}, owner="erika", sm=_sm_with("deploy"))
     assert is_error is False
     assert text.startswith("# deploy")
 
@@ -648,7 +648,7 @@ def test_skill_tools_need_the_skills_scope():
 def test_a_skill_tool_this_caller_cannot_see_is_an_unknown_tool():
     """Never 'permission denied' — a name that was never offered to this token
     must not confirm that the skill exists somewhere else."""
-    text, is_error = call("skill_geheim", {}, owner="moritz", sm=_sm_with("deploy"))
+    text, is_error = call("skill_geheim", {}, owner="erika", sm=_sm_with("deploy"))
     assert is_error is True
     assert "Unknown tool" in text
 
@@ -817,10 +817,10 @@ def test_web_fetch_requires_a_url(fake_web):
 def test_web_fetch_maps_an_ssrf_refusal_to_a_tool_error(fake_web):
     """The SSRF guard lives in web_search.fetch; we must not swallow it."""
     fake_web["fetch_result"] = {
-        "error": "http://192.168.10.91:6333 resolves to a private address.",
+        "error": "http://192.168.1.91:6333 resolves to a private address.",
         "exit_code": 1,
     }
-    text, is_error = call("web_fetch", {"url": "http://192.168.10.91:6333"})
+    text, is_error = call("web_fetch", {"url": "http://192.168.1.91:6333"})
     assert is_error is True
     assert "private address" in text
 
@@ -856,7 +856,7 @@ def test_run_async_works_from_inside_a_running_loop(fake_web):
 # ---------------------------------------------------------------------------
 
 
-def _request(*, api_token=True, scopes=(RAG, SKILLS, WEB), owner="moritz", user=None):
+def _request(*, api_token=True, scopes=(RAG, SKILLS, WEB), owner="erika", user=None):
     """A stub carrying only what _caller_context reads off request.state."""
     state = types.SimpleNamespace(
         api_token=api_token,
@@ -937,13 +937,13 @@ def test_anonymous_scopes_and_owner_are_configurable(monkeypatch):
     from routes.mcp_public_routes import _caller_context
 
     monkeypatch.setenv("MCP_OPEN_SCOPES", "rag:read")
-    monkeypatch.setenv("MCP_OPEN_OWNER", "moritz")
+    monkeypatch.setenv("MCP_OPEN_OWNER", "erika")
     scopes, owner, label = _caller_context(_request(api_token=False))
 
     assert scopes == {RAG}
     # Pins the skills view to one user instead of exposing everyone's.
-    assert owner == "moritz"
-    assert "moritz" in label
+    assert owner == "erika"
+    assert "erika" in label
 
 
 def _peer(host, headers=None):
@@ -970,13 +970,13 @@ def test_update_rag_needs_a_token_on_the_lan_unless_the_switch_is_on(monkeypatch
     monkeypatch.delenv("MCP_OPEN_SCOPES", raising=False)
     monkeypatch.setattr(mcp_settings, "_get", lambda key, default: default)
 
-    assert RAG_UPDATE not in _caller_context(_peer("192.168.10.42"))[0]
+    assert RAG_UPDATE not in _caller_context(_peer("192.168.1.42"))[0]
 
 
 def test_the_switch_opens_update_rag_for_the_lan(update_rag_open):
     from routes.mcp_public_routes import _caller_context
 
-    assert RAG_UPDATE in _caller_context(_peer("192.168.10.42"))[0]
+    assert RAG_UPDATE in _caller_context(_peer("192.168.1.42"))[0]
 
 
 def test_the_switch_never_reaches_the_internet(update_rag_open):
@@ -990,7 +990,7 @@ def test_the_switch_does_not_trust_a_forwarded_request(update_rag_open):
     """Behind a proxy every visitor has the proxy's local address."""
     from routes.mcp_public_routes import _caller_context
 
-    request = _peer("192.168.10.42", {"x-forwarded-for": "8.8.8.8"})
+    request = _peer("192.168.1.42", {"x-forwarded-for": "8.8.8.8"})
     assert RAG_UPDATE not in _caller_context(request)[0]
 
 
@@ -1003,19 +1003,19 @@ def test_the_switch_needs_an_address(update_rag_open):
 def test_the_switch_follows_the_network_settings(update_rag_open, monkeypatch):
     from routes.mcp_public_routes import _caller_context
 
-    monkeypatch.setenv("MCP_OPEN_NETWORKS", "192.168.10.42/32")
-    assert RAG_UPDATE in _caller_context(_peer("192.168.10.42"))[0]
-    assert RAG_UPDATE not in _caller_context(_peer("192.168.10.43"))[0]
+    monkeypatch.setenv("MCP_OPEN_NETWORKS", "192.168.1.42/32")
+    assert RAG_UPDATE in _caller_context(_peer("192.168.1.42"))[0]
+    assert RAG_UPDATE not in _caller_context(_peer("192.168.1.43"))[0]
 
     monkeypatch.setenv("MCP_OPEN", "false")
-    assert RAG_UPDATE not in _caller_context(_peer("192.168.10.42"))[0]
+    assert RAG_UPDATE not in _caller_context(_peer("192.168.1.42"))[0]
 
 
 def test_the_switch_gives_a_narrow_token_nothing(update_rag_open):
     from routes.mcp_public_routes import _caller_context
 
     request = _request(scopes=(RAG,))
-    request.client = types.SimpleNamespace(host="192.168.10.42")
+    request.client = types.SimpleNamespace(host="192.168.1.42")
     request.headers = {}
     assert _caller_context(request)[0] == {RAG}
 
@@ -1023,7 +1023,7 @@ def test_the_switch_gives_a_narrow_token_nothing(update_rag_open):
 def test_the_lan_is_offered_update_rag_once_the_switch_is_on(update_rag_open):
     out = handle(
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-        request=_peer("192.168.10.42"),
+        request=_peer("192.168.1.42"),
         sm=FakeSkills(index=[]),
     )
     assert "update_rag" in {t["name"] for t in out["result"]["tools"]}
@@ -1035,10 +1035,10 @@ def test_a_token_still_wins_over_the_anonymous_default(monkeypatch):
     from routes.mcp_public_routes import _caller_context
 
     monkeypatch.delenv("MCP_OPEN_SCOPES", raising=False)
-    scopes, owner, _ = _caller_context(_request(scopes=(RAG,), owner="moritz"))
+    scopes, owner, _ = _caller_context(_request(scopes=(RAG,), owner="erika"))
 
     assert scopes == {RAG}
-    assert owner == "moritz"
+    assert owner == "erika"
 
 
 def test_tools_list_reflects_the_tokens_scopes():
@@ -1057,11 +1057,11 @@ def test_tools_list_carries_the_per_skill_tools(monkeypatch):
     sm = _sm_with("deploy")
     out = handle(
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-        request=_request(scopes=(SKILLS,), owner="moritz"),
+        request=_request(scopes=(SKILLS,), owner="erika"),
         sm=sm,
     )
     assert "skill_deploy" in {t["name"] for t in out["result"]["tools"]}
-    assert "moritz" in sm.owners_seen
+    assert "erika" in sm.owners_seen
 
 
 def test_a_skill_tool_is_callable_over_jsonrpc():
@@ -1082,11 +1082,11 @@ def test_a_browser_session_gets_the_full_read_catalogue():
     sm = FakeSkills(index=[])
     out = handle(
         {"jsonrpc": "2.0", "id": 3, "method": "tools/list"},
-        request=_request(api_token=False, user="moritz"),
+        request=_request(api_token=False, user="erika"),
         sm=sm,
     )
     assert len(out["result"]["tools"]) == len(
-        mcp_public.list_tools(ALL, owner="moritz", skills_manager=sm)
+        mcp_public.list_tools(ALL, owner="erika", skills_manager=sm)
     )
 
 

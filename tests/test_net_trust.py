@@ -18,7 +18,7 @@ PRIVATE = parse_networks(DEFAULT_PRIVATE_NETWORKS)
 
 
 def test_default_allowance_covers_loopback_and_rfc1918():
-    for host in ("127.0.0.1", "::1", "10.4.1.9", "172.16.0.5", "192.168.10.91"):
+    for host in ("127.0.0.1", "::1", "10.4.1.9", "172.16.0.5", "192.168.1.91"):
         assert client_in_networks(host, {}, PRIVATE) is True, host
 
 
@@ -45,14 +45,14 @@ def test_a_missing_or_unparseable_peer_is_refused():
 
 
 def test_a_typo_in_the_network_list_drops_that_range_instead_of_widening_it():
-    nets = parse_networks("192.168.10.0/24, nonsense, 10.0.0.0/8")
+    nets = parse_networks("192.168.1.0/24, nonsense, 10.0.0.0/8")
     assert len(nets) == 2
-    assert client_in_networks("192.168.10.91", {}, nets) is True
+    assert client_in_networks("192.168.1.91", {}, nets) is True
     assert client_in_networks("172.16.0.1", {}, nets) is False
 
 
 def test_a_single_host_can_be_pinned():
-    """The tightest useful configuration: only the MACS server."""
-    nets = parse_networks("192.168.10.42/32")
-    assert client_in_networks("192.168.10.42", {}, nets) is True
-    assert client_in_networks("192.168.10.43", {}, nets) is False
+    """The tightest useful configuration: only the calling server."""
+    nets = parse_networks("192.168.1.42/32")
+    assert client_in_networks("192.168.1.42", {}, nets) is True
+    assert client_in_networks("192.168.1.43", {}, nets) is False

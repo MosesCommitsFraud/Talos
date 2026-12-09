@@ -283,7 +283,7 @@ def test_heading_directly_above_a_table_stays_on_the_table():
 
 
 def test_yaml_front_matter_is_text_of_the_first_section_and_no_heading():
-    head = "---\ndoc_id: macs-00\ntitel: Glossar\nschlagworte: [a, b]\n---\n\n"
+    head = "---\ndoc_id: acme-00\ntitel: Glossar\nschlagworte: [a, b]\n---\n\n"
     docs = chunks(head + "# Titel\n\nIntro.\n\n## Eins\n\nText.")
     assert [d.content.strip() for d in docs] == [head + "# Titel\n\nIntro.", "## Eins\n\nText."]
     assert docs[0].meta["heading_path"] == ["Titel"]

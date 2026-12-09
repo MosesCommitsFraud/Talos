@@ -10,7 +10,7 @@ import pytest
 from src import agent_loop, agent_runs, llm_core, settings
 from src.history_replay import collect_turn_messages, make_turn_wire
 
-VLLM = "http://192.168.10.91:8000/v1"
+VLLM = "http://192.168.1.91:8000/v1"
 
 
 @pytest.fixture(autouse=True)

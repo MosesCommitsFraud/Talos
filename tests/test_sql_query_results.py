@@ -66,7 +66,7 @@ def test_compact_table_list_is_lossless():
         + [f"dbo.dim{n}" for n in range(1, 125)]
         + [f"sales.log_{y}" for y in (2023, 2024, 2025)]
         + [f"dbo.t{n:02d}" for n in range(1, 13)]  # zero-padded: t01…t12
-        + ["dbo.t1", "dbo.t2", "dbo.entdef", "dbo.MACSTABS", "public.kunden", "x5"]
+        + ["dbo.t1", "dbo.t2", "dbo.entdef", "dbo.ACMETABS", "public.kunden", "x5"]
     )
     names = sorted(names)
     out = ti._compact_table_list(names)

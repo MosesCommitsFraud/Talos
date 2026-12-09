@@ -44,7 +44,7 @@ TOKEN_PROFILES = {
     "chat": ["chat"],
     "codex_todos": ["todos:read", "todos:write"],
     "codex_email_drafts": ["email:read", "email:draft", "documents:read", "documents:write"],
-    # One-click profiles for an external MCP client (Claude Desktop/Code, MACS).
+    # One-click profiles for an external MCP client (Claude Desktop/Code, agents).
     # `mcp` is knowledge-only; `mcp_web` adds outbound internet on top.
     "mcp": ["rag:read", "skills:read"],
     "mcp_web": ["rag:read", "skills:read", "web:read"],

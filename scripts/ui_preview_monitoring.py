@@ -24,25 +24,25 @@ _rng = random.Random(7)
 
 SERVERS = [
     {
-        "root": "http://192.168.10.91:8000",
+        "root": "http://gpu-box.local:8000",
         "model": "inkling-2-mini",
-        "labels": ["Spark vLLM"],
+        "labels": ["vLLM main"],
         "roles": {"main": ["inkling-2-mini"]},
         "load": 1.0,
         "kv_tokens": 368003,
         "spec": True,
     },
     {
-        "root": "http://192.168.10.91:8005",
+        "root": "http://gpu-box.local:8005",
         "model": "qwen3-small",
-        "labels": ["Spark klein"],
+        "labels": ["vLLM small"],
         "roles": {"utility": ["qwen3-small"], "task": ["qwen3-small"]},
         "load": 0.5,
         "kv_tokens": 98304,
         "spec": False,
     },
     {
-        "root": "http://192.168.10.91:8002",
+        "root": "http://gpu-box.local:8002",
         "model": "qwen3-reranker",
         "labels": [],
         "roles": {"reranker": [""]},
@@ -51,7 +51,7 @@ SERVERS = [
         "spec": False,
     },
     {
-        "root": "http://192.168.10.91:8001",
+        "root": "http://gpu-box.local:8001",
         "model": "qwen3-embed",
         "labels": [],
         "roles": {"embedding": [""]},
@@ -60,7 +60,7 @@ SERVERS = [
         "spec": False,
     },
 ]
-DOWN = {"root": "http://192.168.10.91:8003", "roles": {"asr": [""]}}
+DOWN = {"root": "http://gpu-box.local:8003", "roles": {"asr": [""]}}
 
 USERS = ["anna.keller", "jonas", "sam", "m.weber", None]
 _state: dict = {
@@ -203,7 +203,7 @@ def _new_turn(t: float) -> None:
                 "purpose": "chat" if owner or anon else "system",
                 "turn": turn,
                 "model": "inkling-2-mini" if main else "qwen3-small",
-                "endpoint": "192.168.10.91:8000" if main else "192.168.10.91:8005",
+                "endpoint": "gpu-box.local:8000" if main else "gpu-box.local:8005",
                 "kind": "stream" if main else "call",
                 "started": start,
                 "ttft_plan": ttft,
@@ -374,7 +374,7 @@ def _live(since: float | None, calls_since: float | None = None, full: bool = Tr
         "docker": {"enabled": True},
     }
     if full:
-        state["prometheus"] = {"url": "http://192.168.10.91:9090", "source": "detected"}
+        state["prometheus"] = {"url": "http://gpu-box.local:9090", "source": "detected"}
     return state
 
 
@@ -409,7 +409,7 @@ def _history(start: float, end: float) -> dict:
     span = end - start
     step = max(15, int(math.ceil(span / 300 / 15) * 15))
     series: dict = {k: {} for k in _HIST_KEYS}
-    for s in SERVERS[:1] + SERVERS[2:]:  # qwen3-small is not scraped, as on the Spark
+    for s in SERVERS[:1] + SERVERS[2:]:  # qwen3-small is not scraped, as on a typical setup
         pts: dict = {k: [] for k in _HIST_KEYS}
         t = math.floor(start / step) * step
         while t <= end:
@@ -428,7 +428,7 @@ def _history(start: float, end: float) -> dict:
             series[k][s["model"]] = pts[k]
     return {
         "available": True,
-        "url": "http://192.168.10.91:9090",
+        "url": "http://gpu-box.local:9090",
         "source": "detected",
         "step": step,
         "start": start,
@@ -489,7 +489,7 @@ def _point_hist(s: dict, busy: float, r: random.Random) -> dict:
 _CONTAINERS = [
     (
         "vllm-llm",
-        "ghcr.io/timothystewart6/vllm-gb10:v0.30.0-gb10.3",
+        "vllm/vllm-openai:v0.30.0",
         "running",
         "rag-stack",
         [8000],

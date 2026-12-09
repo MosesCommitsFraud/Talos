@@ -54,7 +54,7 @@ def test_embed_text_includes_hidden_same_page_visual_context():
 def test_enriched_text_passes_german_relevance_gate_when_display_text_cannot():
     import src.chat_processor as cp
 
-    query = "Welche Funktionen haben die Symbole in der vertikalen Toolbar in macs?"
+    query = "Welche Funktionen haben die Symbole in der vertikalen Toolbar in acme?"
     content = "Elementband: Textfeld, Bild, Seiteninfo, Formel, Sparkline"
     meta = {
         "context": "Dieser Abschnitt beschreibt die Funktionen der Elemente.",

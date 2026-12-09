@@ -1123,7 +1123,7 @@ def _gate_figures_by_caption(prose: str, figures: list) -> list:
 
     Anchor pairing alone over-admits. ``filter_used_rag_sources`` counts a text
     chunk as "used" on a *single* shared bigram, and inside one product manual
-    the boilerplate ("macs Report Editor") repeats on every page — so several
+    the boilerplate (the product name in the page header) repeats on every page — so several
     chunks look used, each drags in its page's figure, and the answer ends with
     a pile of screenshots it never refers to. On a real "Band einfügen" answer,
     a page about *Freies Dataset* was authorized solely by the phrase "über
