@@ -15,7 +15,7 @@ function Logo() {
 
 const GREETING_COUNT = 6;
 
-/** "moritz.schaefer" / "moritz@example.com" / "Moritz Schäfer" → "Moritz". */
+/** "erika.muster" / "erika@example.com" / "Erika Muster" → "Erika". */
 function firstNameOf(name?: string | null): string | null {
   const first = (name ?? '').split(/[._\-\s@]+/)[0];
   if (!first) return null;
