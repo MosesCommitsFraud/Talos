@@ -778,40 +778,34 @@ function AccountPanel() {
 
 /* ── Add Models (legacy "services") ── */
 
-function AddModelsPanel() {
-  const { t } = useTranslation();
-  const [url, setUrl] = useState('');
-  const [kind, setKind] = useState('llm');
-  const [apiKey, setApiKey] = useState('');
+/** What the model-endpoint sections share: the admin endpoint list, a status
+ *  line, and an action runner that reports and refreshes. */
+function useEndpointActions() {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const queryClient = useQueryClient();
   // The admin list, not /api/models: that one drops disabled endpoints, so
   // switching one off would make it vanish with no way to turn it back on.
   const { data: endpoints } = useQuery({ queryKey: ['adminModelEndpoints'], queryFn: fetchAdminModelEndpoints });
-  const [editingId, setEditingId] = useState<string | null>(null);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['models'] });
     void queryClient.invalidateQueries({ queryKey: ['adminModelEndpoints'] });
     // Pinned effort levels change what the composer's picker offers.
     void queryClient.invalidateQueries({ queryKey: ['reasoning-efforts'] });
   };
-
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setMsg(null);
     try { await fn(); setMsg({ text: ok, ok: true }); toastText(ok); refresh(); } catch (e) { setMsg({ text: (e as Error).message, ok: false }); }
   };
+  return { msg, setMsg, endpoints, refresh, run };
+}
 
-  // Deleting also resets every setting that points at this endpoint (default
-  // model, fallback chains, speech), so name those in the confirmation.
-  const removeEndpoint = async (e: AdminModelEndpoint) => {
-    const { dependents } = await fetchModelEndpointDependents(e.id).catch(() => ({ dependents: [] as string[] }));
-    const question = dependents.length
-      ? t('settings.models.deleteConfirmDeps', { name: e.name, deps: dependents.join(', ') })
-      : t('settings.models.deleteConfirm', { name: e.name });
-    if (!window.confirm(question)) return;
-    if (editingId === e.id) setEditingId(null);
-    await run(() => deleteModelEndpoint(e.id), t('settings.models.endpointDeleted'));
-  };
+/** Add an endpoint by URL, or find model servers on this machine without one. */
+export function AddEndpointSection() {
+  const { t } = useTranslation();
+  const [url, setUrl] = useState('');
+  const [kind, setKind] = useState('llm');
+  const [apiKey, setApiKey] = useState('');
+  const { msg, setMsg, endpoints, run } = useEndpointActions();
 
   // "Lokale suchen" finds model servers on this machine without any IP: the
   // backend scans the Docker host on every port (other containers included)
@@ -851,89 +845,110 @@ function AddModelsPanel() {
   };
 
   return (
-    <Page>
-      <Section title={t('settings.models.addEndpoint')} padded>
-        <div className="space-y-3">
-          <FormGrid>
-            <Field label={t('settings.models.baseUrl')} hint={t('settings.models.baseUrlHint')}>
-              <Input placeholder={t('settings.models.baseUrlPlaceholder')} value={url} onChange={(e) => setUrl(e.target.value)} />
-            </Field>
-            <Field label={t('settings.models.type')} hint={t('settings.models.typeHint')}>
-              <Select className="w-full" value={kind} onChange={setKind} options={[{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }]} />
-            </Field>
-            <Field label={t('settings.models.apiKeyOptional')} hint={t('settings.models.apiKeyHint')} className="@lg/form:col-span-2">
-              <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-            </Field>
-          </FormGrid>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={!url.trim()} onClick={() => void run(() => addModelEndpoint({ baseUrl: url, apiKey: apiKey || undefined, modelType: kind }), t('settings.models.endpointAdded'))}>
-              <PlusIcon /> {t('common.add')}
-            </Button>
-            <Button size="sm" variant="outline" disabled={!url.trim()} onClick={() => void run(() => testModelEndpoint(url, apiKey || undefined), t('settings.models.connectionOk'))}>
-              {t('common.test')}
-            </Button>
-            <Button size="sm" variant="outline" disabled={searching} onClick={() => void discover()}>
-              {searching ? t('settings.models.searching') : t('settings.models.discover')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => { setUrl('http://localhost:11434'); setKind('llm'); }}>
-              {t('settings.models.ollamaPreset')}
-            </Button>
-          </div>
-          {msg && <p className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>}
-          {found && (
-            <div className="space-y-1.5 pt-1">
-              <p className="text-xs text-muted-foreground">
-                {found.length ? t('settings.models.foundNew', { count: found.length }) : t('settings.models.foundNone')}
-              </p>
-              {found.map(({ base, item }) => {
-                const infos = item.model_info?.length ? item.model_info : item.models.map((id) => ({ id }) as DiscoveredModel);
-                const chatCapable = infos.some((m) => m.chat !== false);
-                return (
-                  <div key={base} className="flex items-start justify-between gap-2 rounded-lg border bg-background px-3 py-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-sm">{base}</span>
-                        {item.server && item.server !== 'unknown' && (
-                          <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
-                            <span className="uppercase tracking-wide">{item.server}</span>
-                            {item.version ? ` ${item.version.split('+')[0]}` : ''}
-                          </span>
-                        )}
-                        {item.own_host && (
-                          <span className="shrink-0 text-[11px] text-muted-foreground">{t('settings.models.found.ownHost')}</span>
-                        )}
-                      </div>
-                      {infos.map((m) => (
-                        <div key={m.id} className="truncate text-xs text-muted-foreground">
-                          <span className="text-foreground/80">{m.id}</span>
-                          {modelSummary(m) && <> · {modelSummary(m)}</>}
-                        </div>
-                      ))}
-                    </div>
-                    {chatCapable ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          void run(async () => {
-                            await addModelEndpoint({ baseUrl: base, modelType: 'llm' });
-                            setFound((cur) => (cur ?? []).filter((x) => x.base !== base));
-                          }, t('settings.models.endpointAdded'))
-                        }
-                      >
-                        <PlusIcon /> {t('common.add')}
-                      </Button>
-                    ) : (
-                      <span className="shrink-0 pt-1 text-[11px] text-muted-foreground">{t('settings.models.found.noChatModels')}</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+    <Section title={t('settings.models.addEndpoint')} padded>
+      <div className="space-y-3">
+        <FormGrid>
+          <Field label={t('settings.models.baseUrl')} hint={t('settings.models.baseUrlHint')}>
+            <Input placeholder={t('settings.models.baseUrlPlaceholder')} value={url} onChange={(e) => setUrl(e.target.value)} />
+          </Field>
+          <Field label={t('settings.models.type')} hint={t('settings.models.typeHint')}>
+            <Select className="w-full" value={kind} onChange={setKind} options={[{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }]} />
+          </Field>
+          <Field label={t('settings.models.apiKeyOptional')} hint={t('settings.models.apiKeyHint')} className="@lg/form:col-span-2">
+            <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+          </Field>
+        </FormGrid>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={!url.trim()} onClick={() => void run(() => addModelEndpoint({ baseUrl: url, apiKey: apiKey || undefined, modelType: kind }), t('settings.models.endpointAdded'))}>
+            <PlusIcon /> {t('common.add')}
+          </Button>
+          <Button size="sm" variant="outline" disabled={!url.trim()} onClick={() => void run(() => testModelEndpoint(url, apiKey || undefined), t('settings.models.connectionOk'))}>
+            {t('common.test')}
+          </Button>
+          <Button size="sm" variant="outline" disabled={searching} onClick={() => void discover()}>
+            {searching ? t('settings.models.searching') : t('settings.models.discover')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => { setUrl('http://localhost:11434'); setKind('llm'); }}>
+            {t('settings.models.ollamaPreset')}
+          </Button>
         </div>
-      </Section>
+        {msg && <p className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>}
+        {found && (
+          <div className="space-y-1.5 pt-1">
+            <p className="text-xs text-muted-foreground">
+              {found.length ? t('settings.models.foundNew', { count: found.length }) : t('settings.models.foundNone')}
+            </p>
+            {found.map(({ base, item }) => {
+              const infos = item.model_info?.length ? item.model_info : item.models.map((id) => ({ id }) as DiscoveredModel);
+              const chatCapable = infos.some((m) => m.chat !== false);
+              return (
+                <div key={base} className="flex items-start justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-sm">{base}</span>
+                      {item.server && item.server !== 'unknown' && (
+                        <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
+                          <span className="uppercase tracking-wide">{item.server}</span>
+                          {item.version ? ` ${item.version.split('+')[0]}` : ''}
+                        </span>
+                      )}
+                      {item.own_host && (
+                        <span className="shrink-0 text-[11px] text-muted-foreground">{t('settings.models.found.ownHost')}</span>
+                      )}
+                    </div>
+                    {infos.map((m) => (
+                      <div key={m.id} className="truncate text-xs text-muted-foreground">
+                        <span className="text-foreground/80">{m.id}</span>
+                        {modelSummary(m) && <> · {modelSummary(m)}</>}
+                      </div>
+                    ))}
+                  </div>
+                  {chatCapable ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void run(async () => {
+                          await addModelEndpoint({ baseUrl: base, modelType: 'llm' });
+                          setFound((cur) => (cur ?? []).filter((x) => x.base !== base));
+                        }, t('settings.models.endpointAdded'))
+                      }
+                    >
+                      <PlusIcon /> {t('common.add')}
+                    </Button>
+                  ) : (
+                    <span className="shrink-0 pt-1 text-[11px] text-muted-foreground">{t('settings.models.found.noChatModels')}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
 
+/** The configured endpoints: switch on/off, edit (capabilities included), delete. */
+export function ConfiguredEndpointsSection() {
+  const { t } = useTranslation();
+  const { msg, setMsg, endpoints, refresh, run } = useEndpointActions();
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Deleting also resets every setting that points at this endpoint (default
+  // model, fallback chains, speech), so name those in the confirmation.
+  const removeEndpoint = async (e: AdminModelEndpoint) => {
+    const { dependents } = await fetchModelEndpointDependents(e.id).catch(() => ({ dependents: [] as string[] }));
+    const question = dependents.length
+      ? t('settings.models.deleteConfirmDeps', { name: e.name, deps: dependents.join(', ') })
+      : t('settings.models.deleteConfirm', { name: e.name });
+    if (!window.confirm(question)) return;
+    if (editingId === e.id) setEditingId(null);
+    await run(() => deleteModelEndpoint(e.id), t('settings.models.endpointDeleted'));
+  };
+
+  return (
+    <>
       <Section title={t('settings.models.configured')} padded>
         <div className="space-y-1.5">
           {(endpoints ?? []).map((e) =>
@@ -963,9 +978,8 @@ function AddModelsPanel() {
           {(endpoints ?? []).length === 0 && <p className="text-xs text-muted-foreground">{t('settings.models.noEndpoints')}</p>}
         </div>
       </Section>
-
-      <ModelDisplayNamesSection />
-    </Page>
+      {msg && <p className={cn('px-1 text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>}
+    </>
   );
 }
 
@@ -1047,7 +1061,7 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
 
 /** Admin-set, global custom display names for models. Persisted in app
  *  settings (model_display_names), so it applies for every user. */
-function ModelDisplayNamesSection() {
+export function ModelDisplayNamesSection() {
   const { t } = useTranslation();
   const s = useSettingsDraft();
   const { data: endpoints } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
@@ -1980,12 +1994,12 @@ export function SettingsDialog({
   // available in the active scope) so menu entries land where they should.
   const [query, setQuery] = useState('');
   useEffect(() => {
-    if (open && (initialPanel === 'ai' || initialPanel === 'mcp')) {
+    if (open && (initialPanel === 'models' || initialPanel === 'ai' || initialPanel === 'mcp')) {
       // Asked for by name (search, deep link): that is the page, not a panel.
       useUi.getState().setView(initialPanel);
       onClose();
     } else if (open) {
-      setPanel(initialPanel ?? (scope === 'admin' ? 'models' : 'appearance'));
+      setPanel(initialPanel ?? (scope === 'admin' ? 'assistants' : 'appearance'));
       setQuery('');
     }
   }, [open, initialPanel, scope]);
@@ -2023,9 +2037,9 @@ export function SettingsDialog({
   // These two entries route to their dedicated workspaces instead of swapping
   // an in-dialog panel; everything else selects a panel as before.
   const navClick = (id: Panel) => {
-    if (id === 'ai' || id === 'mcp') {
-      // KI-Standards and the MCP endpoint are pages of their own now, like the
-      // knowledge bases.
+    if (id === 'models' || id === 'ai' || id === 'mcp') {
+      // Model endpoints, KI-Standards and the MCP endpoint are pages of their
+      // own now, like the knowledge bases.
       useUi.getState().setView(id);
       onClose();
     } else if (id === 'rag' && onOpenRag) {
@@ -2179,7 +2193,6 @@ export function SettingsDialog({
               {panel === 'account' && <AccountPanel />}
               {panel === 'usage' && <UsagePanel />}
               {panel === 'skills' && <SharedSkillsPanel />}
-              {panel === 'models' && <AddModelsPanel />}
               {panel === 'assistants' && <AssistantsPanel />}
               {panel === 'integrations' && <IntegrationsPanel onClose={onClose} />}
               {panel === 'web' && <WebPanel />}

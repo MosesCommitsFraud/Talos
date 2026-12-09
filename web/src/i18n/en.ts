@@ -2107,6 +2107,17 @@ const en = {
       enable2fa: 'Enable 2FA',
     },
     models: {
+      page: {
+        title: 'Models',
+        back: 'Back to chat',
+        nav: 'Sections',
+        defaultsLink: 'Set default models',
+        sections: {
+          endpoints: { label: 'Endpoints', hint: 'Configured model servers: switch on and off, edit, delete.' },
+          add: { label: 'Add', hint: 'By address, or search this machine automatically.' },
+          names: { label: 'Display names', hint: 'What the models are called in the picker.' },
+        },
+      },
       addEndpoint: 'Add endpoint',
       baseUrlPlaceholder: 'http://your-host:8000/v1',
       baseUrlHint: 'Address of an OpenAI-compatible server, usually ending in /v1.',

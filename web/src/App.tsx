@@ -14,6 +14,7 @@ import { RightDock } from './components/RightPanel';
 import { RagWorkspace } from './components/rag/RagWorkspace';
 import { AiWorkspace } from './components/ai/AiWorkspace';
 import { McpWorkspace } from './components/mcp/McpWorkspace';
+import { ModelsWorkspace } from './components/models/ModelsWorkspace';
 import { ProjectPage, ReadOnlyChatNotice } from './components/pages/ProjectPage';
 import { ProjectsWorkspace } from './components/pages/ProjectsWorkspace';
 import { ArtifactsWorkspace } from './components/pages/ArtifactsWorkspace';
@@ -114,7 +115,9 @@ export default function App() {
               }}
               onOpenTicketDialog={() => setTicketOpen(true)}
             />
-            {view === 'ai' ? (
+            {view === 'models' ? (
+              <ModelsWorkspace />
+            ) : view === 'ai' ? (
               <AiWorkspace />
             ) : view === 'mcp' ? (
               <McpWorkspace />

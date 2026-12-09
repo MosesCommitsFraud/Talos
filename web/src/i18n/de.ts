@@ -2114,6 +2114,17 @@ const de: typeof en = {
       enable2fa: '2FA aktivieren',
     },
     models: {
+      page: {
+        title: 'Modelle',
+        back: 'Zurück zum Chat',
+        nav: 'Bereiche',
+        defaultsLink: 'Standardmodelle festlegen',
+        sections: {
+          endpoints: { label: 'Endpunkte', hint: 'Eingerichtete Modellserver: ein- und ausschalten, bearbeiten, löschen.' },
+          add: { label: 'Hinzufügen', hint: 'Per Adresse oder automatisch auf diesem Rechner suchen.' },
+          names: { label: 'Anzeigenamen', hint: 'Wie die Modelle in der Auswahl heißen.' },
+        },
+      },
       addEndpoint: 'Endpunkt hinzufügen',
       baseUrlPlaceholder: 'http://your-host:8000/v1',
       baseUrlHint: 'Adresse eines OpenAI-kompatiblen Servers, in der Regel mit /v1 am Ende.',

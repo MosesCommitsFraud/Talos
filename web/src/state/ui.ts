@@ -10,10 +10,11 @@ import type { ArtifactSelection } from '@/api/types';
  *  admin support-ticket workspace (`#/tickets`), `memories` in the admin page for
  *  the model's notes on the databases (`#/memories`), `ai` in the admin page
  *  for the AI defaults (`#/ai/<section>`), `mcp` in the admin page for what
- *  this instance offers over its own MCP endpoint (`#/mcp/<section>`), and
+ *  this instance offers over its own MCP endpoint (`#/mcp/<section>`),
+ *  `models` in the admin page for the model endpoints (`#/models/<section>`), and
  *  `projects` / `artifacts`
  *  / `customize` in the three pages the sidebar's primary nav opens. */
-export type AppView = 'chat' | 'ai' | 'mcp' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring';
+export type AppView = 'chat' | 'models' | 'ai' | 'mcp' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring';
 
 export interface PreviewFile {
   sessionId: string;
@@ -38,7 +39,7 @@ function viewFromHash(): AppView {
   // (`#/rag/<id>`, `#/rag/global`) to deep-link one base, and all of them still
   // resolve to the `rag` view.
   const slug = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return slug === 'ai' || slug === 'mcp' || slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring'
+  return slug === 'models' || slug === 'ai' || slug === 'mcp' || slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring'
     ? slug
     : 'chat';
 }
