@@ -1,7 +1,7 @@
 """The question catalog: rows <-> dicts, and the test workbook as import/export format.
 
 The workbook ("Talos_Modelltest_….xlsx") has one sheet per category, "Fragen
-Allgemein", "Fragen SQL", "Fragen RAG", "Fragen Skills", "Fragen MCP-MAF".
+Allgemein", "Fragen SQL", "Fragen RAG", "Fragen Skills", "Fragen MCP".
 Each starts with a description in row 1, the headers in row 2 (the row whose
 column A says "Frage-ID"), a hint row, then one question per row. Columns A..J
 are the same on every sheet; the ones after J differ per category (reference
@@ -31,14 +31,21 @@ SHEETS = {
     "SQL": "Fragen SQL",
     "RAG": "Fragen RAG",
     "SKL": "Fragen Skills",
-    "MCP": "Fragen MCP-MAF",
+    "MCP": "Fragen MCP",
+}
+# Earlier names of a sheet or column, still read on import, so an older
+# workbook imports unchanged.
+SHEET_ALIASES = {"MCP": ("Fragen MCP-MAF",)}
+HEADER_ALIASES = {
+    "Ablauf in MACS / MAF": "Ablauf im aufrufenden Agenten",
+    "Modell des MAF-Agenten": "Modell des aufrufenden Agenten",
 }
 SHEET_DESCRIPTIONS = {
     "ALG": "Allgemeine Fragen von klein bis Deep Research.",
     "SQL": "SQL-Fragen gegen die angebundene Firmendatenbank. Setup: DB-Schalter an.",
     "RAG": "Fragen an die Wissensdatenbank. Setup: Wissen-Schalter an.",
     "SKL": "Skill-Fragen: mit und ohne den passenden Skill.",
-    "MCP": "Fragen mit MCP-Connectoren.",
+    "MCP": "Fragen, die ein externer Agent über den MCP-Server von Talos stellt.",
 }
 # Columns A..J of every question sheet, in order, and the field each fills.
 BASE_COLUMNS = [
@@ -65,10 +72,10 @@ EXTRA_COLUMNS = {
     ],
     "SKL": ["Erwarteter Skill", "Pflichtschritte (Checkliste)", "Erwartetes Ergebnis-Artefakt"],
     "MCP": [
-        "Ablauf in MACS / MAF",
+        "Ablauf im aufrufenden Agenten",
         "Erwartete Talos-Tools (optional)",
         "Token-Scope / Header",
-        "Modell des MAF-Agenten",
+        "Modell des aufrufenden Agenten",
     ],
 }
 FLAG_NAMES = ("rag", "db", "web", "deep_research")
@@ -310,8 +317,11 @@ def import_workbook(content: bytes) -> Tuple[List[Dict[str, Any]], List[str]]:
     questions: List[Dict[str, Any]] = []
     warnings: List[str] = []
     seen = set()
-    for category, sheet in SHEETS.items():
-        if sheet not in wb.sheetnames:
+    for category, name in SHEETS.items():
+        sheet = next(
+            (n for n in (name, *SHEET_ALIASES.get(category, ())) if n in wb.sheetnames), None
+        )
+        if sheet is None:
             continue
         ws = wb[sheet]
         header = _header_row(ws)
@@ -319,6 +329,7 @@ def import_workbook(content: bytes) -> Tuple[List[Dict[str, Any]], List[str]]:
             warnings.append(f"{sheet}: keine Kopfzeile mit „Frage-ID“ gefunden.")
             continue
         headers = [clean(ws.cell(header, c).value) for c in range(1, ws.max_column + 1)]
+        headers = [HEADER_ALIASES.get(h, h) for h in headers]
         order = 0
         for row in range(header + 2, ws.max_row + 1):
             values = {h: ws.cell(row, i + 1).value for i, h in enumerate(headers) if h}
@@ -387,7 +398,7 @@ def export_workbook(questions: List[Dict[str, Any]]) -> bytes:
         ws = wb.create_sheet(SHEETS.get(cat, f"Fragen {cat}")[:31])
         extras = list(EXTRA_COLUMNS.get(cat, []))
         for q in rows:
-            extras += [k for k in q.get("extra", {}) if k not in extras]
+            extras += [k for k in q.get("extra", {}) if HEADER_ALIASES.get(k, k) not in extras]
         headers = [title for title, _ in BASE_COLUMNS] + extras
         ws.cell(1, 1, SHEET_DESCRIPTIONS.get(cat, ""))
         for col, title in enumerate(headers, start=1):
@@ -410,8 +421,9 @@ def export_workbook(questions: List[Dict[str, Any]]) -> bytes:
             }
             for col, (_, field) in enumerate(BASE_COLUMNS, start=1):
                 _text_cell(ws, r, col, values[field])
+            extra = {HEADER_ALIASES.get(k, k): v for k, v in q.get("extra", {}).items()}
             for col, title in enumerate(extras, start=len(BASE_COLUMNS) + 1):
-                _text_cell(ws, r, col, q.get("extra", {}).get(title, ""))
+                _text_cell(ws, r, col, extra.get(title, ""))
         for col in range(1, len(headers) + 1):
             letter = openpyxl.utils.get_column_letter(col)
             ws.column_dimensions[letter].width = 60 if col in (4, 8) else 22

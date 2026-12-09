@@ -2310,7 +2310,7 @@ const en = {
     },
     mcp: {
       endpoint: 'Endpoint',
-      endpointHint: "{{brand}} serves its own tools as an MCP server — for Claude Desktop, MACS or any other agent. Callers authenticate with an API token, and a token's scopes (rag:read, skills:read, web:read, sql:read, sandbox:exec) decide which tool families it may see. What this instance hands out at all is set here.",
+      endpointHint: "{{brand}} serves its own tools as an MCP server — for Claude Desktop, Claude Code or any other agent. Callers authenticate with an API token, and a token's scopes (rag:read, skills:read, web:read, sql:read, sandbox:exec) decide which tool families it may see. What this instance hands out at all is set here.",
       web: 'Web search over MCP',
       sql: 'SQL Server over MCP',
       sqlEnabled: 'Expose sql_query',
@@ -2321,7 +2321,7 @@ const en = {
       sandboxEnabled: 'Expose the sandbox tool',
       sandboxEnabledHint: 'External clients run Python in the sandbox and get the files it creates back. Each MCP session runs under a sandbox account of its own, deleted with its files when the session ends or after 30 minutes idle. Off: sandbox is neither listed nor executed, even with the sandbox:exec token scope.',
       sqlDescription: 'Runs individual read-only SQL Server queries in the separate SQL sandbox. The client supplies query and optionally max_rows; results contain columns, rows and a truncation indicator.',
-      sqlConnectionHint: 'Requires a configured SQL sandbox and an API token with sql:read. MACS/MAF sends macs-sql-host, macs-sql-database, macs-sql-user and macs-sql-password as HTTP headers with every call. Credentials are not stored here.',
+      sqlConnectionHint: 'Requires a configured SQL sandbox and an API token with sql:read. The calling client sends host, database, user and password as HTTP headers with every call; their names are in the sql_query tool description (talos-sql-host etc. by default, changed by the branding profile or TALOS_MCP_SQL_HEADER_*). Credentials are not stored here.',
       webEnabled: 'Offer web_search and web_fetch',
       webEnabledHint: 'Off: external clients no longer see either tool, whatever their token scopes say. The in-browser agent is unaffected.',
       webInherit: 'Inherit from Web Access',
@@ -2637,7 +2637,7 @@ const en = {
         asrEnabled: 'Transcribe audio/video uploads so they become searchable. "Automatic" runs as soon as an ASR URL is set; without one, audio and video are rejected with a clear message. Supports Talos /transcribe endpoints and OpenAI/vLLM /v1/audio/transcriptions endpoints.',
         asrUrl: 'Transcription endpoint. Qwen ASR vLLM deployments use /v1/audio/transcriptions.',
         asrLanguage: '"auto" lets the model detect the language — best for code-switched audio (e.g. a German talk with English terms). Or pin a code/name (de, en, German…) to force one language.',
-        asrPrompt: 'Optional context to bias recognition toward your domain — product names, acronyms and English technical terms that appear in the audio (e.g. "macs, Report, E-Mailversand, Dashboard, Pivot"). Improves spelling of proper nouns and foreign words. Also used as the glossary for transcript cleanup.',
+        asrPrompt: 'Optional context to bias recognition toward your domain — product names, acronyms and English technical terms that appear in the audio (e.g. "SharePoint, Forecast, Pivot, Dashboard"). Improves spelling of proper nouns and foreign words. Also used as the glossary for transcript cleanup.',
         asrCorrect: 'Opt-in: after transcription, the ingest LLM fixes recognition errors and restores English technical terms the (German-biased) ASR mistranscribes, using the ASR context as a glossary. Reliable fix for code-switched audio, but adds one LLM call per chunk. Needs the Ingest LLM (Services tab) configured. Off by default.',
         videoFramesEnabled: 'Additionally index what is shown on screen in training videos. The vision model (Services tab) detects the shared-desktop area — webcam tiles of participants are cropped out before anything is stored — and scene changes become searchable keyframes with on-screen text, shown inline in chat answers. Needs ffmpeg and the Vision model URL; one vision call per kept keyframe. "Automatic" runs once transcription is active and a VLM URL is set; the keyframe cap per video still applies.',
         videoFramesInterval: 'How often a frame is sampled for scene detection, in seconds. Lower catches shorter-lived dialogs but samples more frames (default 8).',
@@ -2878,7 +2878,7 @@ const en = {
       notConfigured: 'Not set up',
     },
     overview: {
-      intro: '{{brand}} can offer its tools to other AI programs – for example Claude Desktop, Claude Code, MACS or your own agents. They connect over the Model Context Protocol (MCP) to the address below and can then search your knowledge bases, read skills or use the other tools offered here.',
+      intro: '{{brand}} can offer its tools to other AI programs – for example Claude Desktop, Claude Code or your own agents. They connect over the Model Context Protocol (MCP) to the address below and can then search your knowledge bases, read skills or use the other tools offered here.',
       steps: {
         offer: {
           title: 'Offer',
@@ -3310,7 +3310,7 @@ const en = {
       completeness: 'Completeness',
       hallucination: 'Hallucination',
       skill_followed: 'Skill',
-      maf_correct: 'MAF correct',
+      maf_correct: 'External agent correct',
       score: 'Score',
       note: 'Note',
     },

@@ -2317,7 +2317,7 @@ const de: typeof en = {
     },
     mcp: {
       endpoint: 'Endpunkt',
-      endpointHint: '{{brand}} stellt seine eigenen Werkzeuge als MCP-Server bereit — für Claude Desktop, MACS oder andere Agenten. Die Anmeldung läuft über einen API-Token; welche Werkzeugfamilien ein Token sehen darf, entscheiden dessen Scopes (rag:read, skills:read, web:read, sql:read, sandbox:exec). Was diese Instanz überhaupt herausgibt, steht hier.',
+      endpointHint: '{{brand}} stellt seine eigenen Werkzeuge als MCP-Server bereit — für Claude Desktop, Claude Code oder andere Agenten. Die Anmeldung läuft über einen API-Token; welche Werkzeugfamilien ein Token sehen darf, entscheiden dessen Scopes (rag:read, skills:read, web:read, sql:read, sandbox:exec). Was diese Instanz überhaupt herausgibt, steht hier.',
       web: 'Websuche über MCP',
       sql: 'SQL Server über MCP',
       sqlEnabled: 'sql_query bereitstellen',
@@ -2328,7 +2328,7 @@ const de: typeof en = {
       sandboxEnabled: 'Werkzeug sandbox bereitstellen',
       sandboxEnabledHint: 'Externe Clients führen Python in der Sandbox aus und bekommen die erzeugten Dateien zurück. Jede MCP-Session läuft unter einem eigenen Sandbox-Konto, das nach Session-Ende oder 30 Minuten Leerlauf samt Dateien gelöscht wird. Aus: sandbox wird weder aufgelistet noch ausgeführt, auch mit dem Token-Scope sandbox:exec.',
       sqlDescription: 'Führt einzelne lesende SQL-Server-Abfragen in der separaten SQL-Sandbox aus. Der Client übergibt query und optional max_rows; das Ergebnis enthält Spalten, Zeilen und einen Hinweis auf gekürzte Ergebnisse.',
-      sqlConnectionHint: 'Benötigt eine eingerichtete SQL-Sandbox und einen API-Token mit sql:read. MACS/MAF sendet macs-sql-host, macs-sql-database, macs-sql-user und macs-sql-password mit jedem Aufruf als HTTP-Header. Zugangsdaten werden hier nicht gespeichert.',
+      sqlConnectionHint: 'Benötigt eine eingerichtete SQL-Sandbox und einen API-Token mit sql:read. Der aufrufende Client sendet Host, Datenbank, Benutzer und Passwort mit jedem Aufruf als HTTP-Header; die Namen stehen in der Beschreibung des Tools sql_query (Standard talos-sql-host usw., anpassbar über das Branding-Profil oder TALOS_MCP_SQL_HEADER_*). Zugangsdaten werden hier nicht gespeichert.',
       webEnabled: 'web_search und web_fetch bereitstellen',
       webEnabledHint: 'Aus: externe Clients sehen die beiden Werkzeuge nicht mehr, unabhängig vom Token-Scope. Der Agent im Browser ist davon nicht betroffen.',
       webInherit: 'Einstellungen von „Internetzugriff" übernehmen',
@@ -2645,7 +2645,7 @@ const de: typeof en = {
         asrEnabled: 'Audio-/Video-Uploads transkribieren, damit sie durchsuchbar werden. „Automatisch“ läuft, sobald eine ASR-URL eingetragen ist; ohne sie werden Audio und Video mit einer klaren Meldung abgelehnt. Unterstützt Talos-/transcribe-Endpunkte und OpenAI/vLLM-/v1/audio/transcriptions-Endpunkte.',
         asrUrl: 'Transkriptions-Endpunkt. Qwen-ASR-vLLM-Deployments verwenden /v1/audio/transcriptions.',
         asrLanguage: '"auto" lässt das Modell die Sprache erkennen — am besten für gemischtsprachige Audios (z. B. deutscher Vortrag mit englischen Begriffen). Oder einen Code/Namen (de, en, German…) angeben, um eine Sprache zu erzwingen.',
-        asrPrompt: 'Optionaler Kontext, um die Erkennung auf deine Domäne zu lenken — Produktnamen, Abkürzungen und englische Fachbegriffe aus dem Audio (z. B. "macs, Report, E-Mailversand, Dashboard, Pivot"). Verbessert die Schreibung von Eigennamen und Fremdwörtern. Wird auch als Glossar für die Transkript-Bereinigung genutzt.',
+        asrPrompt: 'Optionaler Kontext, um die Erkennung auf deine Domäne zu lenken — Produktnamen, Abkürzungen und englische Fachbegriffe aus dem Audio (z. B. "SharePoint, Forecast, Pivot, Dashboard"). Verbessert die Schreibung von Eigennamen und Fremdwörtern. Wird auch als Glossar für die Transkript-Bereinigung genutzt.',
         asrCorrect: 'Optional: Nach der Transkription korrigiert das Ingest-LLM Erkennungsfehler und stellt englische Fachbegriffe wieder her, die die (deutsch-orientierte) ASR falsch transkribiert — mit dem ASR-Kontext als Glossar. Zuverlässig für gemischtsprachige Audios, aber ein LLM-Aufruf pro Chunk. Benötigt das konfigurierte Ingest-LLM (Tab „Dienste“). Standardmäßig aus.',
         videoFramesEnabled: 'Zusätzlich indexieren, was in Schulungsvideos am Bildschirm gezeigt wird. Das Vision-Modell (Tab „Dienste“) erkennt den geteilten Desktop-Bereich — Webcam-Kacheln der Teilnehmer werden vor dem Speichern weggeschnitten — und Szenenwechsel werden zu durchsuchbaren Keyframes mit Bildschirmtext, die in Chat-Antworten inline angezeigt werden. Benötigt ffmpeg und die Vision-Modell-URL; ein Vision-Aufruf pro behaltenem Keyframe. „Automatisch“ läuft, sobald Transkription aktiv und eine VLM-URL eingetragen ist; die Obergrenze an Keyframes pro Video gilt weiter.',
         videoFramesInterval: 'Wie oft ein Frame für die Szenenerkennung abgetastet wird, in Sekunden. Niedriger erfasst kurzlebige Dialoge, tastet aber mehr Frames ab (Standard 8).',
@@ -2885,7 +2885,7 @@ const de: typeof en = {
       notConfigured: 'Nicht eingerichtet',
     },
     overview: {
-      intro: '{{brand}} kann seine Werkzeuge anderen KI-Programmen anbieten – zum Beispiel Claude Desktop, Claude Code, MACS oder eigenen Agenten. Diese verbinden sich über das Model Context Protocol (MCP) mit der Adresse unten und können dann in deinen Wissensdatenbanken suchen, Skills lesen oder die anderen freigegebenen Werkzeuge nutzen.',
+      intro: '{{brand}} kann seine Werkzeuge anderen KI-Programmen anbieten – zum Beispiel Claude Desktop, Claude Code oder eigenen Agenten. Diese verbinden sich über das Model Context Protocol (MCP) mit der Adresse unten und können dann in deinen Wissensdatenbanken suchen, Skills lesen oder die anderen freigegebenen Werkzeuge nutzen.',
       steps: {
         offer: {
           title: 'Freigeben',
@@ -3317,7 +3317,7 @@ const de: typeof en = {
       completeness: 'Vollständigkeit',
       hallucination: 'Halluzination',
       skill_followed: 'Skill',
-      maf_correct: 'MAF korrekt',
+      maf_correct: 'Externer Agent korrekt',
       score: 'Note',
       note: 'Notiz',
     },

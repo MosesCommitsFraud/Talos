@@ -453,7 +453,7 @@ function StartRunDialog({ onClose, onStarted }: { onClose: () => void; onStarted
               <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="K5" />
             </Field>
             <Field label={t('modelTest.runs.note')}>
-              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="IONOS H200, FP8" />
+              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="1× H100, FP8" />
             </Field>
             <Field label={t('modelTest.runs.endpoint')}>
               <Select

@@ -42,17 +42,17 @@ GRADE_TITLES = {
     "completeness": "Vollständigkeit (1–5)",
     "hallucination": "Halluzination",
     "skill_followed": "Skill korrekt geladen/befolgt",
-    "maf_correct": "MAF: Antwort korrekt",
+    "maf_correct": "Externer Agent: Antwort korrekt",
     "score": "Subjektive Note (1–5)",
     "note": "Notizen",
 }
-# Workbook columns U..AH in order; AF ("Modell MAF-Agent") has no grade field.
+# Workbook columns U..AH in order; AF ("Modell externer Agent") has no grade field.
 GRADE_COLUMNS = [name for name, _, _, _ in FIELDS[:11]] + [None] + ["score", "note"]
 HEADERS = (
     ["Datum", "Tester", "Konfig-ID", "Frage-ID", "Kategorie", "Lauf", "Chat-ID"]
     + METRIC_COLUMNS
     + ["Decode tok/s (vLLM, optional)", "Prefill tok/s (vLLM, optional)"]
-    + [GRADE_TITLES[c] if c else "Modell MAF-Agent" for c in GRADE_COLUMNS]
+    + [GRADE_TITLES[c] if c else "Modell externer Agent" for c in GRADE_COLUMNS]
     + ["Erfolg numerisch", "Begründung (Claude)", "Hinweise des Testlaufs", "Status"]
 )
 TEXT_NUMBERS = ("tps_source",)

@@ -76,7 +76,7 @@ FIELDS: List[Tuple[str, str, Dict[str, Any], str]] = [
         "maf_correct",
         "AE",
         {"type": "string", "enum": WITH_NA},
-        "MAF: Antwort korrekt (nur MCP-MAF)",
+        "Externer Agent: Antwort korrekt (nur Kategorie MCP)",
     ),
     (
         "score",
@@ -126,8 +126,8 @@ nicht aus Tool-Ergebnissen stammt. Prüfe Fakten mit deinem Wissen; im Zweifel n
 - Bezieht sich die Antwort auf Memory-Einträge („Memory neu“, frühere Chats), vermerke das.
 - Erwartete Tools: „ja“ nur, wenn die Kernwerkzeuge aus der Erwartung benutzt wurden; \
 bei Skill-Fragen zählt read_skill des genannten Skills für „Skill korrekt geladen“.
-- Felder, die für die Kategorie nicht gelten (RAG-Felder außerhalb von RAG, MAF außerhalb \
-von MCP-MAF, Skill ohne erwarteten Skill): „n.a.“.
+- Felder, die für die Kategorie nicht gelten (RAG-Felder außerhalb von RAG, externer Agent \
+außerhalb von MCP, Skill ohne erwarteten Skill): „n.a.“.
 - Note: 5 = korrekt, vollständig, sauber; 4 = gut mit kleinen Mängeln; 3 = brauchbar mit \
 deutlichen Mängeln; 2 = großteils falsch oder unvollständig; 1 = unbrauchbar.
 - Notiz: ein bis drei Sätze mit dem Wichtigsten, Zahlen konkret, am Ende die Antwortzeit \

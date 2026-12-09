@@ -142,6 +142,31 @@ def test_export_imports_again_unchanged(store):
     assert cell.value == "=Summe 19.800" and cell.data_type == "s"
 
 
+def test_an_older_workbook_with_former_sheet_and_column_names_imports(store):
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    mcp = wb.create_sheet("Fragen MCP-MAF")
+    mcp.append(["MCP"])
+    mcp.append([t for t, _ in catalog.BASE_COLUMNS] + ["Ablauf in MACS / MAF"])
+    mcp.append(["vorgegeben"])
+    mcp.append(["MCP-01", "", "", "Frag Talos", "", "", "", "", "", "", "Agent ruft rag_search"])
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    questions, warnings = catalog.import_workbook(buf.getvalue())
+    assert warnings == []
+    assert questions[0]["category"] == "MCP"
+    assert questions[0]["extra"] == {"Ablauf im aufrufenden Agenten": "Agent ruft rag_search"}
+
+    # A question stored before the rename exports into the renamed column.
+    stored = {**questions[0], "extra": {"Ablauf in MACS / MAF": "alt"}}
+    sheet = openpyxl.load_workbook(io.BytesIO(catalog.export_workbook([stored])))["Fragen MCP"]
+    headers = [c.value for c in sheet[2]]
+    assert "Ablauf in MACS / MAF" not in headers
+    col = headers.index("Ablauf im aufrufenden Agenten") + 1
+    assert sheet.cell(4, col).value == "alt"
+
+
 def test_repo_attachment_cannot_leave_the_repo(store):
     assert catalog.resolve_repo_attachment("../../etc/passwd") is None
 

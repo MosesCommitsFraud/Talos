@@ -43,7 +43,7 @@ def db():
                 question_ids=["SKL-05"],
                 options={"runs": 1},
                 status="done",
-                started_by="moritz",
+                started_by="erika",
                 started_at=datetime(2026, 12, 4, 9),
                 assessment="## Kurzfazit\n=Gut",
                 setup_snapshot={"max_rounds": 0, "skills": {"pdf": False}},
@@ -93,7 +93,7 @@ def test_workbook_keeps_the_test_workbook_columns(db):
         and ws["I1"].value == "Antwortzeit [s]"
     )
     assert ws["U1"].value == "Schleife" and ws["W1"].value == "Aufgabe gelöst"
-    assert ws["AF1"].value == "Modell MAF-Agent" and ws["AH1"].value == "Notizen"
+    assert ws["AF1"].value == "Modell externer Agent" and ws["AH1"].value == "Notizen"
     assert ws["C2"].value == "K7" and ws["E2"].value == "SKL" and ws["I2"].value == 2.15
     assert ws["W2"].value == "ja" and ws["AG2"].value == 5 and ws["AI2"].value == 1.0
     assert ws["AH2"].value.startswith("=(") and ws["AH2"].data_type == "s"
@@ -108,7 +108,7 @@ def test_csv_for_german_excel(db):
         text = export.csv_text(s, "r1")
     header, row = text.splitlines()[:2]
     assert header.startswith("Datum;Tester;Konfig-ID;Frage-ID")
-    assert row.startswith("04.12.2026;moritz;K7;SKL-05;SKL;1;chat1;0,20;2,15")
+    assert row.startswith("04.12.2026;erika;K7;SKL-05;SKL;1;chat1;0,20;2,15")
 
 
 def test_filename_is_safe(db):

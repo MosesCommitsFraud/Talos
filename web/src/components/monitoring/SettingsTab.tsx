@@ -82,7 +82,7 @@ export function SettingsTab({ live, onRefreshed }: { live: Live | null; onRefres
             <Input value={draft.monitoring_docker_url} onChange={set('monitoring_docker_url')} placeholder="http://docker-proxy:2375" />
           </Field>
           <Field label={t('monitoring.settings.extra')} hint={t('monitoring.settings.extraHint')} className="@lg/form:col-span-2">
-            <Input value={draft.monitoring_extra_targets} onChange={set('monitoring_extra_targets')} placeholder="http://192.168.10.91:8005, http://gpu2:8000" />
+            <Input value={draft.monitoring_extra_targets} onChange={set('monitoring_extra_targets')} placeholder="http://gpu1:8005, http://gpu2:8000" />
           </Field>
         </FormGrid>
         <Button size="sm" className="mt-4" onClick={() => save.mutate()} disabled={save.isPending || !settings.data}>
