@@ -89,6 +89,9 @@ research_data/
 
 # Internal dev/review notes — not for public repo
 dev-docs/
+# Deployment-specific material of the maintainer's own installation (server
+# configs, model test catalog, internal reports). Never committed.
+internal/
 # Windows-port working docs (local only, not for public repo)
 docs/windows-port/
 

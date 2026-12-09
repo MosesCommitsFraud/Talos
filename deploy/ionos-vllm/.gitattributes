@@ -1,3 +1,0 @@
-# Everything here is copied as-is to Linux hosts (scp from a Windows checkout),
-# and docker-compose.yml embeds a shell script — keep LF on every platform.
-* text=auto eol=lf
