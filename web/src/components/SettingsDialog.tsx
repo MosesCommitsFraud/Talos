@@ -87,7 +87,6 @@ import {
   type SqlConfig,
 } from '@/api/client';
 import type { AssistantEndpoint } from '@/api/types';
-import type { GitRepoConfig } from '@/api/client';
 import { applyDensity, applyLang, applyTheme, usePrefs, type Density, type Lang, type LlmLang, type Theme, type Visibility } from '@/state/prefs';
 import { openRagBase, useUi } from '@/state/ui';
 import { LANGUAGES } from '@/i18n';
@@ -105,8 +104,6 @@ import { Segmented, useActiveBox } from './ui/segmented';
 import { toast, toastSaved, toastText } from './ui/toast';
 import { UsagePanel } from './settings/UsagePanel';
 import { McpServersPanel } from './settings/McpServersPanel';
-import { GitSyncSection } from './settings/GitSyncSection';
-import { ApiTokensSection } from './settings/ApiTokensSection';
 import { MemoryPanel } from './settings/MemoryPanel';
 import { ModelCapabilitiesSection, type CapabilityMap } from './settings/ModelCapabilitiesSection';
 import { effortName } from './EffortPicker';
@@ -1446,268 +1443,6 @@ function WebPanel() {
   );
 }
 
-/* ── MCP (Talos's own outward server at /mcp) ──
- * What an external client — Claude Desktop, MACS, another agent — reaches with
- * an API token. Separate from the Web panel above on purpose: same tools, but a
- * long-lived bearer token on someone else's machine is not the same trust level
- * as a logged-in browser session, so it gets its own domain policy.
- *
- * Skills and knowledge bases are NOT duplicated here. There is one library
- * (Settings → Skills) and one registry (Settings → RAG); this page only decides
- * which of them leaves the instance, and through which tools. */
-
-/** The tools each family can offer over /mcp. Mirrors RAG_TOOLS / WEB_TOOLS /
- *  SKILLS_TOOLS in src/mcp_settings.py — a name missing from one is
- *  unreachable, and a name here that the backend doesn't know is ignored. */
-const RAG_MCP_TOOLS = ['rag_query', 'rag_list_collections', 'rag_list_documents', 'rag_get_document'];
-const WEB_MCP_TOOLS = ['web_search', 'web_fetch'];
-const SKILLS_MCP_TOOLS = ['skills_list', 'skills_search', 'skills_get', 'skills_read_reference'];
-
-/** Namespaces a caller could ask for by name. Mirrors SCOPE_IDS in
- *  src/rag_scopes.py. `sql` reaches the mini RAGs of the databases. */
-const RAG_MCP_SCOPES = ['sql'];
-
-/** Tick-list over one family's tools. An unset setting means every tool, the
- *  same fallback src/mcp_settings.py applies to a pre-upgrade settings file. */
-function ToolRows({ s, k, tools }: { s: Draft; k: string; tools: string[] }) {
-  const { t } = useTranslation();
-  const on: string[] = Array.isArray(s.value(k)) ? (s.value(k) as string[]) : tools;
-  return (
-    <>
-      {tools.map((name) => (
-        <Row key={name} label={name} hint={t(`settings.mcp.toolHints.${name}`)}>
-          <Switch
-            checked={on.includes(name)}
-            onCheckedChange={(v) => s.setValue(k, v ? [...on, name] : on.filter((n) => n !== name))}
-          />
-        </Row>
-      ))}
-    </>
-  );
-}
-
-function McpPanel() {
-  const { t } = useTranslation();
-  const s = useSettingsDraft();
-  // Same query key the Skills panel uses, so the library is served from the
-  // react-query cache instead of being fetched a second time.
-  const { data: skillData } = useQuery({ queryKey: ['sharedSkills'], queryFn: fetchSharedSkills });
-  // Same key the RAG pages use, so the base list comes from the cache.
-  const { data: baseData } = useQuery({ queryKey: ['rag-bases'], queryFn: fetchRagBases });
-  if (!s.ready) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
-
-  const asText = (k: string) => {
-    const v = s.value(k);
-    return Array.isArray(v) ? v.join('\n') : String(v ?? '');
-  };
-  const setFromText = (k: string, text: string) =>
-    s.setValue(k, text.split('\n').map((l) => l.trim()).filter(Boolean));
-
-  const webOn = !!s.value('mcp_web_enabled');
-  const webInherit = !!s.value('mcp_web_inherit');
-  const skillsOn = !!s.value('mcp_skills_enabled');
-  const skillsInherit = !!s.value('mcp_skills_inherit');
-  const ragOn = !!s.value('mcp_rag_enabled');
-  const ragInherit = !!s.value('mcp_rag_inherit');
-
-  // Mini RAGs aren't reachable over MCP as bases; the scopes below open them.
-  const bases = (baseData?.bases ?? []).filter((b) => b.kind !== 'mini');
-  const ragAllowed: string[] = Array.isArray(s.value('mcp_rag_allowed'))
-    ? (s.value('mcp_rag_allowed') as string[])
-    : [];
-  const toggleBase = (id: string, on: boolean) =>
-    s.setValue('mcp_rag_allowed', on ? [...ragAllowed, id] : ragAllowed.filter((b) => b !== id));
-
-  const ragScopes: string[] = Array.isArray(s.value('mcp_rag_allowed_scopes'))
-    ? (s.value('mcp_rag_allowed_scopes') as string[])
-    : [];
-
-  // Library skills that are switched on for the agent — the only ones worth
-  // offering here, since a disabled skill never reaches any caller.
-  const library = (skillData?.skills ?? []).filter((sk) => sk.enabled);
-  const allowed: string[] = Array.isArray(s.value('mcp_skills_allowed'))
-    ? (s.value('mcp_skills_allowed') as string[])
-    : [];
-  const isAllowed = (name: string) => allowed.some((n) => n.toLowerCase() === name.toLowerCase());
-  const toggleSkill = (name: string, on: boolean) =>
-    s.setValue(
-      'mcp_skills_allowed',
-      on ? [...allowed, name] : allowed.filter((n) => n.toLowerCase() !== name.toLowerCase()),
-    );
-
-  return (
-    <Page>
-      <Section title={t('settings.mcp.endpoint')} padded>
-        <code className="mt-2 block w-fit rounded border bg-muted/40 px-2 py-1 font-mono text-[13px]">
-          POST {window.location.origin}/mcp
-        </code>
-      </Section>
-
-      <Section title={t('settings.mcp.sql')}>
-        <BoolRow s={s} k="mcp_sql_enabled" label={t('settings.mcp.sqlEnabled')} hint={t('settings.mcp.sqlEnabledHint')} />
-        {!!s.value('mcp_sql_enabled') && (
-          <TextRow s={s} k="mcp_sql_dns_search" label={t('settings.mcp.sqlDnsSearch')} hint={t('settings.mcp.sqlDnsSearchHint')} placeholder="corp.example" width="w-72" />
-        )}
-      </Section>
-
-      <Section title={t('settings.mcp.sandbox')}>
-        <BoolRow s={s} k="mcp_sandbox_enabled" label={t('settings.mcp.sandboxEnabled')} hint={t('settings.mcp.sandboxEnabledHint')} />
-      </Section>
-
-      <Section title={t('settings.mcp.web')}>
-        <BoolRow s={s} k="mcp_web_enabled" label={t('settings.mcp.webEnabled')} hint={t('settings.mcp.webEnabledHint')} />
-        {webOn && (
-          <BoolRow s={s} k="mcp_web_inherit" label={t('settings.mcp.webInherit')} hint={t('settings.mcp.webInheritHint')} />
-        )}
-        {webOn && !webInherit && (
-          <>
-            <TextRow s={s} k="mcp_web_searxng_url" label={t('settings.mcp.searxng')} hint={t('settings.mcp.searxngHint')} placeholder="http://searxng:8080" width="w-72" />
-            <TextRow s={s} k="mcp_web_max_results" label={t('settings.mcp.maxResults')} hint={t('settings.mcp.maxResultsHint')} type="number" width="w-24" />
-            <TextRow s={s} k="mcp_web_max_fetch_chars" label={t('settings.mcp.maxChars')} hint={t('settings.mcp.maxCharsHint')} type="number" width="w-28" />
-          </>
-        )}
-        {webOn && (
-          <Row label={t('settings.mcp.safesearch')} hint={t('settings.mcp.safesearchHint')}>
-            <Select
-              className="w-40"
-              value={String(s.value('mcp_web_safesearch') ?? 0)}
-              onChange={(v) => s.setValue('mcp_web_safesearch', Number(v))}
-              options={[
-                { value: '0', label: t('settings.mcp.safesearchOff') },
-                { value: '1', label: t('settings.mcp.safesearchModerate') },
-                { value: '2', label: t('settings.mcp.safesearchStrict') },
-              ]}
-            />
-          </Row>
-        )}
-      </Section>
-
-      {webOn && (
-        <Section title={t('settings.mcp.webTools')}>
-          <ToolRows s={s} k="mcp_web_tools" tools={WEB_MCP_TOOLS} />
-        </Section>
-      )}
-
-      {webOn && !webInherit && (
-        <>
-          <Section title={t('settings.mcp.allowlist')} padded>
-            <Textarea
-              className="min-h-[110px] font-mono text-[13px]"
-              placeholder={'wikipedia.org\ndocs.python.org'}
-              value={asText('mcp_web_domain_allowlist')}
-              onChange={(e) => setFromText('mcp_web_domain_allowlist', e.target.value)}
-            />
-          </Section>
-          <Section title={t('settings.mcp.blocklist')} padded>
-            <Textarea
-              className="min-h-[110px] font-mono text-[13px]"
-              placeholder={'facebook.com\npastebin.com'}
-              value={asText('mcp_web_domain_blocklist')}
-              onChange={(e) => setFromText('mcp_web_domain_blocklist', e.target.value)}
-            />
-          </Section>
-        </>
-      )}
-
-      <Section
-        title={t('settings.mcp.rag')}
-        action={ragOn && !ragInherit && bases.length > 0 ? (
-          <Button size="sm" variant="ghost" onClick={() => s.setValue('mcp_rag_allowed', bases.map((b) => b.id))}>
-            {t('settings.mcp.skillsSelectAll')}
-          </Button>
-        ) : undefined}
-      >
-        <BoolRow s={s} k="mcp_rag_enabled" label={t('settings.mcp.ragEnabled')} hint={t('settings.mcp.ragEnabledHint')} />
-        {ragOn && (
-          <>
-            <BoolRow s={s} k="mcp_rag_inherit" label={t('settings.mcp.ragInherit')} hint={t('settings.mcp.ragInheritHint')} />
-            {!ragInherit && (
-              bases.length === 0 ? (
-                <Row label={t('settings.mcp.ragEmpty')} />
-              ) : (
-                bases.map((b) => (
-                  <Row key={b.id} label={b.name || b.id} hint={b.description || b.id}>
-                    <Switch checked={ragAllowed.includes(b.id)} onCheckedChange={(v) => toggleBase(b.id, v)} />
-                  </Row>
-                ))
-              )
-            )}
-            <TextRow s={s} k="mcp_rag_max_results" label={t('settings.mcp.ragMaxResults')} hint={t('settings.mcp.ragMaxResultsHint')} type="number" width="w-24" />
-          </>
-        )}
-      </Section>
-
-      {ragOn && (
-        <Section title={t('settings.mcp.ragTools')}>
-          <ToolRows s={s} k="mcp_rag_tools" tools={RAG_MCP_TOOLS} />
-          {RAG_MCP_SCOPES.map((id) => (
-            <Row key={id} label={t(`settings.mcp.ragScopes.${id}`)} hint={t('settings.mcp.ragScopesHint')}>
-              <Switch
-                checked={ragScopes.includes(id)}
-                onCheckedChange={(v) =>
-                  s.setValue(
-                    'mcp_rag_allowed_scopes',
-                    v ? [...ragScopes, id] : ragScopes.filter((x) => x !== id),
-                  )
-                }
-              />
-            </Row>
-          ))}
-        </Section>
-      )}
-
-      <GitSyncSection
-        repos={Array.isArray(s.value('rag_git_repos')) ? (s.value('rag_git_repos') as GitRepoConfig[]) : []}
-        bases={baseData?.bases ?? []}
-        dirty={s.dirty}
-        onChange={(repos) => s.setValue('rag_git_repos', repos)}
-      >
-        <BoolRow s={s} k="mcp_update_rag_open" label={t('settings.mcp.git.openOnLan')} />
-      </GitSyncSection>
-
-      <ApiTokensSection />
-
-      <Section
-        title={t('settings.mcp.skills')}
-        action={skillsOn && !skillsInherit && library.length > 0 ? (
-          <Button size="sm" variant="ghost" onClick={() => s.setValue('mcp_skills_allowed', library.map((sk) => sk.name))}>
-            {t('settings.mcp.skillsSelectAll')}
-          </Button>
-        ) : undefined}
-      >
-        <BoolRow s={s} k="mcp_skills_enabled" label={t('settings.mcp.skillsEnabled')} hint={t('settings.mcp.skillsEnabledHint')} />
-        {skillsOn && (
-          <BoolRow s={s} k="mcp_skills_inherit" label={t('settings.mcp.skillsInherit')} hint={t('settings.mcp.skillsInheritHint')} />
-        )}
-        {skillsOn && !skillsInherit && (
-          library.length === 0 ? (
-            <Row label={t('settings.mcp.skillsEmpty')} />
-          ) : (
-            library.map((sk) => (
-              <Row key={sk.name} label={sk.name} hint={sk.description}>
-                <Switch checked={isAllowed(sk.name)} onCheckedChange={(v) => toggleSkill(sk.name, v)} />
-              </Row>
-            ))
-          )
-        )}
-      </Section>
-
-      {skillsOn && (
-        <Section title={t('settings.mcp.skillsTools')}>
-          <ToolRows s={s} k="mcp_skills_tools" tools={SKILLS_MCP_TOOLS} />
-          <BoolRow s={s} k="mcp_skills_per_skill_tools" label={t('settings.mcp.perSkillTools')} hint={t('settings.mcp.perSkillToolsHint')} />
-        </Section>
-      )}
-
-      <Section title={t('settings.mcp.limits')}>
-        <TextRow s={s} k="mcp_rate_limit_per_minute" label={t('settings.mcp.rateLimit')} hint={t('settings.mcp.rateLimitHint')} type="number" width="w-24" />
-      </Section>
-
-      <SaveBar dirty={s.dirty} saving={s.save.isPending} error={s.save.isError ? (s.save.error as Error).message : undefined} onSave={() => s.save.mutate()} />
-    </Page>
-  );
-}
-
 /* ── Agent Tools (built-in tool toggles, grouped by category like legacy) ── */
 
 /** Category + approximate context cost per tool. Display name & description
@@ -2245,9 +1980,9 @@ export function SettingsDialog({
   // available in the active scope) so menu entries land where they should.
   const [query, setQuery] = useState('');
   useEffect(() => {
-    if (open && initialPanel === 'ai') {
+    if (open && (initialPanel === 'ai' || initialPanel === 'mcp')) {
       // Asked for by name (search, deep link): that is the page, not a panel.
-      useUi.getState().setView('ai');
+      useUi.getState().setView(initialPanel);
       onClose();
     } else if (open) {
       setPanel(initialPanel ?? (scope === 'admin' ? 'models' : 'appearance'));
@@ -2288,9 +2023,10 @@ export function SettingsDialog({
   // These two entries route to their dedicated workspaces instead of swapping
   // an in-dialog panel; everything else selects a panel as before.
   const navClick = (id: Panel) => {
-    if (id === 'ai') {
-      // KI-Standards is a page of its own now, like the knowledge bases.
-      useUi.getState().setView('ai');
+    if (id === 'ai' || id === 'mcp') {
+      // KI-Standards and the MCP endpoint are pages of their own now, like the
+      // knowledge bases.
+      useUi.getState().setView(id);
       onClose();
     } else if (id === 'rag' && onOpenRag) {
       onOpenRag();
@@ -2447,7 +2183,6 @@ export function SettingsDialog({
               {panel === 'assistants' && <AssistantsPanel />}
               {panel === 'integrations' && <IntegrationsPanel onClose={onClose} />}
               {panel === 'web' && <WebPanel />}
-              {panel === 'mcp' && <McpPanel />}
               {panel === 'mcpServers' && <McpServersPanel />}
               {panel === 'tools' && <ToolsPanel />}
               {panel === 'sandboxes' && <SandboxesPanel />}

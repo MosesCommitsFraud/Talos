@@ -13,6 +13,7 @@ import { HelpDialog } from './components/HelpDialog';
 import { RightDock } from './components/RightPanel';
 import { RagWorkspace } from './components/rag/RagWorkspace';
 import { AiWorkspace } from './components/ai/AiWorkspace';
+import { McpWorkspace } from './components/mcp/McpWorkspace';
 import { ProjectPage, ReadOnlyChatNotice } from './components/pages/ProjectPage';
 import { ProjectsWorkspace } from './components/pages/ProjectsWorkspace';
 import { ArtifactsWorkspace } from './components/pages/ArtifactsWorkspace';
@@ -115,6 +116,8 @@ export default function App() {
             />
             {view === 'ai' ? (
               <AiWorkspace />
+            ) : view === 'mcp' ? (
+              <McpWorkspace />
             ) : view === 'rag' ? (
               <RagWorkspace />
             ) : view === 'users' ? (
