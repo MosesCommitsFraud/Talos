@@ -8,6 +8,8 @@ from urllib.parse import quote
 
 import httpx
 
+from core.branding import get_brand
+
 SANDBOX_URL = os.getenv("TALOS_SANDBOX_URL", "http://talos-sandbox:7800").rstrip("/")
 # Timeout for quick control-plane calls (file ops, ensure, etc.). Code execution
 # is NOT bounded by this — see exec_in_sandbox, which uses no read timeout so a
@@ -17,7 +19,14 @@ SANDBOX_TIMEOUT = float(os.getenv("TALOS_SANDBOX_EXEC_TIMEOUT_SECONDS", "180"))
 # Shared-secret header sent on every sandbox call (matches the daemon's
 # TALOS_SANDBOX_KEY). Empty when unset → no header, daemon auth disabled.
 _SANDBOX_KEY = os.getenv("TALOS_SANDBOX_KEY", "").strip()
-_SANDBOX_HEADERS = {"X-Talos-Sandbox-Key": _SANDBOX_KEY} if _SANDBOX_KEY else {}
+# The branding profile's dashboard theme rides along on every call, so
+# talos_dash.py in the sandbox draws dashboards in this deployment's look
+# (sandbox/sandboxd.py _note_dashboard_theme).
+_THEME_HEADERS = {"X-Talos-Dashboard-Theme": get_brand().dashboard_theme}
+_SANDBOX_HEADERS = {
+    **_THEME_HEADERS,
+    **({"X-Talos-Sandbox-Key": _SANDBOX_KEY} if _SANDBOX_KEY else {}),
+}
 
 
 # One sandbox container per sandbox account (a user, a project, an MCP session),
@@ -104,7 +113,9 @@ def _cached(account: str) -> tuple[str, dict[str, str]] | None:
 
 def _remember(account: str, data: dict[str, Any]) -> tuple[str, dict[str, str]]:
     base = str(data["url"]).rstrip("/")
-    headers = {"X-Talos-Sandbox-Key": str(data["key"])} if data.get("key") else {}
+    headers = {**_THEME_HEADERS}
+    if data.get("key"):
+        headers["X-Talos-Sandbox-Key"] = str(data["key"])
     _resolved[account] = (time.monotonic(), base, headers)
     return base, headers
 

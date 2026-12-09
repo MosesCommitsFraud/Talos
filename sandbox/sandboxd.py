@@ -67,7 +67,21 @@ async def _require_sandbox_key(request: Request, call_next):
         if request.headers.get("x-talos-sandbox-key", "") != SANDBOX_KEY:
             from fastapi.responses import JSONResponse
             return JSONResponse({"detail": "unauthorized"}, status_code=401)
+    _note_dashboard_theme(request.headers.get("x-talos-dashboard-theme", ""))
     return await call_next(request)
+
+
+_THEME_NAME = re.compile(r"[a-z0-9_-]{1,40}")
+
+
+def _note_dashboard_theme(theme: str) -> None:
+    """The app names its branding profile's dashboard theme on every call
+    (src/sandbox_client.py). It goes into this daemon's environment, so every
+    process started afterwards (and through _user_env, every workspace's code)
+    sees it as TALOS_DASHBOARD_THEME — talos_dash.active_brand reads it."""
+    theme = theme.strip().lower()
+    if _THEME_NAME.fullmatch(theme) and os.environ.get("TALOS_DASHBOARD_THEME") != theme:
+        os.environ["TALOS_DASHBOARD_THEME"] = theme
 
 
 # Environment variables the daemon needs and code in a workspace must never see.

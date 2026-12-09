@@ -129,7 +129,7 @@ class DashboardTests(unittest.TestCase):
             )
             self.assertTrue(render.call_args.kwargs["download_png"])
             self.assertEqual(render.call_args.kwargs["layout_html"], story)
-            self.assertEqual(render.call_args.kwargs["brand"], "macs")
+            self.assertEqual(render.call_args.kwargs["brand"], "talos")
 
     def test_composed_pages_skip_legacy_layout_css(self):
         self.assertIn(".kpi{", td._css())
@@ -146,11 +146,38 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("--td-brand", td._css())
         logo = td.brand_logo("macs")
         self.assertTrue(logo.startswith('<svg class="brand-logo"'))
-        self.assertIn("macs-logo-accent", logo)
+        self.assertIn("brand-logo-accent", logo)
         with self.assertRaisesRegex(ValueError, "needs a brand"):
             td.render("Logo", [], layout_html="{{brand:logo}}", css="x{}")
         with self.assertRaisesRegex(ValueError, "Unknown brand"):
             td.render("Logo", [], brand="acme")
+
+    def test_neutral_theme_has_no_font_file_and_its_own_logo(self):
+        css = td._css("talos")
+        self.assertNotIn("@font-face", css)
+        self.assertIn("--td-brand:talos", css)
+        self.assertIn("--brand-blue:#2a78d6", css)
+        self.assertIn('aria-label="Talos"', td.brand_logo("talos"))
+        # Every page role a composition may use exists in every theme.
+        for name, spec in td.BRANDS.items():
+            for mode in ("light", "dark"):
+                self.assertEqual(
+                    set(spec["page"][mode]), set(td.BRANDS["macs"]["page"]["light"]), (name, mode)
+                )
+
+    def test_active_brand_follows_the_deployment(self):
+        cases = [
+            ({}, "talos"),
+            ({"TALOS_BRAND": "macs"}, "macs"),
+            ({"TALOS_DASHBOARD_THEME": "MACS"}, "macs"),
+            # A profile without a dashboard theme (brand.json) gets the neutral one.
+            ({"TALOS_DASHBOARD_THEME": "acme", "TALOS_BRAND": "acme"}, "talos"),
+            ({"TALOS_DASHBOARD_THEME": "talos", "TALOS_BRAND": "macs"}, "talos"),
+        ]
+        for env, expected in cases:
+            with self.subTest(env=env), patch.dict(td.os.environ, env, clear=True):
+                self.assertEqual(td.active_brand(), expected)
+                self.assertIn(f'aria-label="{expected}"', td.brand_logo().replace("Talos", "talos"))
 
     def test_index_covers_all_sources_and_dependency_hints(self):
         with tempfile.TemporaryDirectory() as tmp:

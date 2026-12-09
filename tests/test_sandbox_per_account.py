@@ -338,7 +338,7 @@ def test_an_account_resolves_to_its_own_sandbox_and_key(client_mod):
     sc, asked = client_mod
     base, headers = sc.sandbox_for("anna")
     assert base == "http://sbx-anna:7800"
-    assert headers == {"X-Talos-Sandbox-Key": "k-anna"}
+    assert headers == {"X-Talos-Sandbox-Key": "k-anna", **sc._THEME_HEADERS}
     assert asked[0].headers["X-Talos-Sandbox-Manager-Key"] == "secret"
     sc.sandbox_for("anna")
     assert len(asked) == 1  # cached
@@ -355,7 +355,7 @@ def test_a_project_chat_goes_to_the_projects_sandbox(client_mod, monkeypatch):
     url, headers = asyncio.run(sc._workspace("anna", "chat-p"))
     ref = projects.workspace_ref("p1")
     assert url.startswith(f"http://sbx-{ref}:7800/users/")
-    assert headers == {"X-Talos-Sandbox-Key": f"k-{ref}"}
+    assert headers == {"X-Talos-Sandbox-Key": f"k-{ref}", **sc._THEME_HEADERS}
     url, _ = asyncio.run(sc._workspace("anna", "chat-1"))
     assert url == "http://sbx-anna:7800/users/anna/workspaces/chat-1"
 
@@ -415,3 +415,28 @@ def test_unpack_can_leave_existing_files_alone(sandboxd):
     assert module.unpack_route("project", "workspace", req)["exit_code"] == 0
     assert (workspace / "bericht.md").read_text(encoding="utf-8") == "from the project"
     assert (workspace / "daten.csv").read_text(encoding="utf-8") == "a,b"
+
+
+def test_every_sandbox_call_names_the_dashboard_theme():
+    from core.branding import get_brand
+    from src import sandbox_client
+
+    theme = get_brand().dashboard_theme
+    assert sandbox_client._SANDBOX_HEADERS["X-Talos-Dashboard-Theme"] == theme
+    assert sandbox_client._remember("x", {"url": "http://sbx:7800"})[1] == {
+        "X-Talos-Dashboard-Theme": theme
+    }
+
+
+def test_the_daemon_hands_the_theme_to_workspace_code(monkeypatch):
+    from sandbox import sandboxd
+
+    # setenv first, so monkeypatch puts the variable back as it was afterwards.
+    monkeypatch.setenv("TALOS_DASHBOARD_THEME", "x")
+    monkeypatch.delenv("TALOS_DASHBOARD_THEME")
+    sandboxd._note_dashboard_theme("not a theme!")
+    assert "TALOS_DASHBOARD_THEME" not in sandboxd._user_env()
+    sandboxd._note_dashboard_theme("MACS")
+    assert sandboxd._user_env()["TALOS_DASHBOARD_THEME"] == "macs"
+    sandboxd._note_dashboard_theme("")  # a caller without the header changes nothing
+    assert sandboxd._user_env()["TALOS_DASHBOARD_THEME"] == "macs"

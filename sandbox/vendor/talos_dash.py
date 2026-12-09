@@ -45,6 +45,7 @@ import base64
 import json
 import html as html_lib
 import math
+import os
 import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -148,16 +149,39 @@ _TOKENS = {
 # --------------------------------------------------------------------------
 # Brand
 # --------------------------------------------------------------------------
-# A brand replaces the neutral tokens with a company's identity: colours taken
-# from its corporate slides, its typeface embedded as a data URI (the preview
-# CSP allows `font-src data:`) and its logo, placed in a composition with
-# `{{brand:logo}}`. Series order leads with the brand hues, then one warm
-# contrast hue so a highlighted category never has to borrow a status colour.
+# A brand (theme) replaces the neutral tokens with an identity: colours, a
+# typeface embedded as a data URI (the preview CSP allows `font-src data:`) or
+# the system stack, and a logo placed in a composition with `{{brand:logo}}`.
+# Series order leads with the brand hues, then one warm contrast hue so a
+# highlighted category never has to borrow a status colour. Each theme's files
+# live in brand/<theme>/.
+#
+# Composed pages use the deployment's theme (active_brand): the app sends its
+# branding profile (TALOS_BRAND, brand.json "dashboard_theme") to the sandbox,
+# which passes it on as TALOS_DASHBOARD_THEME. A profile without a theme here
+# gets "talos".
 BRAND_DIR = Path(__file__).with_name("brand")
 BRANDS = {
+    "talos": {
+        "font": None,
+        "logo": "talos/logo.svg",
+        "tokens": _TOKENS,
+        "page": {
+            "light": {"bg": "#f9f9f7", "card": "#fcfcfb", "fg": "#0b0b0b", "muted": "#52514e",
+                      "line": "#e1e0d9", "up": "#006300", "down": "#d03b3b",
+                      "brand-blue": "#2a78d6", "brand-petrol": "#184f95", "brand-deep": "#184f95",
+                      "brand-tint": "#e8f1fc", "brand-grey": "#f1f0ec", "brand-rule": "#c3c2b7",
+                      "logo-ink": "#0b0b0b", "logo-accent": "#2a78d6"},
+            "dark": {"bg": "#0d0d0d", "card": "#1a1a19", "fg": "#ffffff", "muted": "#c3c2b7",
+                     "line": "#2c2c2a", "up": "#0ca30c", "down": "#e66767",
+                     "brand-blue": "#3987e5", "brand-petrol": "#104281", "brand-deep": "#9ec5f4",
+                     "brand-tint": "#102a4a", "brand-grey": "#1f1f1d", "brand-rule": "#383835",
+                     "logo-ink": "#ffffff", "logo-accent": "#3987e5"},
+        },
+    },
     "macs": {
-        "font": ("Encode Sans", "encode-sans-latin-wght.woff2"),
-        "logo": "macs-logo.svg",
+        "font": ("Encode Sans", "macs/encode-sans-latin-wght.woff2"),
+        "logo": "macs/logo.svg",
         "tokens": {
             "light": {
                 "s": ["#0785c0", "#2b4553", "#86bfe0", "#d9822b",
@@ -195,8 +219,25 @@ BRANDS = {
 }
 
 
-def brand_logo(brand: str = "macs") -> str:
-    """Inline SVG logo for a brand; size it with CSS on `.brand-logo`."""
+def active_brand() -> str:
+    """The deployment's dashboard theme: TALOS_DASHBOARD_THEME (set by the
+    sandbox from the app's branding profile) or TALOS_BRAND, if a theme of that
+    name exists, else the neutral "talos"."""
+    for var in ("TALOS_DASHBOARD_THEME", "TALOS_BRAND"):
+        name = (os.environ.get(var) or "").strip().lower()
+        if name in BRANDS:
+            return name
+    return "talos"
+
+
+def _resolve_brand(brand: str | None) -> str | None:
+    return active_brand() if brand == "auto" else brand
+
+
+def brand_logo(brand: str = "auto") -> str:
+    """Inline SVG logo for a brand ("auto" = the deployment's); size it with CSS
+    on `.brand-logo`."""
+    brand = _resolve_brand(brand)
     if brand not in BRANDS:
         raise ValueError(f"Unknown brand {brand!r}; use {list(BRANDS)}")
     svg = (BRAND_DIR / BRANDS[brand]["logo"]).read_text(encoding="utf-8")
@@ -1063,8 +1104,8 @@ def _css(brand: str | None = None, legacy: bool = True) -> str:
     if spec:
         light_page, dark_page = (";".join(f"--{k}:{v}" for k, v in spec["page"][m].items())
                                  for m in ("light", "dark"))
-        family, font_file = spec["font"]
-        stack = f'"{family}",system-ui,"Segoe UI",sans-serif'
+        family, font_file = spec["font"] or (None, None)
+        stack = (f'"{family}",' if family else "") + 'system-ui,"Segoe UI",Roboto,sans-serif'
         light_page += f";--td-brand:{brand};--td-font:{stack}"
     else:
         light_page = "--bg:#f9f9f7;--card:#fcfcfb;--fg:#0b0b0b;--muted:#52514e;--line:#e1e0d9;--up:#006300;--down:#d03b3b"
@@ -1075,9 +1116,11 @@ def _css(brand: str | None = None, legacy: bool = True) -> str:
            .replace("__LIGHT__", light_page + ";--radius:14px;" + block("light"))
            .replace("__DARK__", dark_page + ";" + block("dark")))
     if spec:
-        font = base64.b64encode((BRAND_DIR / font_file).read_bytes()).decode("ascii")
-        out = (f'@font-face{{font-family:"{family}";font-weight:100 900;font-display:block;'
-               f'src:url(data:font/woff2;base64,{font}) format("woff2")}}\n' + out
+        if font_file:
+            font = base64.b64encode((BRAND_DIR / font_file).read_bytes()).decode("ascii")
+            out = (f'@font-face{{font-family:"{family}";font-weight:100 900;font-display:block;'
+                   f'src:url(data:font/woff2;base64,{font}) format("woff2")}}\n' + out)
+        out = (out
                + "body,#td-artboard{font-family:var(--td-font)}"
                # Readable defaults: body copy 14px/400, emphasis 600. Very thin
                # or heavy cuts of a variable font smear on screens and in PNGs.
@@ -1087,8 +1130,8 @@ def _css(brand: str | None = None, legacy: bool = True) -> str:
                # ECharts writes tooltip values inline at weight 900.
                "#td-artboard .chart [style*='font-weight:900']{font-weight:600!important}"
                ".brand-logo{display:block;height:44px;width:auto}"
-               ".brand-logo .macs-logo-ink{fill:var(--logo-ink)}"
-               ".brand-logo .macs-logo-accent{fill:var(--logo-accent)}\n")
+               ".brand-logo .brand-logo-ink{fill:var(--logo-ink)}"
+               ".brand-logo .brand-logo-accent{fill:var(--logo-accent)}\n")
     return out
 
 
@@ -1179,6 +1222,7 @@ def render(title: str, charts: Sequence[Mapping[str, Any]],
            layout_html: str | None = None, css: str = "",
            download_png: bool = False, brand: str | None = None) -> str:
     """Build the complete self-contained HTML page."""
+    brand = _resolve_brand(brand)
     page_format = page_format.lower()
     if brand is not None and brand not in BRANDS:
         raise ValueError(f"Unknown brand {brand!r}; use {list(BRANDS)} or None")
@@ -1541,14 +1585,15 @@ def lint_composition(layout_html: str, css: str,
 def compose(path: str, title: str, charts: Sequence[Mapping[str, Any]], *,
             layout_html: str, css: str, page_format: str = "web",
             lang: str = "de", locale: str = "de-DE",
-            brand: str | None = "macs") -> str:
+            brand: str | None = "auto") -> str:
     """Dashboard v2 entrypoint: authored composition required, no tile fallback.
 
     PNG rendering is exposed to Talos; the artifact contains no download UI.
     The legacy dashboard() entrypoint retains its automatic card layout.
-    Pages carry the macs brand (palette, Encode Sans, `{{brand:logo}}`) unless
-    `brand=None` is passed for a deliberately neutral page.
+    Pages carry the deployment's theme (palette, typeface, `{{brand:logo}}`;
+    see active_brand) unless `brand=None` is passed for a plain page.
     """
+    brand = _resolve_brand(brand)
     if not layout_html.strip() or not css.strip():
         raise ValueError("compose() needs an authored layout_html and css; design the page first")
     if brand:

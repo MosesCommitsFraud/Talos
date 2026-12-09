@@ -4,7 +4,7 @@ description: "Create designed Apache ECharts dashboards and interactive HTML rep
 license: MIT
 ---
 
-# Dashboard v2 in Talos (Apache ECharts, macs design)
+# Dashboard v2 in Talos (Apache ECharts, house design)
 
 **File or chat?** This skill makes a dashboard FILE. When the user only wants
 to see or explore figures in the conversation ("zeig mir", "wie entwickelt
@@ -58,8 +58,9 @@ like `output/…`; absolute sandbox paths and `/tmp` are rejected.
   listed in "Choosing charts" below (22 series types, all components, GL).
 - `td.chart(id, title, spec, height=None)` and a CSS height on the container.
 - Leave axis, label, legend, tooltip and split-line colours to the theme.
-- Series colours only as tokens: `"@s1"` macs blue (main measure), `"@s2"`
-  petrol, `"@s3"` light blue (comparison), `"@s4"` amber (one highlight),
+- Series colours only as tokens: `"@s1"` brand colour (main measure), `"@s2"`
+  and `"@s3"` further series (comparison), `"@s4"` warm contrast (one
+  highlight),
   `"@q1"`…`"@q5"` sequential scale, `"@muted"`, `"@good"`, `"@critical"`,
   `"@s1/12"` = 12 % opacity. Colour callbacks may return tokens too.
 - Numbers only through formatters: `"@eurCompact"` (41,8 Mio. €), `"@eur"`,
@@ -88,7 +89,7 @@ like `output/…`; absolute sandbox paths and `/tmp` are rejected.
   theme. Never write `prefers-color-scheme` rules.
 
 **Typography**
-- Encode Sans is set. Body 14px, minimum 12px, weights 400/500/600 only.
+- The house typeface is set. Body 14px, minimum 12px, weights 400/500/600 only.
 - Title 20–22px, section headings 15–16px, key figures 26–32px.
 - Sentence case, no uppercase letter-spaced labels, no emoji.
 
