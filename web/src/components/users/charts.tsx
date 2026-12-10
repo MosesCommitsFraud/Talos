@@ -1,19 +1,33 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Bar charts for the usage pages (admin Users, Settings → Usage). Drawn in
- *  the monitoring charts' manner (components/monitoring/LineChart.tsx): a
- *  solid baseline, dashed hairline gridlines, 10px muted tabular axis labels,
- *  a tooltip with a swatch per series. Bars get rounded tops and a 2px gap
- *  between stacked segments.
- *
- *  Colours: one primary series, one muted secondary mixed from it against
- *  the card, so both themes get their own step without extra tokens. */
+/** Charts for the usage pages (admin Users, Settings → Usage), drawn as the
+ *  monitoring charts are (components/monitoring/LineChart.tsx): a solid
+ *  baseline, dashed hairline gridlines, 10px muted tabular axis labels, thin
+ *  marks in the --viz-* colours, the same popover tooltip. */
 
-export const CHART_PRIMARY = 'var(--primary)';
-export const CHART_SECONDARY = 'color-mix(in oklab, var(--primary) 40%, var(--card))';
-/** Error share inside a breakdown bar. */
-export const CHART_ERROR = 'color-mix(in oklab, var(--destructive-foreground) 80%, var(--card))';
+/** Series colours, fixed per measure so a measure keeps its colour on every
+ *  page: the monitoring palette (components/monitoring/metrics.ts), in order. */
+export const VIZ = {
+  tokens: 'var(--viz-answer)',
+  turns: 'var(--viz-tools)',
+  tools: 'var(--viz-wait)',
+  users: 'var(--viz-prep)',
+  time: 'var(--viz-prep)',
+} as const;
+
+/** Categorical order for share bars (modes, models). */
+export const VIZ_ORDER = ['var(--viz-answer)', 'var(--viz-tools)', 'var(--viz-thinking)', 'var(--viz-wait)', 'var(--viz-prep)'];
+
+/** Failed share inside a breakdown bar. */
+export const VIZ_ERROR = 'var(--destructive)';
+
+/** Bars of a ranked list: neutral, so colour stays with the charts and the
+ *  red failure tail stands out. */
+export const RANK_BAR = 'color-mix(in srgb, var(--foreground) 42%, transparent)';
+
+/** Track behind a thin bar. */
+export const TRACK = 'color-mix(in srgb, var(--foreground) 7%, transparent)';
 
 /** Width of an element, re-measured whenever it resizes. */
 export function useWidth<T extends HTMLElement>() {
@@ -31,12 +45,14 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-/** Round the top of the axis up to a tidy number, as LineChart does. */
-function niceMax(top: number) {
+/** Gridline step for an axis up to `top`: 1, 2, 2.5 or 5 times a power of
+ *  ten, about four lines high; whole numbers for counts. */
+function niceStep(top: number, integer: boolean) {
   if (top <= 0) return 1;
-  const mag = 10 ** Math.floor(Math.log10(top));
-  const steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-  return (steps.find((s) => s * mag >= top) ?? 10) * mag;
+  const raw = top / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((s) => s * mag >= raw) ?? 10) * mag;
+  return integer ? Math.max(1, Math.ceil(step)) : step;
 }
 
 /** A rect with only its top corners rounded. */
@@ -46,48 +62,40 @@ function topRounded(x: number, y: number, w: number, h: number, r: number) {
   return `M${x},${y + h}V${y + rr}A${rr},${rr} 0 0 1 ${x + rr},${y}H${x + w - rr}A${rr},${rr} 0 0 1 ${x + w},${y + rr}V${y + h}Z`;
 }
 
-export interface BarSeries {
-  key: string;
-  label: string;
-  color: string;
-}
-
 export interface BarDatum {
   key: string;
+  value: number;
   /** Tooltip heading (the day, the hour, …). */
   title: string;
-  /** One value per series, bottom segment first. */
-  values: number[];
-  /** Further tooltip lines without a bar of their own (turns, tool calls). */
+  /** Further tooltip lines (the other measures of that day). */
   extra?: Array<{ label: string; value: string }>;
 }
 
-/** Vertical bars, stacked when there is more than one series. Fills its
- *  container's width. Hovering a column highlights it and shows every
- *  series' value plus `extra`. */
-export function BarChart({
+/** One measure as slim vertical bars. `axis` draws the y gridlines with
+ *  labels (the main chart); without it only the baseline (small multiples).
+ *  Hovering a column brings it forward and shows its tooltip. */
+export function Bars({
   data,
-  series,
+  color,
+  label,
   format,
-  tipFormat,
   xLabel,
   xTicks,
-  height = 160,
-  label,
+  axis = true,
+  height = 180,
   empty,
   className,
 }: {
   data: BarDatum[];
-  series: BarSeries[];
+  color: string;
+  /** Name of the measure, first line of the tooltip. */
+  label: string;
   format: (v: number) => string;
-  /** Tooltip values; defaults to `format`. */
-  tipFormat?: (v: number) => string;
-  /** Text under the axis for the bar at `i`. */
   xLabel: (i: number) => string;
   /** Which bars get an axis label; default: a few evenly spaced. */
   xTicks?: number[];
+  axis?: boolean;
   height?: number;
-  label?: string;
   empty?: string;
   className?: string;
 }) {
@@ -95,31 +103,33 @@ export function BarChart({
   const [hover, setHover] = useState<number | null>(null);
 
   const n = data.length;
-  const top = Math.max(0, ...data.map((d) => d.values.reduce((a, b) => a + b, 0)));
-  const max = niceMax(top);
+  const top = Math.max(0, ...data.map((d) => d.value));
   const hasData = top > 0;
-
-  const compactAxis = height < 120;
-  const grid = compactAxis ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
-  const labelled = (i: number) => (compactAxis ? i !== 1 : i % 2 === 0);
-  const padL = Math.min(52, Math.max(22, format(max).length * 6 + 10));
-  const padR = 2;
-  const padT = 6;
+  const integer = data.every((d) => Number.isInteger(d.value));
+  const step = niceStep(top, integer);
+  const max = hasData ? step * Math.ceil(top / step) : 1;
+  const lines = Math.round(max / step);
+  // Fractions of `max` the gridlines sit at; every other one is labelled.
+  const grid = axis ? Array.from({ length: lines + 1 }, (_, i) => i / lines) : [0];
+  const labelled = (i: number) => (lines - i) % 2 === 0 || lines <= 3;
+  const padL = axis ? Math.max(28, format(max).length * 6 + 12) : 0;
+  const padR = 0;
+  const padT = axis ? 8 : 4;
   const padB = 18;
   const w = Math.max(0, width - padL - padR);
   const h = height - padT - padB;
   const slot = n ? w / n : 0;
-  // Gaps and rounding shrink with the slot, so 90 days stay legible and 7
-  // days don't turn into slabs.
-  const gap = slot >= 6 ? Math.min(6, Math.max(1.5, slot * 0.22)) : slot >= 3 ? 1 : 0;
-  const barW = Math.max(0.5, Math.min(slot - gap, 40));
-  const radius = barW >= 4 ? Math.min(4, barW / 3) : 0;
+  // Slim bars with air between them, so 7 days don't turn into slabs and
+  // 90 days stay a readable comb.
+  const barW = Math.max(1, Math.min(slot * (slot > 12 ? 0.36 : 0.6), axis ? 8 : 12));
+  const radius = Math.min(2.5, barW / 2);
   const y = (v: number) => padT + h - (v / max) * h;
-  const barX = (i: number) => padL + i * slot + (slot - barW) / 2;
+  const center = (i: number) => padL + i * slot + slot / 2;
 
   const ticks = xTicks ?? (() => {
     if (n === 0) return [];
-    const count = Math.min(n, width > 480 ? 5 : 3);
+    if (n <= 8 && width > 360) return data.map((_, i) => i);
+    const count = Math.min(n, width > 520 ? 5 : 3);
     if (count <= 1) return [0];
     return Array.from({ length: count }, (_, k) => Math.round(((n - 1) * k) / (count - 1)));
   })();
@@ -132,7 +142,7 @@ export function BarChart({
   };
 
   const hovered = hover != null ? data[hover] : null;
-  const hx = hover != null ? padL + hover * slot + slot / 2 : 0;
+  const hx = hover != null ? center(hover) : 0;
 
   return (
     <div ref={ref} className={cn('relative w-full select-none', className)}>
@@ -158,9 +168,9 @@ export function BarChart({
                 strokeWidth={1}
                 strokeDasharray={i === 0 ? undefined : '2 4'}
               />
-              {labelled(i) && (
+              {axis && labelled(i) && (
                 <text
-                  x={padL - 6}
+                  x={padL - 8}
                   y={y(f * max)}
                   textAnchor="end"
                   dominantBaseline="middle"
@@ -172,45 +182,35 @@ export function BarChart({
             </g>
           ))}
           {hover != null && (
-            <rect
-              x={padL + hover * slot}
-              y={padT}
-              width={slot}
-              height={h}
-              rx={Math.min(4, slot / 2)}
-              fill="color-mix(in srgb, var(--foreground) 6%, transparent)"
+            <line
+              x1={hx}
+              x2={hx}
+              y1={padT}
+              y2={padT + h}
+              stroke="var(--muted-foreground)"
+              strokeWidth={1}
+              strokeDasharray="2 3"
+              opacity={0.6}
             />
           )}
-          {data.map((d, i) => {
-            const x = barX(i);
-            const lastIdx = d.values.reduce((acc, v, k) => (v > 0 ? k : acc), -1);
-            let base = 0;
-            return (
-              <g key={d.key}>
-                {d.values.map((v, k) => {
-                  if (v <= 0) return null;
-                  const y0 = y(base);
-                  base += v;
-                  let y1 = Math.min(y(base), y0 - 1.5);
-                  const isTop = k === lastIdx;
-                  // A surface gap between stacked segments, when there is room.
-                  const segH = y0 - y1;
-                  const sep = !isTop && segH > 4 ? 2 : 0;
-                  y1 += sep;
-                  return (
-                    <path
-                      key={series[k]?.key ?? k}
-                      d={isTop ? topRounded(x, y1, barW, y0 - y1, radius) : `M${x},${y1}h${barW}V${y0}h${-barW}Z`}
-                      fill={series[k]?.color ?? CHART_PRIMARY}
-                    />
-                  );
-                })}
-              </g>
-            );
-          })}
+          <g>
+            {data.map((d, i) => {
+              if (d.value <= 0) return null;
+              const y1 = Math.min(y(d.value), padT + h - 1.5);
+              return (
+                <path
+                  key={d.key}
+                  d={topRounded(center(i) - barW / 2, y1, barW, padT + h - y1, radius)}
+                  fill={color}
+                  opacity={hover == null || hover === i ? 1 : 0.4}
+                  className="transition-opacity duration-150"
+                />
+              );
+            })}
+          </g>
           {ticks.map((i, k) => {
             const anchor = sparse && k === 0 ? 'start' : sparse && k === ticks.length - 1 ? 'end' : 'middle';
-            const tx = anchor === 'start' ? barX(i) : anchor === 'end' ? barX(i) + barW : padL + i * slot + slot / 2;
+            const tx = anchor === 'start' ? padL + i * slot : anchor === 'end' ? padL + (i + 1) * slot : center(i);
             return (
               <text
                 key={i}
@@ -236,23 +236,20 @@ export function BarChart({
       )}
       {hovered && (
         <div
-          className="pointer-events-none absolute top-0 z-10 min-w-28 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
-          style={hx > width / 2 ? { right: width - hx + slot / 2 + 6 } : { left: hx + slot / 2 + 6 }}
+          className="pointer-events-none absolute top-0 z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
+          style={hx > width / 2 ? { right: width - hx + 8 } : { left: hx + 8 }}
         >
           <div className="mb-0.5 text-[10px] text-muted-foreground tabular-nums">{hovered.title}</div>
-          {/* Top segment first, as the bar reads. */}
-          {series.map((s, k) => ({ s, v: hovered.values[k] ?? 0 })).reverse().map(({ s, v }) => (
-            <div key={s.key} className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
-              <span className="max-w-40 truncate">{s.label}</span>
-              <span className="ml-auto pl-3 tabular-nums">{(tipFormat ?? format)(v)}</span>
-            </div>
-          ))}
+          <div className="flex items-center gap-1.5">
+            <span className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: color }} />
+            <span>{label}</span>
+            <span className="ml-auto pl-4 font-medium tabular-nums">{format(hovered.value)}</span>
+          </div>
           {hovered.extra?.map((e) => (
             <div key={e.label} className="flex items-center gap-1.5 text-muted-foreground">
-              <span className="size-2 shrink-0" />
-              <span className="max-w-40 truncate">{e.label}</span>
-              <span className="ml-auto pl-3 tabular-nums">{e.value}</span>
+              <span className="w-3 shrink-0" />
+              <span>{e.label}</span>
+              <span className="ml-auto pl-4 tabular-nums">{e.value}</span>
             </div>
           ))}
         </div>
@@ -261,16 +258,37 @@ export function BarChart({
   );
 }
 
-/** Key for a chart, in a section heading: a swatch and a name per series. */
-export function ChartLegend({ items }: { items: Array<{ label: string; color: string }> }) {
+/** Parts of a whole as one thin segmented bar (2px gaps), keyed below by
+ *  dot, name, count and share. Colours follow the entry's position in a
+ *  fixed order (VIZ_ORDER), never its rank. */
+export function ShareBar({ items, format }: {
+  items: Array<{ key: string; label: string; value: number; color: string }>;
+  format: (v: number) => string;
+}) {
+  const total = items.reduce((a, b) => a + b.value, 0) || 1;
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-      {items.map((it) => (
-        <span key={it.label} className="flex items-center gap-1.5">
-          <i className="size-2 rounded-[2px]" style={{ background: it.color }} />
-          {it.label}
-        </span>
-      ))}
-    </span>
+    <div className="py-3">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+        {items.map((it) => (
+          <span
+            key={it.key}
+            className="h-full first:rounded-l-full last:rounded-r-full"
+            style={{ width: `${(it.value / total) * 100}%`, background: it.color, minWidth: it.value > 0 ? 2 : 0 }}
+          />
+        ))}
+      </div>
+      <ul className="mt-3 space-y-1.5">
+        {items.map((it) => (
+          <li key={it.key} className="flex items-center gap-2 text-[13px]">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: it.color }} />
+            <span className="min-w-0 flex-1 truncate" title={it.label}>{it.label}</span>
+            <span className="text-muted-foreground tabular-nums">{format(it.value)}</span>
+            <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+              {Math.round((it.value / total) * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

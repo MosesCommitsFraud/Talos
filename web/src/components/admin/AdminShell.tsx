@@ -12,7 +12,6 @@ import {
   NetworkIcon,
   PlugIcon,
   PlugZapIcon,
-  SearchIcon,
   ServerIcon,
   SettingsIcon,
   ShieldIcon,
@@ -20,7 +19,7 @@ import {
   UsersIcon,
   WrenchIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { selectAdminPage, useUi, type AdminPage as AdminPageId, type AdminPanel } from '@/state/ui';
@@ -35,8 +34,9 @@ import {
 } from '../SettingsDialog';
 import { McpServersPanel } from '../settings/McpServersPanel';
 import { SandboxesPanel } from '../settings/SandboxesPanel';
-import { SkillsLibrary } from '../pages/CustomizeWorkspace';
+import { SkillsAdminPage } from '../pages/CustomizeWorkspace';
 import { Segmented } from '../ui/segmented';
+import { AdminSearch } from './AdminSearch';
 
 /* The admin area: every instance-wide setting on full pages, with one
  * navigation on the left. While it is open the chat sidebar steps aside, so
@@ -71,18 +71,15 @@ const ICONS: Record<AdminPageId, React.ReactNode> = {
   system: <SettingsIcon />,
 };
 
+const SEARCH_PAGES = GROUPS.flatMap((g) => g.pages);
+
 /** Left column of the admin area. Below `md` it keeps only its icons. */
 export function AdminNav() {
   const { t } = useTranslation();
   const page = useUi(selectAdminPage);
   const openAdmin = useUi((s) => s.openAdmin);
   const setView = useUi((s) => s.setView);
-  const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
   const label = (p: AdminPageId) => t(`admin.nav.${p}`);
-  const matches = (p: AdminPageId) =>
-    !q || label(p).toLowerCase().includes(q) || t(`admin.desc.${p}`).toLowerCase().includes(q);
-  const groups = GROUPS.map((g) => ({ ...g, pages: g.pages.filter(matches) })).filter((g) => g.pages.length > 0);
 
   // Same measures as the chat sidebar (w-64, 48 px header, 30 px rows, 18 px
   // icons), so switching between the two moves nothing. Below 860 px — where
@@ -95,25 +92,14 @@ export function AdminNav() {
         <ShieldIcon className="hidden size-5 text-primary max-[860px]:block" />
       </div>
       <div className="px-2">
-        <label className="mb-1.5 flex h-[30px] w-full items-center gap-2.5 rounded-lg border border-input px-[calc(0.5rem-1px)] text-sm shadow-xs/5 transition-colors focus-within:border-ring dark:bg-input/20 max-[860px]:hidden">
-          <span className="flex size-5 shrink-0 items-center justify-center">
-            <SearchIcon className="size-[18px] opacity-80" />
-          </span>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('admin.search')}
-            aria-label={t('admin.search')}
-            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-foreground"
-          />
-        </label>
+        <AdminSearch pages={SEARCH_PAGES} icons={ICONS} />
         <button type="button" onClick={() => setView('chat')} title={t('admin.back')} className={cn(row, 'bg-sidebar-active')}>
           <span className="flex size-5 shrink-0 items-center justify-center"><ArrowLeftIcon /></span>
           <span className="min-w-0 flex-1 truncate text-left max-[860px]:hidden">{t('admin.back')}</span>
         </button>
       </div>
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {groups.map((g) => (
+        {GROUPS.map((g) => (
           <div key={g.id} className="mt-3 first:mt-1">
             <div className="px-2 pb-1 text-xs font-medium text-muted-foreground max-[860px]:hidden">{t(`admin.groups.${g.id}`)}</div>
             <div className="mx-1 mb-1 hidden h-px bg-border max-[860px]:block" />
@@ -132,9 +118,6 @@ export function AdminNav() {
             ))}
           </div>
         ))}
-        {groups.length === 0 && (
-          <div className="px-2 py-8 text-center text-xs text-muted-foreground">{t('settings.noResults')}</div>
-        )}
       </div>
     </nav>
   );
@@ -232,11 +215,7 @@ export function AdminPanelPage({ panel }: { panel: AdminPanel }) {
   }, [auth, isAdmin, setView]);
   if (!isAdmin) return null;
   if (panel === 'skills') {
-    return (
-      <AdminPage key={panel} title={t('admin.nav.skills')} description={t('admin.desc.skills')}>
-        <SkillsLibrary />
-      </AdminPage>
-    );
+    return <SkillsAdminPage key={panel} title={t('admin.nav.skills')} description={t('admin.desc.skills')} />;
   }
   return (
     <AdminPage key={panel} title={t(`admin.nav.${panel}`)} description={t(`admin.desc.${panel}`)} bare>

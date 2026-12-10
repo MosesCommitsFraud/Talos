@@ -33,7 +33,9 @@ import { Switch } from '../ui/misc';
 import { toast } from '../ui/toast';
 import { useAuth } from '../auth/AuthGate';
 import { McpServersPanel } from '../settings/McpServersPanel';
-import { SkillChatStart, SkillEditor, type SkillEditorTarget } from '../skills/SkillEditor';
+import { SkillChatStart, type SkillEditorTarget } from '../skills/SkillEditor';
+import { SkillEditorPage } from '../skills/SkillEditorPage';
+import { AdminPage } from '../admin/AdminShell';
 import { Badge } from '../users/parts';
 import { EmptyState, Page } from './parts';
 
@@ -177,7 +179,7 @@ function SkillRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="group relative flex items-center gap-3 border-b border-border/60 py-2 pr-1 pl-2 last:border-b-0 hover:bg-accent/60">
+    <div className="group relative flex items-center gap-3 border-b border-border/60 py-2.5 pr-2 pl-4 last:border-b-0 hover:bg-accent/60">
       {/* The row itself is the button; it lies under the controls so they keep
           their own clicks and the row stays one tab stop. */}
       <button
@@ -241,8 +243,9 @@ function SkillRow({
 
 /** The shared skill library: search, the skills as a list, and the ways to a
  *  new one — the editor first, a chat with the assistant, or a file. Used on
- *  the Customize page and on the admin page for skills. */
-export function SkillsLibrary() {
+ *  the Customize page and on the admin page for skills; the page around it
+ *  shows the editor when `onEdit` asks for it. */
+export function SkillsLibrary({ onEdit }: { onEdit: (target: SkillEditorTarget) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const auth = useAuth();
@@ -250,7 +253,6 @@ export function SkillsLibrary() {
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [openName, setOpenName] = useState<string | null>(null);
-  const [editor, setEditor] = useState<SkillEditorTarget | null>(null);
   const [chatStart, setChatStart] = useState(false);
   const { data, isLoading } = useQuery({ queryKey: ['sharedSkills'], queryFn: fetchSharedSkills });
   const invalidate = () => qc.invalidateQueries({ queryKey: ['sharedSkills'] });
@@ -308,7 +310,7 @@ export function SkillsLibrary() {
       <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()} title={t('customize.add.uploadHint')}>
         <UploadIcon /> <span className="max-sm:hidden">{t('customize.add.upload')}</span>
       </Button>
-      <Button size="sm" onClick={() => setEditor({ mode: 'new' })}>
+      <Button size="sm" onClick={() => onEdit({ mode: 'new' })}>
         <PlusIcon /> {t('customize.newSkill')}
       </Button>
     </div>
@@ -352,14 +354,14 @@ export function SkillsLibrary() {
         />
       )}
       {skills.length > 0 && (
-        <div className="border-y border-border/60">
+        <div className="overflow-hidden rounded-xl border bg-card">
           {skills.map((s) => (
             <SkillRow
               key={s.name}
               skill={s}
               canManage={canManage}
               onOpen={() => setOpenName(s.name)}
-              onEdit={() => setEditor({ mode: 'edit', name: s.name })}
+              onEdit={() => onEdit({ mode: 'edit', name: s.name })}
               onToggle={(enabled) => toggle.mutate({ name: s.name, enabled })}
               onDelete={() => void remove(s)}
             />
@@ -374,10 +376,9 @@ export function SkillsLibrary() {
         onEdit={() => {
           if (!opened) return;
           setOpenName(null);
-          setEditor({ mode: 'edit', name: opened.name });
+          onEdit({ mode: 'edit', name: opened.name });
         }}
       />
-      <SkillEditor target={editor} existing={all.map((s) => s.name)} onClose={() => setEditor(null)} />
       <SkillChatStart open={chatStart} onClose={() => setChatStart(false)} />
     </>
   );
@@ -390,6 +391,11 @@ export function CustomizeWorkspace() {
   const tabs: Tab[] = auth?.is_admin ? ['skills', 'connectors'] : ['skills'];
   const [selectedTab, setTab] = useState<Tab>('skills');
   const tab: Tab = tabs.includes(selectedTab) ? selectedTab : 'skills';
+  const [editor, setEditor] = useState<SkillEditorTarget | null>(null);
+  const { data } = useQuery({ queryKey: ['sharedSkills'], queryFn: fetchSharedSkills });
+  if (editor) {
+    return <SkillEditorPage target={editor} existing={(data?.skills ?? []).map((s) => s.name)} onClose={() => setEditor(null)} />;
+  }
   return (
     <Page
       title={t('sidebar.customize')}
@@ -404,7 +410,21 @@ export function CustomizeWorkspace() {
         ) : undefined
       }
     >
-      {tab === 'connectors' ? <McpServersPanel className="px-0 pb-0 sm:px-0" /> : <SkillsLibrary />}
+      {tab === 'connectors' ? <McpServersPanel className="px-0 pb-0 sm:px-0" /> : <SkillsLibrary onEdit={setEditor} />}
     </Page>
+  );
+}
+
+/** The admin page for skills: the library, or the editor as its own page. */
+export function SkillsAdminPage({ title, description }: { title: string; description: string }) {
+  const [editor, setEditor] = useState<SkillEditorTarget | null>(null);
+  const { data } = useQuery({ queryKey: ['sharedSkills'], queryFn: fetchSharedSkills });
+  if (editor) {
+    return <SkillEditorPage target={editor} existing={(data?.skills ?? []).map((s) => s.name)} onClose={() => setEditor(null)} />;
+  }
+  return (
+    <AdminPage title={title} description={description}>
+      <SkillsLibrary onEdit={setEditor} />
+    </AdminPage>
   );
 }

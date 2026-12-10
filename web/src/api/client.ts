@@ -650,11 +650,60 @@ export const fetchSharedSkill = (name: string) =>
     file_paths: skill.file_paths ?? [],
   }));
 
-export async function uploadSharedSkill(content: string): Promise<void> {
+/** One file bundled with a skill; `text` is null for binary files. */
+export interface SharedSkillFile {
+  path: string;
+  text: string | null;
+  binary: boolean;
+  size: number;
+}
+
+export const fetchSharedSkillFile = (name: string, path: string) =>
+  getJSON<SharedSkillFile>(
+    `/api/shared-skills/${encodeURIComponent(name)}/files/${path.split('/').map(encodeURIComponent).join('/')}`,
+  );
+
+export interface TriggerResult {
+  prompt: string;
+  /** Whether the skill should have been picked. */
+  expected: boolean;
+  /** The skill the model would load, or null for none. */
+  picked: string | null;
+  ok: boolean;
+  error?: string;
+}
+
+/** Would the agent load a skill with this description for these requests? */
+export async function testSkillTriggers(body: {
+  name: string;
+  description: string;
+  should: string[];
+  should_not: string[];
+}): Promise<TriggerResult[]> {
+  const res = await fetch('/api/shared-skills/trigger-test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    let detail = `Test failed (HTTP ${res.status})`;
+    try { detail = (await res.json()).detail ?? detail; } catch { /* keep default */ }
+    throw new Error(detail);
+  }
+  return ((await res.json()) as { results: TriggerResult[] }).results;
+}
+
+/** Save a SKILL.md. `files` writes text files beside it (path → text) or
+ *  removes them (path → null); `source` is the name before a rename. */
+export async function uploadSharedSkill(
+  content: string,
+  opts?: { files?: Record<string, string | null>; source?: string | null },
+): Promise<void> {
   const res = await fetch('/api/shared-skills', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, files: opts?.files, source: opts?.source ?? undefined }),
     credentials: 'same-origin',
   });
   if (!res.ok) {
@@ -838,6 +887,9 @@ export interface UsageOverview {
   /** Model → turn count. One entry = single-model deployment; the UI hides
    *  the breakdown until a second model shows up. */
   models: Record<string, number>;
+  /** The deployment's day series (oldest first, ending today), with the
+   *  number of active users per day. Missing on older servers. */
+  daily?: Array<{ date: string; turns: number; tokens: number; input: number; output: number; tools: number; users: number }>;
 }
 
 export interface UsageDetail {

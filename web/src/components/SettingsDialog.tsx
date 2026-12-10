@@ -1103,7 +1103,7 @@ export function WebPanel() {
 
 /** Category + approximate context cost per tool. Display name & description
  *  come from i18n (settings.toolMeta.<id>.name/desc). */
-const TOOL_META: Record<string, { cat: string; ctx: string }> = {
+export const TOOL_META: Record<string, { cat: string; ctx: string }> = {
   bash: { cat: 'Code', ctx: '~200' },
   python: { cat: 'Code', ctx: '~200' },
   read_file: { cat: 'Code', ctx: '~150' },
@@ -1219,7 +1219,7 @@ export function ToolsPanel() {
 
 /* ── System (backup + danger zone) ── */
 
-const WIPE_KINDS = ['chats', 'skills', 'notes', 'documents', 'gallery', 'calendar'];
+export const WIPE_KINDS = ['chats', 'skills', 'notes', 'documents', 'gallery', 'calendar'];
 
 /** Version + update status.
  *

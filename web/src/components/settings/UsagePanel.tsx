@@ -5,13 +5,14 @@ import { fetchMyUsage } from '@/api/client';
 import { Button } from '../ui/button';
 import { Segmented } from '../ui/segmented';
 import { Page, Section } from '../SettingsDialog';
-import { BreakdownRows, DailyChart, DailyLegend, StatTiles, useNum } from '../users/parts';
+import { VIZ } from '../users/charts';
+import { KpiChart, RankedRows, UsageDetailList, useNum } from '../users/parts';
 
 /** Settings → Usage: the signed-in user's own token/turn/tool consumption.
  *  The same numbers, and the same layout, as the admin Users page shows for
  *  them (components/users/UserDetail.tsx) minus the ranking against everyone
- *  else: the day's limit, the figures, the daily chart, then the breakdowns
- *  side by side — each in a settings card. */
+ *  else: the day's limit, the headline figures over the daily chart, the
+ *  details, the tools — each in a settings card. */
 
 const PERIODS = ['7', '30', '90', '0'] as const;
 type Period = (typeof PERIODS)[number];
@@ -70,9 +71,6 @@ export function UsagePanel() {
   // The daily series always ends on today (local), whatever the window.
   const today = data.daily[data.daily.length - 1]?.turns ?? 0;
   const limitPct = limit.max_messages_per_day > 0 ? (today / limit.max_messages_per_day) * 100 : 0;
-  const modelRows = Object.entries(data.models)
-    .map(([key, value]) => ({ key, label: key.split('/').pop() ?? key, value }))
-    .sort((a, b) => b.value - a.value);
 
   return (
     <Page>
@@ -99,45 +97,32 @@ export function UsagePanel() {
           />
         }
       >
-        <StatTiles
-          stats={[
-            { label: t('users.tiles.totalTokens'), value: compact(tiles.total_tokens) },
-            { label: t('users.tiles.turns'), value: num(tiles.turns) },
-            { label: t('users.tiles.sessions'), value: num(tiles.sessions) },
-            { label: t('users.tiles.activeDays'), value: num(tiles.active_days) },
-            { label: t('settings.usage.input'), value: compact(tiles.input_tokens), hint: t('settings.usage.inputShort') },
-            { label: t('settings.usage.output'), value: compact(tiles.output_tokens), hint: t('settings.usage.outputShort') },
-            { label: t('users.tiles.avgPerTurn'), value: compact(tiles.avg_tokens_per_turn) },
-            { label: t('users.tiles.toolCalls'), value: num(tiles.tool_calls) },
-            { label: t('users.tiles.webSearches'), value: num(tiles.web_searches) },
-            { label: t('users.tiles.skillLoads'), value: num(tiles.skill_loads) },
-            { label: t('users.tiles.avgResponse'), value: tiles.avg_response_ms ? duration(tiles.avg_response_ms) : '—' },
+        <KpiChart
+          days={days}
+          dates={data.daily.map((d) => d.date)}
+          empty={t('settings.usage.empty')}
+          kpis={[
+            { key: 'tokens', label: t('users.kpi.tokens'), value: compact(tiles.total_tokens), series: data.daily.map((d) => d.tokens), color: VIZ.tokens, format: compact },
+            { key: 'turns', label: t('users.kpi.turns'), value: num(tiles.turns), series: data.daily.map((d) => d.turns), color: VIZ.turns, format: num },
+            { key: 'tools', label: t('users.kpi.toolCalls'), value: num(tiles.tool_calls), series: data.daily.map((d) => d.tools), color: VIZ.tools, format: num },
             {
-              label: t('users.tiles.totalCompute'),
-              value: tiles.total_compute_ms ? duration(tiles.total_compute_ms) : '—',
-              hint: t('users.tiles.computeHint'),
+              key: 'response', label: t('users.kpi.avgResponse'),
+              value: tiles.avg_response_ms ? duration(tiles.avg_response_ms) : '—',
             },
           ]}
         />
       </Section>
 
-      <Section title={t('users.chart.label')} action={<DailyLegend />} padded>
-        <DailyChart daily={data.daily} days={days > 0 ? days : data.daily.length} />
+      <Section title={t('users.section.details')}>
+        <UsageDetailList data={data} withLimit={false} />
       </Section>
 
-      <div className="grid gap-x-6 gap-y-8 @3xl/settings:grid-cols-2">
-        <Section title={t('users.section.tools')}>
-          <BreakdownRows
-            empty={t('settings.usage.empty')}
-            rows={data.tools.slice(0, 8).map((r) => ({ key: r.tool, label: r.tool, value: r.count }))}
-          />
-        </Section>
-        {modelRows.length > 1 && (
-          <Section title={t('settings.usage.models')}>
-            <BreakdownRows empty={t('settings.usage.empty')} rows={modelRows} />
-          </Section>
-        )}
-      </div>
+      <Section title={t('users.section.tools')}>
+        <RankedRows
+          empty={t('settings.usage.empty')}
+          rows={data.tools.slice(0, 8).map((r) => ({ key: r.tool, label: r.tool, value: r.count }))}
+        />
+      </Section>
     </Page>
   );
 }
