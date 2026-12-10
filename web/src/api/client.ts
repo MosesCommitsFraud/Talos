@@ -1319,6 +1319,20 @@ export const updateModelEndpoint = (
   }>,
 ) => postJSON(`/api/model-endpoints/${encodeURIComponent(id)}`, body, 'PATCH');
 
+/** Live check of one configured endpoint: reachable, response time, server
+ *  kind and the models it serves right now (refreshes the cached list). */
+export interface EndpointCheck {
+  id: string;
+  status: 'online' | 'offline' | 'empty';
+  latency_ms: number | null;
+  error: string | null;
+  server: string;
+  version: string | null;
+  models: Array<{ id: string; context_length: number | null }>;
+}
+export const checkModelEndpoint = (id: string) =>
+  postJSON<EndpointCheck>(`/api/model-endpoints/${encodeURIComponent(id)}/check`, {});
+
 /** Measure one model's vision and effort levels now ("Measure again"). */
 export const measureModelCapabilities = (id: string, model: string) =>
   postJSON<{

@@ -1951,6 +1951,68 @@ def setup_model_routes(model_discovery):
             "category": _classify_endpoint(base_url, requested_kind),
         }
 
+    @router.post("/model-endpoints/{ep_id}/check")
+    def check_model_endpoint(ep_id: str, request: Request):
+        """Quick live check of one configured endpoint: reachable or not, how
+        fast /models answers, which server it is and which models it serves
+        right now. A successful check refreshes the cached model list, so a
+        model the server dropped leaves the pickers at once."""
+        require_admin(request)
+        from src.endpoint_resolver import resolve_url
+        from src.model_capabilities import detect_server, list_served_models
+
+        db = SessionLocal()
+        try:
+            ep = db.query(ModelEndpoint).filter(ModelEndpoint.id == ep_id).first()
+            if not ep:
+                raise HTTPException(404, "Endpoint not found")
+            base = resolve_url(_normalize_base(ep.base_url))
+            api_key = ep.api_key or None
+            kind = _effective_endpoint_kind(ep, base)
+            timeout = _manual_refresh_timeout(ep, _classify_endpoint(base, kind), None)
+
+            started = _time.monotonic()
+            try:
+                models = _probe_endpoint(base, api_key, timeout=timeout)
+            except Exception as exc:  # noqa: BLE001 - reported to the admin
+                logger.info("Endpoint check failed for %s: %s", base, exc)
+                models = []
+            latency_ms = int((_time.monotonic() - started) * 1000)
+            ping = None
+            if not models:
+                ping = _ping_endpoint(base, api_key, timeout=min(float(timeout), 3.0))
+            status = "online" if models else ("empty" if (ping or {}).get("reachable") else "offline")
+
+            if models:
+                ep.cached_models = json.dumps(models)
+                db.commit()
+                _invalidate_models_cache()
+
+            chat_url = build_chat_url(base)
+            headers = build_headers(api_key, base) if api_key else None
+            server: Dict[str, Any] = {"kind": "unknown", "version": None}
+            context: Dict[str, Any] = {}
+            if status != "offline":
+                try:
+                    server = detect_server(chat_url, headers)
+                except Exception:  # noqa: BLE001 - informational only
+                    pass
+                for entry in list_served_models(chat_url, headers) or []:
+                    n = entry.get("max_model_len") or entry.get("context_length")
+                    if entry.get("id") and n:
+                        context[entry["id"]] = n
+            return {
+                "id": ep.id,
+                "status": status,
+                "latency_ms": latency_ms if status != "offline" else None,
+                "error": (ping or {}).get("error") if status == "offline" else None,
+                "server": server.get("kind") or "unknown",
+                "version": server.get("version"),
+                "models": [{"id": m, "context_length": context.get(m)} for m in models],
+            }
+        finally:
+            db.close()
+
     @router.get("/model-endpoints/{ep_id}/probe")
     def probe_endpoint_models(ep_id: str, request: Request):
         """Re-probe all models on an endpoint. Updates hidden_models and streams SSE results."""

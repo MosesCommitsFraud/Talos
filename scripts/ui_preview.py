@@ -2924,7 +2924,32 @@ _MODEL_ENDPOINTS = [
             },
         },
     },
+    {
+        "id": "mock-old",
+        "name": "Alter Laptop",
+        "base_url": "http://192.168.10.50:1234/v1",
+        "models": ["llama-3-8b"],
+        "model_type": "llm",
+        "is_enabled": True,
+        "has_key": False,
+        "status": "online",
+        "model_icons": {},
+        "model_capabilities": {},
+        "measured_capabilities": {},
+    },
 ]
+
+# What the live check (/api/model-endpoints/<id>/check) finds per endpoint:
+# the GPU server has dropped one model since the list was cached, and the old
+# laptop is gone.
+_ENDPOINT_CHECKS = {
+    "mock-qwen3": {"status": "online", "latency_ms": 12, "error": None, "server": "vllm", "version": "0.11.2",
+                   "models": [{"id": "qwen3-llm", "context_length": 131072}]},
+    "mock-gpu": {"status": "online", "latency_ms": 48, "error": None, "server": "vllm", "version": "0.12.0+cu130",
+                 "models": [{"id": "qwen4-35b-a3b", "context_length": 262144}]},
+    "mock-old": {"status": "offline", "latency_ms": None, "error": "Connection refused", "server": "unknown",
+                 "version": None, "models": []},
+}
 
 
 # What /api/capabilities/reasoning answers per model: pinned wins over measured.
@@ -4156,6 +4181,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/model-endpoints/") and path.endswith("/check"):
+            ep = _model_endpoint(path) or {}
+            time.sleep(0.6)
+            self._send_json({"id": ep.get("id"), **_ENDPOINT_CHECKS.get(ep.get("id"), {"status": "offline", "latency_ms": None, "error": "unknown", "server": "unknown", "version": None, "models": []})})
+            return
         if path.startswith("/api/model-endpoints/") and path.endswith("/capabilities/measure"):
             ep = _model_endpoint(path) or {}
             model = json.loads(self._read_body() or b"{}").get("model", "")
