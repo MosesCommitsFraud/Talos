@@ -31,6 +31,7 @@ import asyncio
 import concurrent.futures
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from src.mcp_sql import TSQL_GUIDE, sql_header_names
@@ -1159,6 +1160,100 @@ def _skill_filter():
     return mcp_settings.skill_filter()
 
 
+# Category under which the shared library's skills are listed. The shared
+# SKILL.md packages carry no category of their own.
+SHARED_SKILL_CATEGORY = "library"
+
+
+def _shared_library() -> List[Dict[str, Any]]:
+    """The admin-enabled skills of the shared SKILL.md library, as
+    ``[{name, description}]``.
+
+    This is the library Settings → Skills switches on — uploads, the bundled
+    samples and the skills a Git repository brings in — and the one Talos's own
+    agent is offered first (src/skill_menu.py). It is the same for every
+    caller: there is no owner to scope by. Without it an external agent saw
+    only the per-owner learned skills and, on most instances, nothing at all.
+    """
+    try:
+        from services.memory import shared_skills
+
+        return [
+            {"name": s["name"], "description": s.get("description") or ""}
+            for s in shared_skills.enabled_skills()
+        ]
+    except Exception:
+        logger.warning("shared skill library unavailable for MCP", exc_info=True)
+        return []
+
+
+def _shared_enabled(name: str) -> bool:
+    """Whether `name` is a switched-on skill of the shared library."""
+    key = str(name or "").strip().lower()
+    return any(str(s["name"]).lower() == key for s in _shared_library())
+
+
+def _shared_skill_md(name: str) -> Optional[str]:
+    """The SKILL.md of an enabled shared skill, or None."""
+    if not _shared_enabled(name):
+        return None
+    try:
+        from services.memory import shared_skills
+
+        full = shared_skills.get_skill(name)
+    except Exception:
+        logger.warning("shared skill %r unreadable for MCP", name, exc_info=True)
+        return None
+    return (full or {}).get("content") or None
+
+
+def _shared_skill_file(name: str, path: str) -> Optional[str]:
+    """One bundled file of an enabled shared skill as text, or None.
+
+    `get_skill_file` normalizes the path and refuses traversal; a binary file
+    (not UTF-8) is not something a model can read off a tool result.
+    """
+    if not _shared_enabled(name):
+        return None
+    try:
+        from services.memory import shared_skills
+
+        data = shared_skills.get_skill_file(name, path)
+    except Exception:
+        logger.warning("shared skill file %r/%r unreadable for MCP", name, path, exc_info=True)
+        return None
+    if data is None:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ToolError(
+            f"{path!r} under skill {name!r} is a binary file and can't be returned as text."
+        )
+
+
+def _shared_matches(query: str) -> List[Dict[str, Any]]:
+    """Shared skills relevant to `query`, best first.
+
+    Word overlap with name and description, the name itself counting most —
+    the same cheap check the in-app browse_skills uses, with Unicode words so a
+    German task matches a German description.
+    """
+    q = (query or "").lower()
+    words = {w for w in re.findall(r"\w+", q) if len(w) > 2}
+    scored = []
+    for s in _shared_library():
+        name = str(s["name"]).lower()
+        hay = {w for w in re.findall(r"\w+", f"{name} {s['description']}".lower()) if len(w) > 2}
+        score = len(words & hay)
+        if name in q or name.replace("-", " ") in q:
+            score += 3
+        if score:
+            scored.append((score, s))
+    scored.sort(key=lambda x: (-x[0], x[1]["name"]))
+    return [s for _, s in scored]
+
+
 def _gate_note() -> str:
     """Explain a name that exists but isn't shared over MCP.
 
@@ -1185,15 +1280,22 @@ def _owner_note(owner: Optional[str]) -> str:
 
 def _tool_skills_list(args: Dict[str, Any], owner: Optional[str], sm) -> str:
     sm = _skills(sm)
-    if sm is None:
-        raise ToolError("The skills library is not available on this Talos instance.")
-
     category = str(args.get("category") or "").strip().lower()
-    # index_for() is the same view the agent gets in its system prompt:
-    # published skills only (plus platform/toolset gating), never raw drafts.
-    idx = sm.index_for(owner=owner) or []
+    # The shared library first, then the learned skills — index_for() is the
+    # same view the agent gets in its system prompt: published skills only
+    # (plus platform/toolset gating), never raw drafts.
+    shared = [
+        {"name": s["name"], "description": s["description"], "category": SHARED_SKILL_CATEGORY}
+        for s in _shared_library()
+    ]
+    learned = (sm.index_for(owner=owner) or []) if sm is not None else []
+    if sm is None and not shared:
+        raise ToolError("The skills library is not available on this Talos instance.")
+    seen = {str(s["name"]).lower() for s in shared}
+    learned = [s for s in learned if str(s.get("name", "")).lower() not in seen]
+    learned.sort(key=lambda s: (str(s.get("category") or "general"), str(s.get("name"))))
     allowed = _skill_filter()
-    idx = [s for s in idx if allowed(s.get("name"))]
+    idx = [s for s in shared + learned if allowed(s.get("name"))]
     if category:
         idx = [s for s in idx if str(s.get("category", "")).lower() == category]
     if not idx:
@@ -1217,22 +1319,33 @@ def _tool_skills_search(args: Dict[str, Any], owner: Optional[str], sm) -> str:
         raise ToolError("`query` is required and must not be empty.")
 
     sm = _skills(sm)
-    if sm is None:
+    max_items = _clamp_k(args.get("max_items") if args.get("max_items") is not None else 5)
+    allowed = _skill_filter()
+    shared = [s for s in _shared_matches(query) if allowed(s["name"])][:max_items]
+    if sm is None and not _shared_library():
         raise ToolError("The skills library is not available on this Talos instance.")
 
-    max_items = _clamp_k(args.get("max_items") if args.get("max_items") is not None else 5)
     # published_only: this result reaches a model that will follow it as a
     # proven procedure, and a draft is by definition unreviewed. Same rule the
     # in-app skill search applies (src/tool_implementations.py).
-    allowed = _skill_filter()
     # Filtered before the rerank budget is spent, so a gated skill can't push a
     # shareable one out of the max_items window.
-    pool = [s for s in sm.load(owner=owner) if allowed(s.get("name"))]
-    results = sm.get_relevant_skills(query, pool, max_items=max_items, published_only=True)
-    if not results:
+    results = []
+    room = max_items - len(shared)
+    if sm is not None and room > 0:
+        taken = {str(s["name"]).lower() for s in shared}
+        pool = [
+            s
+            for s in sm.load(owner=owner)
+            if allowed(s.get("name")) and str(s.get("name", "")).lower() not in taken
+        ]
+        results = sm.get_relevant_skills(query, pool, max_items=room, published_only=True)
+    if not shared and not results:
         return f"No published skills match {query!r}." + _owner_note(owner)
 
-    lines = []
+    lines = [
+        f"**{s['name']}** — {s['description']}\n  Read it in full with skills_get." for s in shared
+    ]
     for sk in results:
         proc = sk.get("procedure") or sk.get("steps") or []
         lines.append(
@@ -1248,13 +1361,18 @@ def _tool_skills_get(args: Dict[str, Any], owner: Optional[str], sm) -> str:
     if not name:
         raise ToolError("`name` is required. Get it from skills_list or skills_search.")
 
-    sm = _skills(sm)
-    if sm is None:
-        raise ToolError("The skills library is not available on this Talos instance.")
-
     if not _skill_filter()(name):
         raise ToolError(f"Skill {name!r} is not shared over MCP." + _gate_note())
 
+    # The shared library wins a name collision, as it does in the agent's own
+    # skill menu (src/skill_menu.py).
+    md = _shared_skill_md(name)
+    if md is not None:
+        return md
+
+    sm = _skills(sm)
+    if sm is None:
+        raise ToolError("The skills library is not available on this Talos instance.")
     md = sm.read_skill_md(name, owner=owner)
     if md is None:
         raise ToolError(f"No skill named {name!r}." + _owner_note(owner))
@@ -1288,21 +1406,26 @@ def _visible_skills(owner: Optional[str], skills_manager) -> List[Dict[str, Any]
     MCP skill gate. `load` is consulted only to enrich the entries with
     `when_to_use`, which the index doesn't carry but a tool description wants.
     """
+    allowed = _skill_filter()
+    out = [
+        {"name": s["name"], "description": s["description"], "when_to_use": ""}
+        for s in _shared_library()
+        if allowed(s["name"])
+    ]
+    seen = {str(s["name"]).lower() for s in out}
     sm = _skills(skills_manager)
     if sm is None:
-        return []
+        return out
     try:
         idx = sm.index_for(owner=owner) or []
     except Exception:
         logger.warning("skills index unavailable for MCP", exc_info=True)
-        return []
-    allowed = _skill_filter()
-    idx = [s for s in idx if allowed(s.get("name"))]
+        return out
+    idx = [s for s in idx if allowed(s.get("name")) and str(s.get("name", "")).lower() not in seen]
     try:
         detail = {str(s.get("name")): s for s in (sm.load(owner=owner) or [])}
     except Exception:
         detail = {}
-    out = []
     for s in idx:
         full = detail.get(str(s.get("name"))) or {}
         out.append(
@@ -1385,12 +1508,18 @@ def _tool_skills_read_reference(args: Dict[str, Any], owner: Optional[str], sm) 
     if not name or not path:
         raise ToolError("Both `name` and `path` are required.")
 
+    if not _skill_filter()(name):
+        raise ToolError(f"Skill {name!r} is not shared over MCP." + _gate_note())
+
+    if _shared_enabled(name):
+        text = _shared_skill_file(name, path)
+        if text is None:
+            raise ToolError(f"No reference {path!r} under skill {name!r}.")
+        return text
+
     sm = _skills(sm)
     if sm is None:
         raise ToolError("The skills library is not available on this Talos instance.")
-
-    if not _skill_filter()(name):
-        raise ToolError(f"Skill {name!r} is not shared over MCP." + _gate_note())
 
     # read_skill_reference refuses traversal outside the skill directory and
     # returns None for anything it won't serve, so no path check is needed here.

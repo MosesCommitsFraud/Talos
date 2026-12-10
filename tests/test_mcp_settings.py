@@ -18,6 +18,12 @@ RAG = mcp_public.SCOPE_RAG_READ
 ALL = {RAG, SKILLS, WEB}
 
 
+@pytest.fixture(autouse=True)
+def no_shared_library(monkeypatch):
+    """Keep the shared SKILL.md library (a DB table) out of these tests."""
+    monkeypatch.setattr(mcp_public, "_shared_library", lambda: [])
+
+
 @pytest.fixture
 def settings(monkeypatch):
     """Override individual settings; everything else keeps its default."""

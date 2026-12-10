@@ -86,6 +86,35 @@ class FakeSkills:
         return self._refs.get((name, ref_path))
 
 
+@pytest.fixture(autouse=True)
+def no_shared_library(monkeypatch):
+    """Keep the shared SKILL.md library (a DB table) out of tests that don't set it."""
+    monkeypatch.setattr(mcp_public, "_shared_library", lambda: [])
+
+
+@pytest.fixture
+def shared_library(monkeypatch):
+    """A shared library with two enabled skills, one with a bundled file."""
+    from services.memory import shared_skills
+
+    library = [
+        {"name": "angebot-erstellen", "description": "Erstellt ein Angebot als Word-Dokument"},
+        {"name": "deploy", "description": "Shared deploy procedure"},
+    ]
+    content = {
+        s["name"]: f"---\nname: {s['name']}\n---\nShared body of {s['name']}" for s in library
+    }
+    files = {("angebot-erstellen", "references/vorlage.md"): b"Vorlage"}
+    monkeypatch.setattr(mcp_public, "_shared_library", lambda: list(library))
+    monkeypatch.setattr(
+        shared_skills,
+        "get_skill",
+        lambda n: {"name": n, "content": content[n]} if n in content else None,
+    )
+    monkeypatch.setattr(shared_skills, "get_skill_file", lambda n, p: files.get((n, p)))
+    return library
+
+
 @pytest.fixture
 def fake_rag(monkeypatch):
     rag = FakeRag()
@@ -599,6 +628,73 @@ def test_skills_read_reference_refuses_traversal():
     )
     assert is_error is True
     assert ".env" not in text or "No reference" in text
+
+
+# ---------------------------------------------------------------------------
+# Shared skill library
+# ---------------------------------------------------------------------------
+# The skills switched on in Settings → Skills (uploads, samples, Git-synced)
+# are what an external agent such as an agent-framework client is meant to see.
+
+
+def test_skills_list_includes_the_shared_library(shared_library):
+    sm = FakeSkills(index=[{"name": "invoice", "description": "Learned", "category": "finance"}])
+    text, is_error = call("skills_list", {}, owner="erika", sm=sm)
+    assert is_error is False
+    assert "angebot-erstellen" in text and "deploy" in text and "invoice" in text
+    assert "3 published skill(s)" in text
+
+
+def test_skills_list_shows_the_shared_library_without_learned_skills(shared_library):
+    text, is_error = call("skills_list", {}, owner="erika", sm=FakeSkills(index=[]))
+    assert is_error is False
+    assert "angebot-erstellen" in text
+
+
+def test_the_shared_skill_wins_a_name_collision(shared_library):
+    sm = FakeSkills(
+        index=[{"name": "deploy", "description": "Learned", "category": "ops"}],
+        md={"deploy": "# learned deploy"},
+    )
+    listed, _ = call("skills_list", {}, sm=sm)
+    assert listed.count("**deploy**") == 1
+    text, is_error = call("skills_get", {"name": "deploy"}, sm=sm)
+    assert is_error is False
+    assert "Shared body of deploy" in text
+
+
+def test_skills_search_finds_a_shared_skill(shared_library):
+    text, is_error = call("skills_search", {"query": "Ein Angebot erstellen"}, sm=FakeSkills())
+    assert is_error is False
+    assert "angebot-erstellen" in text
+
+
+def test_skills_read_reference_reads_a_shared_bundle_file(shared_library):
+    text, is_error = call(
+        "skills_read_reference",
+        {"name": "angebot-erstellen", "path": "references/vorlage.md"},
+        sm=FakeSkills(),
+    )
+    assert is_error is False
+    assert text == "Vorlage"
+
+
+def test_each_shared_skill_becomes_its_own_tool(shared_library):
+    tools = mcp_public.list_tools({SKILLS}, skills_manager=FakeSkills(index=[]))
+    names = {t["name"] for t in tools}
+    assert {"skill_angebot-erstellen", "skill_deploy"} <= names
+    text, is_error = call("skill_angebot-erstellen", {}, sm=FakeSkills(index=[]))
+    assert is_error is False
+    assert "Shared body of angebot-erstellen" in text
+
+
+def test_the_mcp_gate_narrows_the_shared_library(shared_library, monkeypatch):
+    monkeypatch.setattr(mcp_public, "_skill_filter", lambda: (lambda name: name == "deploy"))
+    text, _ = call("skills_list", {}, sm=FakeSkills(index=[]))
+    assert "deploy" in text and "angebot-erstellen" not in text
+    text, is_error = call("skills_get", {"name": "angebot-erstellen"}, sm=FakeSkills())
+    assert is_error is True
+    assert "not shared" in text
 
 
 # ---------------------------------------------------------------------------

@@ -238,8 +238,14 @@ on the settings page, because finished jobs expire from the queue.
 
 ### Skills (`skills:read`)
 
-- **`skills_list`** — the same published-skills index the agent gets in its
-  system prompt.
+Two libraries go out, the same two the agent's own skill menu offers
+(`src/skill_menu.py`): the **shared library** — the SKILL.md packages switched
+on in **Settings → Skills**, uploads, bundled samples and Git-synced skills
+alike — and the **learned skills** of the caller (published only). The shared
+library is the same for every caller, is listed under the category `library`,
+and wins a name collision.
+
+- **`skills_list`** — both libraries, shared first.
 - **`skills_search`** — relevance-ranked skills for a task description.
   `published_only` is forced on: a draft is unreviewed, and this result reaches
   a model that will follow it as a proven procedure.
@@ -257,8 +263,8 @@ on the settings page, because finished jobs expire from the queue.
   lowercased and non-`[a-z0-9_-]` characters become underscores; a name that
   collides with an earlier one is skipped rather than shadowing it.
 
-Both shapes obey the same two gates: the skills are owner-scoped on disk, so a
-token only sees skills owned by the user who created it, and the administrator's
+Both shapes obey the same two gates: the learned skills are owner-scoped on disk, so a
+token only sees learned skills owned by the user who created it, and the administrator's
 allowlist (**Settings → MCP**) narrows the tool list as well as the search. An
 empty result says so explicitly rather than leaving the caller to guess, and a
 `skill_*` name this caller was never offered comes back as an unknown tool —
