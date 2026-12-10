@@ -211,10 +211,7 @@ function McpPage() {
           label={t('admin.nav.mcp')}
           value={section}
           onChange={setSection}
-          options={SECTIONS.map((id) => {
-            const st = id in status ? status[id as Family] : undefined;
-            return { value: id, label: t(`mcpServer.nav.${id}`), dot: st ? (st.on ? 'on' : 'off') : undefined };
-          })}
+          options={SECTIONS.map((id) => ({ value: id, label: t(`mcpServer.nav.${id}`) }))}
         />
       }
     >

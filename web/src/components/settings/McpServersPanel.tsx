@@ -169,7 +169,7 @@ function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
           <button type="button" disabled={saving} className="text-muted-foreground hover:text-foreground" onClick={() => save(list.map((x) => x.name))}>{t('settings.users.none')}</button>
         </div>
       </div>
-      <div className="max-h-72 space-y-0.5 overflow-y-auto rounded-lg border bg-background p-1.5">
+      <div className="max-h-72 space-y-0.5 overflow-y-auto rounded-lg bg-muted/40 p-1.5">
         {list.map((tool) => (
           <label key={tool.name} className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 hover:bg-accent/60">
             <input
@@ -227,8 +227,8 @@ function ServerRow({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
   };
 
   return (
-    <div className="rounded-lg border bg-background">
-      <div className="flex cursor-pointer items-center gap-3 px-3 py-2" onClick={() => setOpen((v) => !v)}>
+    <div className="border-t border-border/60 first:border-t-0">
+      <div className="flex cursor-pointer items-center gap-3 py-2.5" onClick={() => setOpen((v) => !v)}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm">{srv.name}</span>
@@ -276,10 +276,10 @@ function ServerRow({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
         </div>
       </div>
       {srv.is_enabled && srv.status === 'error' && srv.error && (
-        <pre className="mx-3 mb-2 max-h-40 overflow-auto rounded-md bg-destructive/10 p-2 text-[11px] whitespace-pre-wrap text-destructive-foreground">{srv.error}</pre>
+        <pre className="mb-2 max-h-40 overflow-auto rounded-md bg-destructive/10 p-2 text-[11px] whitespace-pre-wrap text-destructive-foreground">{srv.error}</pre>
       )}
       {open && (
-        <div className="border-t px-3 pt-1 pb-3">
+        <div className="pb-3">
           {envKeys.length > 0 && (
             <div className="pt-2 text-xs text-muted-foreground">
               {t('settings.mcpServers.envVars')}: <span className="font-mono">{envKeys.join(', ')}</span>
@@ -448,10 +448,10 @@ function Presets({ onAdded }: { onAdded: () => void }) {
   };
 
   return (
-    <Section title={t('settings.mcpServers.presetsTitle')} padded>
-      <div className="space-y-1.5">
+    <Section title={t('settings.mcpServers.presetsTitle')}>
+      <div>
         {open.map((p) => (
-          <div key={p.id} className="flex items-center gap-3 rounded-lg border bg-background px-3 py-2">
+          <div key={p.id} className="flex items-center gap-3 border-t border-border/60 py-2.5 first:border-t-0">
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm">{p.name}</div>
               <div className="text-xs text-muted-foreground">
@@ -465,7 +465,7 @@ function Presets({ onAdded }: { onAdded: () => void }) {
           </div>
         ))}
       </div>
-      {problem && <p className="pt-2 text-xs text-destructive-foreground">{problem}</p>}
+      {problem && <p className="pb-3 text-xs text-destructive-foreground">{problem}</p>}
     </Section>
   );
 }
@@ -483,16 +483,15 @@ export function McpServersPanel({ className }: { className?: string }) {
 
   return (
     <Page className={className}>
-      <Section title={t('settings.mcpServers.title')} padded>
-        <p className="pb-3 text-[13px] text-muted-foreground">{t('settings.mcpServers.intro')}</p>
+      <Section title={t('settings.mcpServers.title')} hint={t('settings.mcpServers.intro')}>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          <p className="py-3 text-sm text-muted-foreground">{t('common.loading')}</p>
         ) : error ? (
-          <p className="text-sm text-destructive-foreground">{(error as Error).message}</p>
+          <p className="py-3 text-sm text-destructive-foreground">{(error as Error).message}</p>
         ) : (servers ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('settings.mcpServers.empty')}</p>
+          <p className="py-3 text-[13px] text-muted-foreground">{t('settings.mcpServers.empty')}</p>
         ) : (
-          <div className="space-y-1.5">
+          <div>
             {(servers ?? []).map((srv) => <ServerRow key={srv.id} srv={srv} onChanged={refresh} />)}
           </div>
         )}

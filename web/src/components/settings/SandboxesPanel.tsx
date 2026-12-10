@@ -14,7 +14,7 @@ import {
   type SandboxAccountRow,
 } from '@/api/client';
 import { cn } from '@/lib/utils';
-import { Page, Section } from '../SettingsDialog';
+import { Page, Row, Section } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -41,7 +41,7 @@ function ListTools({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-2 pb-1.5">
+    <div className="flex flex-wrap items-center gap-2 py-2.5">
       <Input
         className="h-7 w-56 text-xs"
         value={query}
@@ -139,13 +139,11 @@ export function SandboxesPanel() {
 
   return (
     <Page>
-      <Section title={t('settings.sandboxes.limitTitle')}>
-        <p className="pb-2 text-xs text-muted-foreground">
-          {t(data.mode === 'per-account' ? 'settings.sandboxes.modePerAccount' : 'settings.sandboxes.modeShared')}{' '}
-          {t('settings.sandboxes.limitHint')}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">{t('settings.sandboxes.defaultLimit')}</span>
+      <Section
+        title={t('settings.sandboxes.limitTitle')}
+        hint={t(data.mode === 'per-account' ? 'settings.sandboxes.modePerAccount' : 'settings.sandboxes.modeShared')}
+      >
+        <Row label={t('settings.sandboxes.defaultLimit')} hint={t('settings.sandboxes.limitHint')}>
           <Input
             className="w-28"
             inputMode="numeric"
@@ -158,7 +156,7 @@ export function SandboxesPanel() {
           <Button size="sm" disabled={busy || defaultMb === null} onClick={() => void saveDefault()}>
             {t('settings.sandboxes.save')}
           </Button>
-        </div>
+        </Row>
       </Section>
 
       <Section title={t('settings.sandboxes.accountsTitle')}>
@@ -173,7 +171,7 @@ export function SandboxesPanel() {
           return (
             <>
               <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={['size', 'name']} shown={Math.min(limit, rows.length)} total={rows.length} />
-              <div className="space-y-1">
+              <div className="border-t border-border/60">
                 {rows.slice(0, limit).map((row) => (
             <AccountRow
               key={row.account}
@@ -227,10 +225,10 @@ function AccountRow({
   // One compact line per account, so a long list stays scannable; the own
   // limit and the files are in the opened row.
   return (
-    <div className={cn('rounded-lg border bg-background', open && 'border-foreground/20')}>
+    <div className={cn('-mx-4 border-b border-border/60 last:border-b-0', open && 'bg-accent/20')}>
       <button
         type="button"
-        className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_auto] items-center gap-x-3 px-3 py-1.5 text-left hover:bg-accent/40"
+        className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left hover:bg-accent/40 sm:grid-cols-[1rem_minmax(0,1fr)_auto_auto]"
         onClick={onToggle}
         aria-expanded={open}
       >
@@ -247,7 +245,7 @@ function AccountRow({
           {formatBytes(row.usage_bytes)}
           {row.quota_bytes ? ` / ${formatBytes(row.quota_bytes)}` : ''}
         </span>
-        <span className="w-20">
+        <span className="w-20 max-sm:hidden">
           <UsageBar used={row.usage_bytes} quota={row.quota_bytes} />
         </span>
       </button>

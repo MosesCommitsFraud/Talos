@@ -1,13 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpenIcon,
-  ChevronDownIcon,
   DownloadIcon,
   FileIcon,
   MessageSquareIcon,
   PencilIcon,
   PlusIcon,
-  SquarePenIcon,
   Trash2Icon,
   UploadIcon,
   XIcon,
@@ -29,7 +27,6 @@ import { cn } from '@/lib/utils';
 import { Markdown } from '../Markdown';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
-import { Menu, MenuItem, MenuPopup, MenuTrigger, roomyMenuClass } from '../ui/menu';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
 import { Switch } from '../ui/misc';
@@ -167,12 +164,14 @@ function SkillRow({
   skill,
   canManage,
   onOpen,
+  onEdit,
   onToggle,
   onDelete,
 }: {
   skill: SharedSkill;
   canManage: boolean;
   onOpen: () => void;
+  onEdit: () => void;
   onToggle: (enabled: boolean) => void;
   onDelete: () => void;
 }) {
@@ -204,6 +203,17 @@ function SkillRow({
       )}
       <div className="relative flex shrink-0 items-center gap-0.5">
         {canManage && <Switch checked={skill.enabled} onCheckedChange={onToggle} aria-label={skill.name} className="mr-1.5" />}
+        {canManage && (
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            title={t('customize.editSkill')}
+            aria-label={t('customize.editSkill')}
+            onClick={onEdit}
+          >
+            <PencilIcon />
+          </Button>
+        )}
         <Button
           size="icon-sm"
           variant="ghost-muted"
@@ -229,19 +239,14 @@ function SkillRow({
   );
 }
 
-/** The /customize page: what the assistant knows how to do and what it can reach.
- *  Skills is the shared SKILL.md library, a flat list to search and read: every
- *  skill opens to its instructions, and admins switch it on, replace or remove
- *  it. Connectors are the MCP servers: admin-only, because /api/mcp is and a
- *  stdio connector runs a process on the host. */
-export function CustomizeWorkspace() {
+/** The shared skill library: search, the skills as a list, and the ways to a
+ *  new one — the editor first, a chat with the assistant, or a file. Used on
+ *  the Customize page and on the admin page for skills. */
+export function SkillsLibrary() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const auth = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
-  const tabs: Tab[] = auth?.is_admin ? ['skills', 'connectors'] : ['skills'];
-  const [selectedTab, setTab] = useState<Tab>('skills');
-  const tab: Tab = tabs.includes(selectedTab) ? selectedTab : 'skills';
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [openName, setOpenName] = useState<string | null>(null);
@@ -293,69 +298,101 @@ export function CustomizeWorkspace() {
       (s.description ?? '').toLowerCase().includes(needle),
   );
   const opened = openName ? (all.find((s) => s.name === openName) ?? null) : null;
-  // Three ways to a new skill: talk it through with the assistant, fill in the
-  // editor's brief, or upload a finished SKILL.md / bundle.
-  const addButton = canManage && (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button>
-          <PlusIcon /> {t('customize.addSkill')} <ChevronDownIcon className="-me-1 opacity-70" />
-        </Button>
-      </MenuTrigger>
-      <MenuPopup align="end" className={cn(roomyMenuClass, 'w-72')}>
-        <MenuItem onSelect={() => setChatStart(true)}>
-          <MessageSquareIcon />
-          <span className="min-w-0 flex-1">
-            <span className="block">{t('customize.add.chat')}</span>
-            <span className="block text-[11px] text-muted-foreground">{t('customize.add.chatHint')}</span>
-          </span>
-        </MenuItem>
-        <MenuItem onSelect={() => setEditor({ mode: 'new' })}>
-          <SquarePenIcon />
-          <span className="min-w-0 flex-1">
-            <span className="block">{t('customize.add.editor')}</span>
-            <span className="block text-[11px] text-muted-foreground">{t('customize.add.editorHint')}</span>
-          </span>
-        </MenuItem>
-        <MenuItem onSelect={() => fileRef.current?.click()}>
-          <UploadIcon />
-          <span className="min-w-0 flex-1">
-            <span className="block">{t('customize.add.upload')}</span>
-            <span className="block text-[11px] text-muted-foreground">{t('customize.add.uploadHint')}</span>
-          </span>
-        </MenuItem>
-      </MenuPopup>
-    </Menu>
+  // The editor is the main way and gets the button; a chat and a file upload
+  // sit beside it. Below `sm` the two shrink to their icons.
+  const addButtons = canManage && (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Button size="sm" variant="ghost" onClick={() => setChatStart(true)} title={t('customize.add.chatHint')}>
+        <MessageSquareIcon /> <span className="max-sm:hidden">{t('customize.add.chat')}</span>
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()} title={t('customize.add.uploadHint')}>
+        <UploadIcon /> <span className="max-sm:hidden">{t('customize.add.upload')}</span>
+      </Button>
+      <Button size="sm" onClick={() => setEditor({ mode: 'new' })}>
+        <PlusIcon /> {t('customize.newSkill')}
+      </Button>
+    </div>
   );
 
   return (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".md,.zip,text/markdown,application/zip"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void upload(f);
+          e.target.value = '';
+        }}
+      />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <SearchInput
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('customize.searchPlaceholder')}
+          wrapperClassName="min-w-40 flex-1 sm:max-w-72"
+          className="h-8"
+        />
+        {all.length > 0 && (
+          <span className="text-xs text-muted-foreground tabular-nums max-sm:hidden">
+            {t('customize.skillCount', { on: all.filter((s) => s.enabled).length, total: all.length })}
+          </span>
+        )}
+        <div className="ml-auto">{addButtons}</div>
+      </div>
+      {error && <p className="mb-2 text-xs text-destructive-foreground">{error}</p>}
+      {isLoading && <p className="py-10 text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {!isLoading && skills.length === 0 && (
+        <EmptyState
+          icon={<BookOpenIcon />}
+          title={t(needle ? 'customize.noMatches' : 'customize.emptyTitle')}
+          hint={needle ? undefined : t('customize.emptyHint')}
+        />
+      )}
+      {skills.length > 0 && (
+        <div className="border-y border-border/60">
+          {skills.map((s) => (
+            <SkillRow
+              key={s.name}
+              skill={s}
+              canManage={canManage}
+              onOpen={() => setOpenName(s.name)}
+              onEdit={() => setEditor({ mode: 'edit', name: s.name })}
+              onToggle={(enabled) => toggle.mutate({ name: s.name, enabled })}
+              onDelete={() => void remove(s)}
+            />
+          ))}
+        </div>
+      )}
+      <SkillDialog
+        skill={opened}
+        canManage={canManage}
+        onClose={() => setOpenName(null)}
+        onToggle={(enabled) => opened && toggle.mutate({ name: opened.name, enabled })}
+        onEdit={() => {
+          if (!opened) return;
+          setOpenName(null);
+          setEditor({ mode: 'edit', name: opened.name });
+        }}
+      />
+      <SkillEditor target={editor} existing={all.map((s) => s.name)} onClose={() => setEditor(null)} />
+      <SkillChatStart open={chatStart} onClose={() => setChatStart(false)} />
+    </>
+  );
+}
+
+/** The /customize page: the skill library, and for admins the MCP connectors. */
+export function CustomizeWorkspace() {
+  const { t } = useTranslation();
+  const auth = useAuth();
+  const tabs: Tab[] = auth?.is_admin ? ['skills', 'connectors'] : ['skills'];
+  const [selectedTab, setTab] = useState<Tab>('skills');
+  const tab: Tab = tabs.includes(selectedTab) ? selectedTab : 'skills';
+  return (
     <Page
       title={t('sidebar.customize')}
-      actions={
-        // Hidden rather than removed on the other tab: the title row keeps its
-        // height, also where the actions wrap, so switching tabs moves nothing.
-        <div className={cn('flex items-center gap-2', tab !== 'skills' && 'invisible')}>
-          <SearchInput
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('customize.searchPlaceholder')}
-            wrapperClassName="w-56"
-            className="h-8"
-          />
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".md,.zip,text/markdown,application/zip"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload(f);
-              e.target.value = '';
-            }}
-          />
-          {addButton}
-        </div>
-      }
       belowTitle={
         tabs.length > 1 ? (
           <Segmented<Tab>
@@ -367,57 +404,7 @@ export function CustomizeWorkspace() {
         ) : undefined
       }
     >
-      {tab === 'connectors' ? (
-        <McpServersPanel className="px-0 pb-0 sm:px-0" />
-      ) : (
-        <>
-          <div className="mb-2 flex items-baseline justify-between gap-4">
-            <p className="max-w-[72ch] text-xs text-muted-foreground">{t('settings.skills.intro')}</p>
-            {all.length > 0 && (
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {t('customize.skillCount', { on: all.filter((s) => s.enabled).length, total: all.length })}
-              </span>
-            )}
-          </div>
-          {error && <p className="mb-2 text-xs text-destructive-foreground">{error}</p>}
-          {isLoading && <p className="py-10 text-sm text-muted-foreground">{t('common.loading')}</p>}
-          {!isLoading && skills.length === 0 && (
-            <EmptyState
-              icon={<BookOpenIcon />}
-              title={t(needle ? 'customize.noMatches' : 'customize.emptyTitle')}
-              hint={needle ? undefined : t('customize.emptyHint')}
-              action={needle ? undefined : addButton || undefined}
-            />
-          )}
-          {skills.length > 0 && (
-            <div className="border-y border-border/60">
-              {skills.map((s) => (
-                <SkillRow
-                  key={s.name}
-                  skill={s}
-                  canManage={canManage}
-                  onOpen={() => setOpenName(s.name)}
-                  onToggle={(enabled) => toggle.mutate({ name: s.name, enabled })}
-                  onDelete={() => void remove(s)}
-                />
-              ))}
-            </div>
-          )}
-          <SkillDialog
-            skill={opened}
-            canManage={canManage}
-            onClose={() => setOpenName(null)}
-            onToggle={(enabled) => opened && toggle.mutate({ name: opened.name, enabled })}
-            onEdit={() => {
-              if (!opened) return;
-              setOpenName(null);
-              setEditor({ mode: 'edit', name: opened.name });
-            }}
-          />
-          <SkillEditor target={editor} existing={all.map((s) => s.name)} onClose={() => setEditor(null)} />
-          <SkillChatStart open={chatStart} onClose={() => setChatStart(false)} />
-        </>
-      )}
+      {tab === 'connectors' ? <McpServersPanel className="px-0 pb-0 sm:px-0" /> : <SkillsLibrary />}
     </Page>
   );
 }

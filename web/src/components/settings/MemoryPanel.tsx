@@ -178,9 +178,7 @@ export function MemoryPanel() {
   return (
     <Page>
       <Section title={t('settings.memory.title')}>
-        {/* Not a Row hint: the dialog hides those, and who can see this matters. */}
-        <p className="pb-1 text-[13px] leading-snug text-muted-foreground">{t('settings.memory.enabledHint')}</p>
-        <Row label={t('settings.memory.enabled')}>
+        <Row label={t('settings.memory.enabled')} hint={t('settings.memory.enabledHint')}>
           <Switch
             checked={enabled}
             disabled={prefLoading || toggle.isPending}

@@ -117,7 +117,7 @@ function AllowedModels({ user, onSaved, readOnly }: { user: AppUser; onSaved: ()
       {allModels.length === 0 ? (
         <div className="text-xs text-muted-foreground">{t('settings.users.noModels')}</div>
       ) : (
-        <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg border bg-background p-1.5">
+        <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg bg-muted/40 p-1.5">
           {allModels.map((m) => (
             <label key={m.mid} className={cn('flex items-center gap-2 rounded-md px-1.5 py-1 text-sm', readOnly ? 'opacity-70' : 'cursor-pointer hover:bg-accent/60')} title={m.mid}>
               <input type="checkbox" checked={effectiveChecked.has(m.mid)} disabled={readOnly} onChange={() => toggle(m.mid)} className="accent-primary" />
@@ -146,7 +146,7 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
   const savePriv = (patch: UserPrivileges) =>
     void setUserPrivileges(user.username, patch).then(onSaved).catch(() => {});
   return (
-    <div className="border-t px-3 pt-2 pb-3">
+    <div className="pb-3">
       {readOnly && (
         <p className="pt-1.5 pb-1 text-xs text-muted-foreground">{t('settings.users.adminReadOnly')}</p>
       )}
@@ -245,9 +245,9 @@ function UserRow({ user, currentUser, adminCount, onChanged }: {
   };
 
   return (
-    <div className="rounded-lg border bg-background">
+    <div className="border-t border-border/60 first:border-t-0">
       <div
-        className="flex cursor-pointer items-center gap-3 px-3 py-2"
+        className="flex cursor-pointer flex-wrap items-center gap-3 py-2.5"
         onClick={() => setOpen((v) => !v)}
       >
         <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
@@ -261,12 +261,12 @@ function UserRow({ user, currentUser, adminCount, onChanged }: {
             {user.display_name ? user.username : t('settings.users.manageHint')}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button variant="outline" size="sm" onClick={rename}>{t('settings.users.rename')}</Button>
-          <Button variant="outline" size="sm" onClick={resetPassword}>{t('settings.users.resetPassword')}</Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="sm" onClick={rename}>{t('settings.users.rename')}</Button>
+          <Button variant="ghost" size="sm" onClick={resetPassword}>{t('settings.users.resetPassword')}</Button>
           {user.is_admin
-            ? canDemote && <Button variant="outline" size="sm" onClick={() => setAdmin(false)}>{t('settings.users.demote')}</Button>
-            : <Button variant="outline" size="sm" onClick={() => setAdmin(true)}>{t('settings.users.makeAdmin')}</Button>}
+            ? canDemote && <Button variant="ghost" size="sm" onClick={() => setAdmin(false)}>{t('settings.users.demote')}</Button>
+            : <Button variant="ghost" size="sm" onClick={() => setAdmin(true)}>{t('settings.users.makeAdmin')}</Button>}
           {!user.is_admin && (
             <button
               type="button"
@@ -312,8 +312,8 @@ export function UsersPanel({ currentUser }: { currentUser?: string }) {
         </Row>
       </Section>
 
-      <Section title={t('settings.users.usersTitle')} padded>
-        <div className="space-y-1.5">
+      <Section title={t('settings.users.usersTitle')}>
+        <div>
           {(users ?? []).map((u) => (
             <UserRow key={u.username} user={u} currentUser={currentUser} adminCount={adminCount} onChanged={refresh} />
           ))}
@@ -323,13 +323,13 @@ export function UsersPanel({ currentUser }: { currentUser?: string }) {
       <Section title={t('settings.users.addUser')} padded>
         <div className="space-y-3">
           <FormGrid>
-            <Field label={t('settings.users.email')} hint={t('settings.users.emailHint')}>
+            <Field label={t('settings.users.email')}>
               <Input type="email" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
             </Field>
-            <Field label={t('settings.users.displayName')} hint={t('settings.users.displayNameHint')}>
+            <Field label={t('settings.users.displayName')}>
               <Input autoComplete="off" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             </Field>
-            <Field label={t('settings.users.passwordMin')} hint={t('settings.users.passwordHint')}>
+            <Field label={t('settings.users.passwordMin')}>
               <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <div className="flex items-center gap-2.5 self-end pb-1.5 text-sm">

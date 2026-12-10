@@ -11,13 +11,13 @@ import {
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
+  PencilIcon,
   PlusIcon,
   ShieldIcon,
   SparklesIcon,
   SunIcon,
   Trash2Icon,
   UserIcon,
-  WrenchIcon,
   XIcon,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -104,32 +104,33 @@ export function Page({ children, className }: { children: React.ReactNode; class
   return <div className={cn('@container/settings flex flex-col gap-8 px-6 pt-0 pb-8 sm:px-10', className)}>{children}</div>;
 }
 
-/** A titled group. Rows go inside as direct children (self-dividing);
- *  free-form content can opt into a little breathing room with `padded`. */
-export function Section({ title, action, padded, children }: { title: string; action?: React.ReactNode; padded?: boolean; children: React.ReactNode }) {
-  // A panel's first section is often named after the panel, which the dialog
-  // already prints as the page title: the heading is then left out (the row
-  // stays if it carries an action).
+/** A titled group: a heading (with an optional one-line hint) over a card.
+ *  Rows go inside as direct children and divide themselves; free-form content
+ *  opts into inner padding with `padded`. Every settings page — the dialog and
+ *  the admin area — is built from these, so they all read the same. */
+export function Section({ title, hint, action, padded, children }: { title: string; hint?: string; action?: React.ReactNode; padded?: boolean; children: React.ReactNode }) {
+  // A panel's first section is often named after the panel, which the page
+  // already prints as its title: the heading is then left out (the row stays
+  // if it carries an action or a hint).
   const repeatsPageTitle = useContext(PanelTitleContext) === title;
   return (
     <section>
-      {(!repeatsPageTitle || action) && (
-        <header className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-1">
-          <h2 className={cn('text-[15px] font-semibold tracking-[-0.01em] text-foreground', repeatsPageTitle && 'sr-only')}>{title}</h2>
-          {action && <div className="ml-auto flex items-center">{action}</div>}
+      {(!repeatsPageTitle || action || hint) && (
+        <header className="flex min-h-7 flex-wrap items-end justify-between gap-x-3 gap-y-1 pb-2">
+          <div className="min-w-0">
+            <h2 className={cn('text-[15px] font-semibold tracking-[-0.01em] text-foreground', repeatsPageTitle && 'sr-only')}>{title}</h2>
+            {hint && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{hint}</p>}
+          </div>
+          {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
         </header>
       )}
-      <div className={cn('text-card-foreground', padded && 'pt-2 pb-1')}>
+      <div className={cn('rounded-xl border bg-card text-card-foreground', padded ? 'p-4' : 'px-4')}>
         {children}
       </div>
     </section>
   );
 }
 
-/** Just the section heading, for panels that lay out their own lists. */
-function SectionHeader({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{children}</h2>;
-}
 
 /** A single setting row: title + description on the left, control on the right.
  *  Rows separate themselves with a hairline so they read as a grouped list. */
@@ -232,13 +233,11 @@ function useEndpoints() {
   return (data ?? []).filter((e) => e.is_enabled && e.model_type !== 'embedding');
 }
 
-export function EndpointModelRows({ s, epKey, modelKey, label }: { s: Draft; epKey: string; modelKey: string; label: string }) {
+export function EndpointModelRows({ s, epKey, modelKey, label, hint }: { s: Draft; epKey: string; modelKey: string; label: string; hint?: string }) {
   const { t } = useTranslation();
   const { data } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
   // Unreachable endpoints stay listed (marked offline) instead of vanishing:
-  // a server that is still starting, or one whose model list has not been
-  // fetched yet, must remain selectable — otherwise the picker looks as if
-  // the endpoint was never added.
+  // a server that is still starting must remain selectable.
   const endpoints = (data ?? []).filter((e) => e.model_type !== 'embedding');
   const epId = String(s.value(epKey) ?? '');
   const current = String(s.value(modelKey) ?? '');
@@ -246,39 +245,35 @@ export function EndpointModelRows({ s, epKey, modelKey, label }: { s: Draft; epK
   const listed = selected ? selected.models : endpoints.filter((e) => e.is_enabled).flatMap((e) => e.models);
   // Keep the saved model selectable even while its endpoint reports none.
   const models = current && !listed.includes(current) ? [current, ...listed] : listed;
+  // Server and model side by side in one row: which model does this job.
   return (
-    <>
-      <Row label={t('settings.ai.endpoint', { label })}>
-        <Select
-          className="w-56"
-          value={epId}
-          onChange={(v) => s.setValue(epKey, v)}
-          options={[
-            { value: '', label: '—' },
-            ...endpoints.map((e) => ({
-              value: e.id,
-              label: e.is_enabled ? e.name : `${e.name} (${t('settings.ai.endpointOffline')})`,
-            })),
-          ]}
-        />
-      </Row>
-      <Row
-        label={t('settings.ai.model', { label })}
-        hint={selected && !selected.is_enabled ? t('settings.ai.endpointOfflineHint') : undefined}
-      >
-        <Select
-          className="w-56"
-          value={current}
-          onChange={(v) => s.setValue(modelKey, v)}
-          // Automatic stores no model name, so switching the endpoint's
-          // container to another model never leaves a stale name behind.
-          options={[
-            { value: '', label: epId ? t('settings.ai.modelAuto') : '—' },
-            ...models.map((m) => ({ value: m })),
-          ]}
-        />
-      </Row>
-    </>
+    <Row label={label} hint={selected && !selected.is_enabled ? t('settings.ai.endpointOfflineHint') : hint} stacked>
+      <Select
+        className="w-full @3xl/settings:w-44"
+        value={epId}
+        onChange={(v) => s.setValue(epKey, v)}
+        aria-label={t('settings.ai.server')}
+        options={[
+          { value: '', label: t('settings.ai.noServer') },
+          ...endpoints.map((e) => ({
+            value: e.id,
+            label: e.is_enabled ? e.name : `${e.name} (${t('settings.ai.endpointOffline')})`,
+          })),
+        ]}
+      />
+      <Select
+        className="w-full @3xl/settings:w-60"
+        value={current}
+        onChange={(v) => s.setValue(modelKey, v)}
+        aria-label={t('settings.ai.modelLabel')}
+        // Automatic stores no model name, so switching the endpoint's
+        // container to another model never leaves a stale name behind.
+        options={[
+          { value: '', label: epId ? t('settings.ai.modelAuto') : '—' },
+          ...models.map((m) => ({ value: m })),
+        ]}
+      />
+    </Row>
   );
 }
 
@@ -290,7 +285,7 @@ export function VisionModelRow({ s }: { s: Draft }) {
   return (
     <Row label={t('settings.ai.visionModel')}>
       <Select
-        className="w-56"
+        className="w-full @lg/settings:w-[26.5rem]"
         value={String(s.value('vision_model') ?? '')}
         onChange={(v) => s.setValue('vision_model', v)}
         options={[{ value: '', label: t('settings.ai.autoDetect') }, ...models.map((m) => ({ value: m }))]}
@@ -307,36 +302,38 @@ export function FallbacksEditor({ s, k }: { s: Draft; k: string }) {
   const list: Fallback[] = Array.isArray(s.value(k)) ? (s.value(k) as Fallback[]) : [];
   const allModels = endpoints.flatMap((e) => e.models.map((model) => ({ endpoint_id: e.id, model, name: e.name })));
   return (
-    <div className="space-y-1.5 border-t border-border/60 py-3 first:border-t-0">
-      <div className="text-xs text-muted-foreground">{t('settings.ai.fallbacks')}</div>
-      {list.map((f, i) => (
-        <div key={`${f.endpoint_id}:${f.model}:${i}`} className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate rounded-lg border bg-card px-2.5 py-1 text-xs">
-            {f.model} <span className="text-muted-foreground">· {endpoints.find((e) => e.id === f.endpoint_id)?.name ?? f.endpoint_id}</span>
-          </span>
-          <button
-            type="button"
-            aria-label={t('settings.ai.removeFallback')}
-            onClick={() => s.setValue(k, list.filter((_, j) => j !== i))}
-            className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <XIcon className="size-3.5" />
-          </button>
-        </div>
-      ))}
-      <Select
-        className="w-full"
-        value=""
-        onChange={(v) => {
-          const found = allModels.find((m) => `${m.endpoint_id}:${m.model}` === v);
-          if (found) s.setValue(k, [...list, { endpoint_id: found.endpoint_id, model: found.model }]);
-        }}
-        options={[
-          { value: '', label: t('settings.ai.addFallback') },
-          ...allModels.map((m) => ({ value: `${m.endpoint_id}:${m.model}`, label: `${m.model} · ${m.name}` })),
-        ]}
-      />
-    </div>
+    <Row label={t('settings.ai.fallbacksLabel')} hint={t('settings.ai.fallbacksHint')} stacked>
+      <div className="flex w-full flex-col gap-1.5 @3xl/settings:w-[26.5rem]">
+        {list.map((f, i) => (
+          <div key={`${f.endpoint_id}:${f.model}:${i}`} className="flex items-center gap-2">
+            <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{i + 1}.</span>
+            <span className="min-w-0 flex-1 truncate rounded-lg border bg-background px-2.5 py-1 text-xs">
+              {f.model} <span className="text-muted-foreground">· {endpoints.find((e) => e.id === f.endpoint_id)?.name ?? f.endpoint_id}</span>
+            </span>
+            <button
+              type="button"
+              aria-label={t('settings.ai.removeFallback')}
+              onClick={() => s.setValue(k, list.filter((_, j) => j !== i))}
+              className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          </div>
+        ))}
+        <Select
+          className="w-full"
+          value=""
+          onChange={(v) => {
+            const found = allModels.find((m) => `${m.endpoint_id}:${m.model}` === v);
+            if (found) s.setValue(k, [...list, { endpoint_id: found.endpoint_id, model: found.model }]);
+          }}
+          options={[
+            { value: '', label: t('settings.ai.addFallback') },
+            ...allModels.map((m) => ({ value: `${m.endpoint_id}:${m.model}`, label: `${m.model} · ${m.name}` })),
+          ]}
+        />
+      </div>
+    </Row>
   );
 }
 
@@ -778,12 +775,12 @@ export function IntegrationsPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <Page>
-      <Section title={t('settings.integrations.title')} padded>
-        <div className="space-y-1.5">
+      <Section title={t('settings.integrations.title')}>
+        <div>
           {(integrations ?? []).map((it, i) => {
             const id = String(it.id ?? i);
             return (
-              <div key={id} className="flex items-center gap-3 rounded-lg border bg-background px-3 py-2">
+              <div key={id} className="flex items-center gap-3 border-b border-border/60 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{String(it.name ?? id)}</div>
                   {typeof it.base_url === 'string' && it.base_url && <div className="truncate text-xs text-muted-foreground">{it.base_url}</div>}
@@ -803,14 +800,14 @@ export function IntegrationsPanel({ onClose }: { onClose: () => void }) {
               </div>
             );
           })}
-          {(integrations ?? []).length === 0 && <p className="text-xs text-muted-foreground">{t('settings.integrations.none')}</p>}
+          {(integrations ?? []).length === 0 && <p className="border-b border-border/60 py-3 text-[13px] text-muted-foreground">{t('settings.integrations.none')}</p>}
         </div>
 
-        <div className="space-y-3 border-t border-border/60 pt-3 mt-3">
+        <div className="space-y-3 py-4">
           <div className="text-sm font-medium">{t('settings.integrations.addIntegration')}</div>
           <FormGrid>
           {presetEntries.length > 0 && (
-            <Field label={t('settings.integrations.preset')} hint={t('settings.integrations.presetHint')}>
+            <Field label={t('settings.integrations.preset')}>
             <Select
               className="w-full"
               value={preset}
@@ -823,13 +820,13 @@ export function IntegrationsPanel({ onClose }: { onClose: () => void }) {
             />
             </Field>
           )}
-          <Field label={t('settings.integrations.name')} hint={t('settings.integrations.nameHint')}>
+          <Field label={t('settings.integrations.name')}>
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
-          <Field label={t('settings.integrations.baseUrl')} hint={t('settings.integrations.baseUrlHint')}>
+          <Field label={t('settings.integrations.baseUrl')}>
             <Input placeholder="https://" value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} />
           </Field>
-          <Field label={t('settings.integrations.apiKey')} hint={t('settings.integrations.apiKeyHint')}>
+          <Field label={t('settings.integrations.apiKey')}>
             <Input type="password" autoComplete="off" value={form.api_key} onChange={(e) => setForm({ ...form, api_key: e.target.value })} />
           </Field>
           </FormGrid>
@@ -853,12 +850,11 @@ function SqlMiniRagSection({ onClose }: { onClose: () => void }) {
   const { data } = useQuery({ queryKey: ['rag-bases'], queryFn: fetchRagBases });
   const minis = (data?.bases ?? []).filter((b) => b.kind === 'mini' && b.connection);
   return (
-    <Section title={t('settings.sql.contextTitle')} padded>
-      <p className="mb-3 text-xs text-muted-foreground/80">{t('settings.sql.contextHint')}</p>
-      <div className="space-y-1.5">
-        {minis.length === 0 && <p className="text-xs text-muted-foreground">{t('settings.sql.knowledgeEmpty')}</p>}
+    <Section title={t('settings.sql.contextTitle')} hint={t('settings.sql.contextHint')}>
+      <div>
+        {minis.length === 0 && <p className="py-3 text-[13px] text-muted-foreground">{t('settings.sql.knowledgeEmpty')}</p>}
         {minis.map((m) => (
-          <div key={m.id} className="flex items-center gap-3 rounded-lg border bg-background px-3 py-2">
+          <div key={m.id} className="flex items-center gap-3 border-t border-border/60 py-2.5 first:border-t-0">
             <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm">{m.name}</div>
@@ -942,13 +938,13 @@ function SqlDatabaseSection() {
   }, t('settings.sql.saved'));
 
   return (
-    <Section title={t('settings.sql.title')}>
-      <div className="flex flex-col gap-3 py-3">
+    <Section title={t('settings.sql.title')} hint={t('settings.sql.intro')}>
+      <div className="flex flex-col">
         {draft.length === 0 && <p className="text-sm text-muted-foreground">{t('settings.sql.empty')}</p>}
         {draft.map((row, i) => {
           const saved = data?.find((d) => d.id === row.id);
           return (
-            <div key={row.id ?? i} className="rounded-lg border border-border/60 p-3">
+            <div key={row.id ?? i} className="border-b border-border/60 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Input
                   className="min-w-[10rem] flex-1" placeholder={t('settings.sql.namePlaceholder')}
@@ -1006,12 +1002,10 @@ function SqlDatabaseSection() {
             </div>
           );
         })}
-        <div>
-          <Button size="sm" variant="outline" onClick={() => setDraft([...draft, newSqlRow()])}><PlusIcon /> {t('settings.sql.addDatabase')}</Button>
-        </div>
       </div>
-      <div className="flex items-center gap-2 border-t border-border/60 py-3">
-        <Button size="sm" onClick={save}>{t('common.save')}</Button>
+      <div className="flex flex-wrap items-center gap-2 py-3">
+        <Button size="sm" variant="outline" onClick={() => setDraft([...draft, newSqlRow()])}><PlusIcon /> {t('settings.sql.addDatabase')}</Button>
+        <Button size="sm" className="ml-auto" onClick={save}>{t('common.save')}</Button>
         {msg && <span className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</span>}
       </div>
     </Section>
@@ -1082,7 +1076,7 @@ export function WebPanel() {
         />
       </Section>
 
-      <Section title={t('settings.web.allowlist')} padded>
+      <Section title={t('settings.web.allowlist')} hint={t('settings.web.allowlistHint')} padded>
         <Textarea
           className="min-h-[110px] font-mono text-[13px]"
           placeholder={'wikipedia.org\ndocs.python.org\nheise.de'}
@@ -1091,7 +1085,7 @@ export function WebPanel() {
         />
       </Section>
 
-      <Section title={t('settings.web.blocklist')} padded>
+      <Section title={t('settings.web.blocklist')} hint={t('settings.web.blocklistHint')} padded>
         <Textarea
           className="min-h-[110px] font-mono text-[13px]"
           placeholder={'facebook.com\npastebin.com'}
@@ -1177,14 +1171,14 @@ export function ToolsPanel() {
   }
 
   return (
-    <Page className="gap-0">
-      <SectionHeader>{t('settings.tools.title')}</SectionHeader>
+    <Page>
+      <Section title={t('settings.tools.title')}>
       {TOOL_CAT_ORDER.filter((c) => groups.has(c)).map((cat) => {
         const items = groups.get(cat)!;
         const enabledCount = items.filter((i) => i.enabled).length;
         const open = !!openCats[cat];
         return (
-          <div key={cat} className="border-t border-border/60 first-of-type:border-t-0">
+          <div key={cat} className="border-t border-border/60 first:border-t-0">
             <div className="flex w-full items-center gap-2 py-2.5">
               <button
                 type="button"
@@ -1217,6 +1211,7 @@ export function ToolsPanel() {
           </div>
         );
       })}
+      </Section>
     </Page>
   );
 }
@@ -1290,11 +1285,8 @@ export function SystemPanel() {
     <Page>
       <AboutSection />
 
-      <Section title={t('settings.system.dataBackup')} padded>
-        <p className="pb-2 text-xs text-muted-foreground">
-          {t('settings.system.backupHint')}
-        </p>
-        <div className="flex items-center gap-2">
+      <Section title={t('settings.system.dataBackup')}>
+        <Row label={t('settings.system.backupHint')}>
           <Button variant="outline" size="sm" onClick={() => { window.location.href = '/api/export'; }}>{t('settings.system.exportData')}</Button>
           <Button variant="outline" size="sm" onClick={() => document.getElementById('sys-import-input')?.click()}>{t('settings.system.importData')}</Button>
           <input
@@ -1309,13 +1301,10 @@ export function SystemPanel() {
                 .catch((err) => setMsg((err as Error).message));
             }}
           />
-        </div>
+        </Row>
       </Section>
 
-      <Section title={t('settings.system.dangerZone')}>
-        <div className="pt-3.5 text-xs text-muted-foreground">
-          {t('settings.system.dangerHint')}
-        </div>
+      <Section title={t('settings.system.dangerZone')} hint={t('settings.system.dangerHint')}>
         {WIPE_KINDS.map((kind) => {
           const label = t(`settings.system.rows.${kind}.label`);
           return (
@@ -1370,7 +1359,7 @@ function AssistantEditor({ initial, onDone, onCancel }: { initial: Partial<Assis
   };
 
   return (
-    <div className="space-y-3 rounded-md border bg-card p-4">
+    <div className="space-y-1">
       <Row label={t('settings.assistants.enabled')}>
         <Switch checked={draft.is_enabled !== false} onCheckedChange={(v) => set('is_enabled', v)} />
       </Row>
@@ -1435,14 +1424,15 @@ export function AssistantsPanel() {
     <Page>
       <Section
         title={t('settings.assistants.title')}
+        hint={t('settings.assistants.intro')}
         action={!editing && <Button size="sm" onClick={() => setEditing({ ...EMPTY_ASSISTANT })}><PlusIcon /> {t('settings.assistants.new')}</Button>}
-        padded
+        padded={!!editing}
       >
         {editing && <AssistantEditor initial={editing} onDone={done} onCancel={() => setEditing(null)} />}
         {!editing && (
-          <div className="space-y-1.5">
+          <div>
             {(assistants ?? []).map((a) => (
-              <div key={a.id} className="flex items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+              <div key={a.id} className="flex items-center justify-between gap-2 border-t border-border/60 py-2.5 first:border-t-0">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 truncate text-sm">
                     {a.name}
@@ -1459,12 +1449,12 @@ export function AssistantsPanel() {
                     onCheckedChange={(v) => void updateAssistant(a.id, { is_enabled: v }).then(refresh)}
                     aria-label={a.is_enabled ? t('settings.models.enabled') : t('settings.models.disabled')}
                   />
-                  <Button size="icon-sm" variant="ghost" onClick={() => setEditing(a)} aria-label={t('common.edit')}><WrenchIcon /></Button>
+                  <Button size="icon-sm" variant="ghost" onClick={() => setEditing(a)} aria-label={t('common.edit')}><PencilIcon /></Button>
                   <Button size="icon-sm" variant="ghost" onClick={() => { if (window.confirm(t('settings.assistants.deleteConfirm', { name: a.name }))) void deleteAssistant(a.id).then(refresh); }} aria-label={t('common.delete')}><Trash2Icon /></Button>
                 </div>
               </div>
             ))}
-            {(assistants ?? []).length === 0 && <p className="text-xs text-muted-foreground">{t('settings.assistants.empty')}</p>}
+            {(assistants ?? []).length === 0 && <p className="py-3 text-[13px] text-muted-foreground">{t('settings.assistants.empty')}</p>}
           </div>
         )}
       </Section>

@@ -32,9 +32,9 @@ export function AgentTypesSection() {
   const rows = draft && !data.types.some((x) => x.name === draft.name) ? [...data.types, draft] : data.types;
 
   return (
-    <div className="space-y-2 pt-1">
-      <p className="text-xs text-muted-foreground">{t('settings.ai.agentTypes.hint', { folder: data.folder })}</p>
-      {rows.length === 0 && <p className="text-xs text-muted-foreground">{t('settings.ai.agentTypes.none')}</p>}
+    <div>
+      <p className="border-b border-border/60 py-2.5 text-[13px] text-muted-foreground">{t('settings.ai.agentTypes.hint', { folder: data.folder })}</p>
+      {rows.length === 0 && <p className="border-b border-border/60 py-2.5 text-[13px] text-muted-foreground">{t('settings.ai.agentTypes.none')}</p>}
       {rows.map((row) => (
         <TypeRow
           key={row.name}
@@ -48,7 +48,7 @@ export function AgentTypesSection() {
           }}
         />
       ))}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 py-3">
         <Input
           className="w-56"
           value={newName}
@@ -114,8 +114,8 @@ function TypeRow({
   };
 
   return (
-    <div className="rounded-lg border bg-background">
-      <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left" onClick={() => setOpen((o) => !o)}>
+    <div className="border-b border-border/60">
+      <button type="button" className="flex w-full items-center gap-2 py-2.5 text-left" onClick={() => setOpen((o) => !o)}>
         <span className="min-w-0 flex-1 truncate font-mono text-sm">{row.name}</span>
         <span className={cn('text-[11px]', row.loaded || isNew ? 'text-muted-foreground' : 'text-destructive-foreground')}>
           {isNew
@@ -127,7 +127,7 @@ function TypeRow({
         <ChevronDownIcon className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="space-y-2 border-t px-3 py-2.5">
+        <div className="space-y-2 pb-3">
           <Textarea className="min-h-56 font-mono text-xs" value={text} spellCheck={false} onChange={(e) => setText(e.target.value)} />
           <p className="text-[11px] text-muted-foreground">
             {t('settings.ai.agentTypes.toolsHint', {

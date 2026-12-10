@@ -10,7 +10,6 @@ import {
   Page,
   Row,
   Section,
-  SelectRow,
   TextRow,
   VisionModelRow,
   useSettingsDraft,
@@ -21,6 +20,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
 import { Textarea } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Segmented } from '../ui/segmented';
 
 /** The parts of the AI defaults, one shown at a time. The old dialog panel put
  *  all of them on one long scroll, which nobody could find anything in. */
@@ -168,20 +168,22 @@ function AiDefaults() {
   );
 }
 
+/* Each part is one or more cards (Section): a short title, then rows with a
+ * label, at most one line of hint, and the control on the right. */
+
 function ModelsSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   return (
     <>
-      <Section title={t('settings.ai.defaultModel')}>
-        <EndpointModelRows s={s} epKey="default_endpoint_id" modelKey="default_model" label={t('settings.ai.defaultLabel')} />
+      <Section title={t('settings.ai.chatCard')} hint={t('settings.ai.chatCardHint')}>
+        <EndpointModelRows s={s} epKey="default_endpoint_id" modelKey="default_model" label={t('settings.ai.chatModel')} />
         <FallbacksEditor s={s} k="default_model_fallbacks" />
       </Section>
-      <Section title={t('settings.ai.utilityModel')}>
-        <Row label={t('settings.ai.utilityRow')} hint={t('settings.ai.utilityHint')} />
-        <EndpointModelRows s={s} epKey="utility_endpoint_id" modelKey="utility_model" label={t('settings.ai.utilityLabel')} />
+      <Section title={t('settings.ai.utilityModel')} hint={t('settings.ai.utilityHint')}>
+        <EndpointModelRows s={s} epKey="utility_endpoint_id" modelKey="utility_model" label={t('settings.ai.utilityModel')} />
         <FallbacksEditor s={s} k="utility_model_fallbacks" />
       </Section>
-      <Section title={t('settings.ai.vision')}>
+      <Section title={t('settings.ai.vision')} hint={t('settings.ai.visionHint')}>
         <BoolRow s={s} k="vision_enabled" label={t('settings.ai.visionEnabled')} />
         <VisionModelRow s={s} />
         <FallbacksEditor s={s} k="vision_model_fallbacks" />
@@ -194,8 +196,7 @@ function PromptSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   return (
     <>
-      <Section title={t('settings.ai.systemPrompt')} padded>
-        <p className="mb-2.5 text-xs text-muted-foreground/80">{t('settings.ai.systemPromptHint')}</p>
+      <Section title={t('settings.ai.systemPrompt')} hint={t('settings.ai.systemPromptHint')} padded>
         <Textarea
           className="min-h-[180px] font-mono text-[13px]"
           placeholder={t('settings.ai.systemPromptPlaceholder')}
@@ -204,16 +205,17 @@ function PromptSection({ s }: { s: Draft }) {
         />
       </Section>
       <Section title={t('settings.ai.promptStyleSection')}>
-        <SelectRow
-          s={s}
-          k="agent_prompt_style"
-          label={t('settings.ai.promptStyle')}
-          hint={t('settings.ai.promptStyleHint')}
-          options={[
-            { value: 'lean', label: t('settings.ai.promptStyleLean') },
-            { value: 'classic', label: t('settings.ai.promptStyleClassic') },
-          ]}
-        />
+        <Row label={t('settings.ai.promptStyle')} hint={t('settings.ai.promptStyleHint')}>
+          <Segmented
+            label={t('settings.ai.promptStyle')}
+            value={String(s.value('agent_prompt_style') ?? 'lean')}
+            onChange={(v) => s.setValue('agent_prompt_style', v)}
+            options={[
+              { value: 'lean', label: t('settings.ai.promptStyleLean') },
+              { value: 'classic', label: t('settings.ai.promptStyleClassic') },
+            ]}
+          />
+        </Row>
       </Section>
     </>
   );
@@ -223,13 +225,17 @@ function AgentSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   const n = 'number';
   return (
-    <div>
-      <TextRow s={s} k="agent_max_rounds" label={t('settings.ai.maxSteps')} hint={t('settings.ai.toolCallLimitHint')} type={n} width="w-24" />
-      <TextRow s={s} k="agent_max_tool_calls" label={t('settings.ai.toolCallLimit')} hint={t('settings.ai.toolCallLimitHint')} type={n} width="w-24" />
-      <TextRow s={s} k="goal_max_rounds" label={t('settings.ai.goalMaxRounds')} hint={t('settings.ai.toolCallLimitHint')} type={n} width="w-24" />
-      <TextRow s={s} k="agent_tool_parallelism" label={t('settings.ai.toolParallelism')} hint={t('settings.ai.toolParallelismHint')} type={n} width="w-24" />
-      <BoolRow s={s} k="tool_scripts_enabled" label={t('settings.ai.toolScripts')} hint={t('settings.ai.toolScriptsHint')} />
-    </div>
+    <>
+      <Section title={t('settings.ai.limitsCard')} hint={t('settings.ai.toolCallLimitHint')}>
+        <TextRow s={s} k="agent_max_rounds" label={t('settings.ai.maxSteps')} type={n} width="w-24" />
+        <TextRow s={s} k="agent_max_tool_calls" label={t('settings.ai.toolCallLimit')} type={n} width="w-24" />
+        <TextRow s={s} k="goal_max_rounds" label={t('settings.ai.goalMaxRounds')} type={n} width="w-24" />
+      </Section>
+      <Section title={t('settings.ai.toolsCard')}>
+        <TextRow s={s} k="agent_tool_parallelism" label={t('settings.ai.toolParallelism')} hint={t('settings.ai.toolParallelismHint')} type={n} width="w-24" />
+        <BoolRow s={s} k="tool_scripts_enabled" label={t('settings.ai.toolScripts')} hint={t('settings.ai.toolScriptsHint')} />
+      </Section>
+    </>
   );
 }
 
@@ -237,9 +243,9 @@ function SubagentsSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   return (
     <>
-      <Section title={t('settings.ai.subagents')}>
-        <BoolRow s={s} k="subagents_enabled" label={t('settings.ai.subagentsEnabled')} hint={t('settings.ai.subagentsEnabledHint')} />
-        <EndpointModelRows s={s} epKey="subagent_endpoint_id" modelKey="subagent_model" label={t('settings.ai.subagentLabel')} />
+      <Section title={t('settings.ai.subagents')} hint={t('settings.ai.subagentsEnabledHint')}>
+        <BoolRow s={s} k="subagents_enabled" label={t('settings.ai.subagentsEnabled')} />
+        <EndpointModelRows s={s} epKey="subagent_endpoint_id" modelKey="subagent_model" label={t('settings.ai.subagentModel')} hint={t('settings.ai.subagentModelHint')} />
         <Row label={t('settings.ai.subagentReasoning')} hint={t('settings.ai.subagentReasoningHint')}>
           <Select
             className="w-40"
@@ -248,8 +254,10 @@ function SubagentsSection({ s }: { s: Draft }) {
             options={['off', 'low', 'medium', 'high'].map((v) => ({ value: v, label: t(`settings.ai.subagentReasoning_${v}`) }))}
           />
         </Row>
+      </Section>
+      <Section title={t('settings.ai.limitsCard')} hint={t('settings.ai.toolCallLimitHint')}>
         <TextRow s={s} k="subagent_parallelism" label={t('settings.ai.subagentParallelism')} hint={t('settings.ai.subagentParallelismHint')} type="number" width="w-24" />
-        <TextRow s={s} k="subagent_max_rounds" label={t('settings.ai.subagentMaxRounds')} hint={t('settings.ai.toolCallLimitHint')} type="number" width="w-24" />
+        <TextRow s={s} k="subagent_max_rounds" label={t('settings.ai.subagentMaxRounds')} type="number" width="w-24" />
         <TextRow s={s} k="deep_research_subagent_max_rounds" label={t('settings.ai.deepResearchMaxRounds')} hint={t('settings.ai.deepResearchMaxRoundsHint')} type="number" width="w-24" />
       </Section>
       <Section title={t('settings.ai.agentTypes.title')}>
@@ -262,30 +270,35 @@ function SubagentsSection({ s }: { s: Draft }) {
 function ContextSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   return (
-    <div>
-      <TextRow s={s} k="compact_threshold" label={t('settings.ai.autoCompact')} hint={t('settings.ai.autoCompactHint')} width="w-24" />
-      <SelectRow
-        s={s}
-        k="compaction_model"
-        label={t('settings.ai.compactionModel')}
-        hint={t('settings.ai.compactionModelHint')}
-        options={[
-          { value: 'main', label: t('settings.ai.compactionModelMain') },
-          { value: 'utility', label: t('settings.ai.compactionModelUtility') },
-        ]}
-      />
-      <BoolRow s={s} k="context_compression" label={t('settings.ai.toolCompression')} hint={t('settings.ai.toolCompressionHint')} />
-      <BoolRow s={s} k="reasoning_passback" label={t('settings.ai.reasoningPassback')} hint={t('settings.ai.reasoningPassbackHint')} />
-    </div>
+    <>
+      <Section title={t('settings.ai.compactCard')} hint={t('settings.ai.compactCardHint')}>
+        <TextRow s={s} k="compact_threshold" label={t('settings.ai.autoCompact')} hint={t('settings.ai.autoCompactHint')} width="w-24" />
+        <Row label={t('settings.ai.compactionModel')} hint={t('settings.ai.compactionModelHint')}>
+          <Segmented
+            label={t('settings.ai.compactionModel')}
+            value={String(s.value('compaction_model') ?? 'main')}
+            onChange={(v) => s.setValue('compaction_model', v)}
+            options={[
+              { value: 'main', label: t('settings.ai.compactionModelMain') },
+              { value: 'utility', label: t('settings.ai.compactionModelUtility') },
+            ]}
+          />
+        </Row>
+      </Section>
+      <Section title={t('settings.ai.contextCard')}>
+        <BoolRow s={s} k="context_compression" label={t('settings.ai.toolCompression')} hint={t('settings.ai.toolCompressionHint')} />
+        <BoolRow s={s} k="reasoning_passback" label={t('settings.ai.reasoningPassback')} hint={t('settings.ai.reasoningPassbackHint')} />
+      </Section>
+    </>
   );
 }
 
 function AnswersSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   return (
-    <div>
+    <Section title={t('settings.ai.page.sections.answers.label')}>
       <BoolRow s={s} k="interactive_answers_enabled" label={t('settings.ai.interactiveAnswers')} hint={t('settings.ai.interactiveAnswersHint')} />
       <BoolRow s={s} k="ui_maps_enabled" label={t('settings.ai.uiMaps')} hint={t('settings.ai.uiMapsHint')} />
-    </div>
+    </Section>
   );
 }

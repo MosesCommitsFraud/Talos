@@ -14,12 +14,14 @@ export function Select({
   options,
   className,
   size = 'md',
+  'aria-label': ariaLabel,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: SelectOption[];
   className?: string;
   size?: 'sm' | 'md';
+  'aria-label'?: string;
 }) {
   const current = options.find((o) => o.value === value);
   const label = current?.label ?? (current?.value || value || '—');
@@ -28,6 +30,7 @@ export function Select({
       <MenuTrigger asChild>
         <button
           type="button"
+          aria-label={ariaLabel}
           className={cn(
             'flex items-center justify-between gap-2 rounded-lg border border-input bg-transparent outline-none transition-colors hover:border-ring/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/20',
             size === 'sm' ? 'h-7 min-w-24 px-2 text-xs' : 'h-8 min-w-[7rem] px-2.5 text-sm',
