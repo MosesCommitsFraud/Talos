@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePrefs } from '@/state/prefs';
-import { useUi } from '@/state/ui';
+import { isAdminView, useUi } from '@/state/ui';
 
 /** Below this width the window has no room for a sidebar column beside the
  *  content: the sidebar starts collapsed there. */
@@ -27,5 +27,8 @@ export function useSidebarAway(): boolean {
   const collapsed = usePrefs((s) => s.sidebarCollapsed);
   const narrowOpen = useUi((s) => s.sidebarNarrowOpen);
   const narrow = useNarrowWindow();
+  // The admin area has a navigation of its own that always takes its column.
+  const inAdmin = useUi((s) => isAdminView(s.view));
+  if (inAdmin) return false;
   return narrow ? !narrowOpen : collapsed;
 }

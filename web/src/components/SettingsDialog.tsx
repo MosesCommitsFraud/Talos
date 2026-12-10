@@ -1,46 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpRightIcon,
   BarChart3Icon,
-  BotIcon,
   BrainIcon,
   ChevronRightIcon,
-  DatabaseIcon,
   DownloadIcon,
   FileTextIcon,
-  GlobeIcon,
-  HardDriveIcon,
   KeyboardIcon,
-  Link2Icon,
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
-  NetworkIcon,
   PaletteIcon,
-  PlugIcon,
-  PlugZapIcon,
   PlusIcon,
-  ServerIcon,
-  SettingsIcon,
+  ShieldIcon,
   SparklesIcon,
   SunIcon,
-  TicketIcon,
   Trash2Icon,
   UserIcon,
-  UsersIcon,
   WrenchIcon,
   XIcon,
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  addModelEndpoint,
-  updateModelEndpoint,
-  deleteModelEndpoint,
-  fetchAdminModelEndpoints,
-  fetchModelEndpointDependents,
-  type AdminModelEndpoint,
-  type DiscoveredEndpoint,
-  type DiscoveredModel,
   fetchAssistants,
   createAssistant,
   updateAssistant,
@@ -51,7 +33,6 @@ import {
   setDisplayName,
   createIntegration,
   deleteIntegration,
-  discoverEndpoints,
   fetchAppSettings,
   fetchSearchProviders,
   type SearchProvider,
@@ -67,7 +48,6 @@ import {
   saveDisabledTools,
   saveSqlConfig,
   testSqlConfig,
-  testModelEndpoint,
   totpConfirm,
   totpDisable,
   totpSetup,
@@ -98,15 +78,10 @@ import { Select } from './ui/select';
 import { KeybindingPill } from './ui/kbd';
 import { SearchInput } from './ui/search';
 import { useAuth } from './auth/AuthGate';
-import { UsersPanel } from './settings/UsersPanel';
-import { SandboxesPanel } from './settings/SandboxesPanel';
 import { Segmented, useActiveBox } from './ui/segmented';
 import { toast, toastSaved, toastText } from './ui/toast';
 import { UsagePanel } from './settings/UsagePanel';
-import { McpServersPanel } from './settings/McpServersPanel';
 import { MemoryPanel } from './settings/MemoryPanel';
-import { ModelCapabilitiesSection, type CapabilityMap } from './settings/ModelCapabilitiesSection';
-import { effortName } from './EffortPicker';
 
 export type Panel =
   | 'appearance' | 'personalization' | 'memory' | 'shortcuts' | 'account' | 'usage'
@@ -119,7 +94,7 @@ export type Panel =
 
 /** The title the dialog shows over the open panel, for sections to compare
  *  their own heading against. Empty outside the dialog. */
-const PanelTitleContext = createContext('');
+export const PanelTitleContext = createContext('');
 
 /** Page body: stacks sections. Padding leaves room for the dialog's close
  *  button in the top-right corner. */
@@ -182,7 +157,7 @@ export function Row({ label, hint, children, stacked }: { label: React.ReactNode
 // use it; re-exported here for the panels that import it from this module.
 export { Segmented };
 
-function SaveBar({ dirty, saving, error, onSave }: { dirty: boolean; saving: boolean; error?: string; onSave: () => void }) {
+export function SaveBar({ dirty, saving, error, onSave }: { dirty: boolean; saving: boolean; error?: string; onSave: () => void }) {
   const { t } = useTranslation();
   if (!dirty && !error) return null;
   return (
@@ -776,336 +751,9 @@ function AccountPanel() {
   );
 }
 
-/* ── Add Models (legacy "services") ── */
-
-/** What the model-endpoint sections share: the admin endpoint list, a status
- *  line, and an action runner that reports and refreshes. */
-function useEndpointActions() {
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  const queryClient = useQueryClient();
-  // The admin list, not /api/models: that one drops disabled endpoints, so
-  // switching one off would make it vanish with no way to turn it back on.
-  const { data: endpoints } = useQuery({ queryKey: ['adminModelEndpoints'], queryFn: fetchAdminModelEndpoints });
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['models'] });
-    void queryClient.invalidateQueries({ queryKey: ['adminModelEndpoints'] });
-    // Pinned effort levels change what the composer's picker offers.
-    void queryClient.invalidateQueries({ queryKey: ['reasoning-efforts'] });
-  };
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
-    setMsg(null);
-    try { await fn(); setMsg({ text: ok, ok: true }); toastText(ok); refresh(); } catch (e) { setMsg({ text: (e as Error).message, ok: false }); }
-  };
-  return { msg, setMsg, endpoints, refresh, run };
-}
-
-/** Add an endpoint by URL, or find model servers on this machine without one. */
-export function AddEndpointSection() {
-  const { t } = useTranslation();
-  const [url, setUrl] = useState('');
-  const [kind, setKind] = useState('llm');
-  const [apiKey, setApiKey] = useState('');
-  const { msg, setMsg, endpoints, run } = useEndpointActions();
-
-  // "Lokale suchen" finds model servers on this machine without any IP: the
-  // backend scans the Docker host on every port (other containers included)
-  // plus known other hosts, and describes each model — chat or not, images,
-  // effort levels, context length. Servers that are already configured are
-  // left out; the rest can be added with one click.
-  const [found, setFound] = useState<Array<{ base: string; item: DiscoveredEndpoint }> | null>(null);
-  const [searching, setSearching] = useState(false);
-  const baseOf = (u: string) => u.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
-  const discover = async () => {
-    setMsg(null);
-    setSearching(true);
-    try {
-      const data = await discoverEndpoints(true);
-      const known = new Set((endpoints ?? []).map((e) => baseOf(e.base_url)));
-      setFound(
-        (data.items ?? [])
-          .filter((it) => typeof it.url === 'string')
-          .map((it) => ({ base: baseOf(it.url), item: it }))
-          .filter((it) => !known.has(it.base)),
-      );
-    } catch (e) {
-      setMsg({ text: (e as Error).message, ok: false });
-    } finally {
-      setSearching(false);
-    }
-  };
-  const contextLabel = (n?: number | null) => (n ? `${Math.round(n / 1024)}k` : '');
-  const modelSummary = (m: DiscoveredModel) => {
-    if (m.chat === false) return t('settings.models.found.notChat');
-    const parts: string[] = [];
-    const ctx = contextLabel(m.context_length);
-    if (ctx) parts.push(t('settings.models.found.context', { ctx }));
-    if (m.vision) parts.push(t('settings.models.found.vision'));
-    if (m.efforts?.length) parts.push(m.efforts.map((l) => effortName(t, l)).join('/'));
-    return parts.join(' · ');
-  };
-
-  return (
-    <Section title={t('settings.models.addEndpoint')} padded>
-      <div className="space-y-3">
-        <FormGrid>
-          <Field label={t('settings.models.baseUrl')} hint={t('settings.models.baseUrlHint')}>
-            <Input placeholder={t('settings.models.baseUrlPlaceholder')} value={url} onChange={(e) => setUrl(e.target.value)} />
-          </Field>
-          <Field label={t('settings.models.type')} hint={t('settings.models.typeHint')}>
-            <Select className="w-full" value={kind} onChange={setKind} options={[{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }]} />
-          </Field>
-          <Field label={t('settings.models.apiKeyOptional')} hint={t('settings.models.apiKeyHint')} className="@lg/form:col-span-2">
-            <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-          </Field>
-        </FormGrid>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={!url.trim()} onClick={() => void run(() => addModelEndpoint({ baseUrl: url, apiKey: apiKey || undefined, modelType: kind }), t('settings.models.endpointAdded'))}>
-            <PlusIcon /> {t('common.add')}
-          </Button>
-          <Button size="sm" variant="outline" disabled={!url.trim()} onClick={() => void run(() => testModelEndpoint(url, apiKey || undefined), t('settings.models.connectionOk'))}>
-            {t('common.test')}
-          </Button>
-          <Button size="sm" variant="outline" disabled={searching} onClick={() => void discover()}>
-            {searching ? t('settings.models.searching') : t('settings.models.discover')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => { setUrl('http://localhost:11434'); setKind('llm'); }}>
-            {t('settings.models.ollamaPreset')}
-          </Button>
-        </div>
-        {msg && <p className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>}
-        {found && (
-          <div className="space-y-1.5 pt-1">
-            <p className="text-xs text-muted-foreground">
-              {found.length ? t('settings.models.foundNew', { count: found.length }) : t('settings.models.foundNone')}
-            </p>
-            {found.map(({ base, item }) => {
-              const infos = item.model_info?.length ? item.model_info : item.models.map((id) => ({ id }) as DiscoveredModel);
-              const chatCapable = infos.some((m) => m.chat !== false);
-              return (
-                <div key={base} className="flex items-start justify-between gap-2 rounded-lg border bg-background px-3 py-2">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-sm">{base}</span>
-                      {item.server && item.server !== 'unknown' && (
-                        <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
-                          <span className="uppercase tracking-wide">{item.server}</span>
-                          {item.version ? ` ${item.version.split('+')[0]}` : ''}
-                        </span>
-                      )}
-                      {item.own_host && (
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{t('settings.models.found.ownHost')}</span>
-                      )}
-                    </div>
-                    {infos.map((m) => (
-                      <div key={m.id} className="truncate text-xs text-muted-foreground">
-                        <span className="text-foreground/80">{m.id}</span>
-                        {modelSummary(m) && <> · {modelSummary(m)}</>}
-                      </div>
-                    ))}
-                  </div>
-                  {chatCapable ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        void run(async () => {
-                          await addModelEndpoint({ baseUrl: base, modelType: 'llm' });
-                          setFound((cur) => (cur ?? []).filter((x) => x.base !== base));
-                        }, t('settings.models.endpointAdded'))
-                      }
-                    >
-                      <PlusIcon /> {t('common.add')}
-                    </Button>
-                  ) : (
-                    <span className="shrink-0 pt-1 text-[11px] text-muted-foreground">{t('settings.models.found.noChatModels')}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </Section>
-  );
-}
-
-/** The configured endpoints: switch on/off, edit (capabilities included), delete. */
-export function ConfiguredEndpointsSection() {
-  const { t } = useTranslation();
-  const { msg, setMsg, endpoints, refresh, run } = useEndpointActions();
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  // Deleting also resets every setting that points at this endpoint (default
-  // model, fallback chains, speech), so name those in the confirmation.
-  const removeEndpoint = async (e: AdminModelEndpoint) => {
-    const { dependents } = await fetchModelEndpointDependents(e.id).catch(() => ({ dependents: [] as string[] }));
-    const question = dependents.length
-      ? t('settings.models.deleteConfirmDeps', { name: e.name, deps: dependents.join(', ') })
-      : t('settings.models.deleteConfirm', { name: e.name });
-    if (!window.confirm(question)) return;
-    if (editingId === e.id) setEditingId(null);
-    await run(() => deleteModelEndpoint(e.id), t('settings.models.endpointDeleted'));
-  };
-
-  return (
-    <>
-      <Section title={t('settings.models.configured')} padded>
-        <div className="space-y-1.5">
-          {(endpoints ?? []).map((e) =>
-            editingId === e.id ? (
-              <EndpointEditor key={e.id} endpoint={e} onDone={() => { setEditingId(null); refresh(); }} onCancel={() => setEditingId(null)} />
-            ) : (
-              <div key={e.id} className="flex items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
-                <div className="min-w-0">
-                  <div className="truncate text-sm">{e.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {e.base_url} · {t('settings.models.models', { count: e.models.length })}
-                    {e.is_enabled && e.status === 'offline' && ' · ' + t('settings.models.offline')}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Switch
-                    checked={!!e.is_enabled}
-                    onCheckedChange={(v) => void run(() => updateModelEndpoint(e.id, { is_enabled: v }), v ? t('settings.models.endpointEnabled') : t('settings.models.endpointDisabled'))}
-                    aria-label={e.is_enabled ? t('settings.models.enabled') : t('settings.models.disabled')}
-                  />
-                  <Button size="icon-sm" variant="ghost" onClick={() => { setMsg(null); setEditingId(e.id); }} aria-label={t('common.edit')}><WrenchIcon /></Button>
-                  <Button size="icon-sm" variant="ghost" onClick={() => void removeEndpoint(e)} aria-label={t('common.delete')}><Trash2Icon /></Button>
-                </div>
-              </div>
-            ),
-          )}
-          {(endpoints ?? []).length === 0 && <p className="text-xs text-muted-foreground">{t('settings.models.noEndpoints')}</p>}
-        </div>
-      </Section>
-      {msg && <p className={cn('px-1 text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>}
-    </>
-  );
-}
-
-/** Inline edit form for one configured model endpoint. The API key is never
- *  sent back to the browser, so an empty key field means "keep the current one". */
-function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEndpoint; onDone: () => void; onCancel: () => void }) {
-  const { t } = useTranslation();
-  const [name, setName] = useState(endpoint.name);
-  const [baseUrl, setBaseUrl] = useState(endpoint.base_url);
-  const [kind, setKind] = useState(endpoint.model_type || 'llm');
-  const [apiKey, setApiKey] = useState('');
-  const [clearKey, setClearKey] = useState(false);
-  const [err, setErr] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [caps, setCaps] = useState<CapabilityMap>(endpoint.model_capabilities ?? {});
-  const kinds = [{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }];
-  if (!kinds.some((k) => k.value === kind)) kinds.push({ value: kind, label: kind });
-
-  const save = async () => {
-    setErr(''); setSaving(true);
-    try {
-      const body: Parameters<typeof updateModelEndpoint>[1] = {
-        name: name.trim(),
-        base_url: baseUrl.trim(),
-        model_type: kind,
-        model_capabilities: caps,
-      };
-      if (clearKey) body.api_key = '';
-      else if (apiKey.trim()) body.api_key = apiKey.trim();
-      await updateModelEndpoint(endpoint.id, body);
-      toastSaved();
-      onDone();
-    } catch (e) { setErr((e as Error).message); } finally { setSaving(false); }
-  };
-
-  return (
-    <div className="space-y-3 rounded-md border bg-card p-4">
-      <Row label={t('settings.models.name')}>
-        <Input className="w-64" value={name} onChange={(e) => setName(e.target.value)} />
-      </Row>
-      <Row label={t('settings.models.baseUrl')}>
-        <Input className="w-64" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('settings.models.baseUrlPlaceholder')} />
-      </Row>
-      <Row label={t('settings.models.type')}>
-        <Select className="w-64" value={kind} onChange={setKind} options={kinds} />
-      </Row>
-      <Row label={t('settings.models.apiKey')} hint={endpoint.has_key ? t('settings.models.apiKeyKeepHint') : undefined}>
-        <Input className="w-64" type="password" value={apiKey} disabled={clearKey} onChange={(e) => setApiKey(e.target.value)}
-          placeholder={endpoint.has_key ? t('settings.models.apiKeyUnchanged') : t('settings.models.apiKeyOptional')} />
-      </Row>
-      {endpoint.has_key && (
-        <Row label={t('settings.models.removeKey')}>
-          <Switch checked={clearKey} onCheckedChange={setClearKey} />
-        </Row>
-      )}
-      <div className="space-y-2 border-t border-border/60 pt-3">
-        <div className="space-y-0.5">
-          <div className="text-sm text-foreground">{t('settings.models.caps.title')}</div>
-          <p className="text-[13px] leading-snug text-muted-foreground">{t('settings.models.caps.hint')}</p>
-        </div>
-        <ModelCapabilitiesSection
-          endpointId={endpoint.id}
-          models={endpoint.models}
-          value={caps}
-          onChange={setCaps}
-          measured={endpoint.measured_capabilities}
-        />
-      </div>
-      {err && <p className="px-1 text-xs text-destructive-foreground">{err}</p>}
-      <div className="flex justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button size="sm" disabled={saving || !baseUrl.trim()} onClick={() => void save()}>
-          {saving ? t('common.saving') : t('settings.saveChanges')}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** Admin-set, global custom display names for models. Persisted in app
- *  settings (model_display_names), so it applies for every user. */
-export function ModelDisplayNamesSection() {
-  const { t } = useTranslation();
-  const s = useSettingsDraft();
-  const { data: endpoints } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
-  const names = (s.value('model_display_names') ?? {}) as Record<string, string>;
-  const models = Array.from(
-    new Set(
-      (endpoints ?? [])
-        .filter((e) => e.is_enabled && e.model_type !== 'embedding')
-        .flatMap((e) => e.models),
-    ),
-  );
-  const setName = (model: string, v: string) => {
-    const next = { ...names };
-    if (v.trim()) next[model] = v;
-    else delete next[model];
-    s.setValue('model_display_names', next);
-  };
-
-  return (
-    <>
-      <Section title={t('settings.models.displayNames')}>
-        {models.length === 0 && <Row label={<span className="font-normal text-muted-foreground">{t('settings.models.noModels')}</span>} />}
-        {models.map((model) => (
-          <Row key={model} label={model}>
-            <Input
-              className="w-56"
-              placeholder={model}
-              value={names[model] ?? ''}
-              onChange={(e) => setName(model, e.target.value)}
-            />
-          </Row>
-        ))}
-      </Section>
-      <p className="-mt-3 px-1 text-xs text-muted-foreground">
-        {t('settings.models.displayNamesHintPre')}<span className="font-medium text-foreground/80">{t('settings.models.displayNamesHintEm')}</span>{t('settings.models.displayNamesHintPost')}
-      </p>
-      <SaveBar dirty={s.dirty} saving={s.save.isPending} error={s.save.isError ? (s.save.error as Error).message : undefined} onSave={() => s.save.mutate()} />
-    </>
-  );
-}
-
 /* ── Integrations (web search + integration CRUD) ── */
 
-function IntegrationsPanel({ onClose }: { onClose: () => void }) {
+export function IntegrationsPanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { data: integrations } = useQuery({ queryKey: ['integrations'], queryFn: fetchIntegrations });
   const { data: presets } = useQuery({ queryKey: ['intg-presets'], queryFn: fetchIntegrationPresets });
@@ -1372,7 +1020,7 @@ function SqlDatabaseSection() {
 
 /* ── Web access (search provider, leak guard, domain policy) ── */
 
-function WebPanel() {
+export function WebPanel() {
   const { t } = useTranslation();
   const s = useSettingsDraft();
   // The providers and their fields come from the backend registry
@@ -1494,7 +1142,7 @@ const TOOL_META: Record<string, { cat: string; ctx: string }> = {
 };
 const TOOL_CAT_ORDER = ['Code', 'Search', 'Documents', 'Media', 'Knowledge', 'Sessions', 'System', 'Other'];
 
-function ToolsPanel() {
+export function ToolsPanel() {
   const { t } = useTranslation();
   const { data: tools } = useQuery({ queryKey: ['builtin-tools'], queryFn: fetchBuiltinTools });
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({});
@@ -1635,7 +1283,7 @@ function AboutSection() {
   );
 }
 
-function SystemPanel() {
+export function SystemPanel() {
   const { t } = useTranslation();
   const [msg, setMsg] = useState('');
   return (
@@ -1774,7 +1422,7 @@ function AssistantEditor({ initial, onDone, onCancel }: { initial: Partial<Assis
   );
 }
 
-function AssistantsPanel() {
+export function AssistantsPanel() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data: assistants } = useQuery({ queryKey: ['assistants'], queryFn: fetchAssistants });
@@ -1836,7 +1484,7 @@ function AssistantsPanel() {
  * Admin surface: the library is curated centrally and a skill's switch is
  * global — flipping it on hands that skill to every user's agent. */
 
-function SharedSkillsPanel() {
+export function SharedSkillsPanel() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -1958,33 +1606,25 @@ function SharedSkillsPanel() {
 
 /* ── Dialog shell ── */
 
-/** Scope controls which settings groups are shown. 'user' hides every admin
- *  panel (the "Settings" menu entry); 'admin' shows only admin panels (the
- *  "Admin panel" entry); undefined shows both. */
-export type SettingsScope = 'user' | 'admin';
+/** Legacy: which settings groups to show. Admin settings moved to the admin
+ *  area (`openAdmin`), so the dialog shows the personal ones either way. */
+export type SettingsScope = 'user' | 'admin' | 'all';
+
+const ADMIN_PANEL_IDS: readonly Panel[] = ['models', 'ai', 'assistants', 'integrations', 'web', 'mcp', 'mcpServers', 'tools', 'skills', 'sandboxes', 'rag', 'users', 'tickets', 'memories', 'system'];
+/** Panels that are pages of the admin area now. */
+export const isAdminPanelId = (p: Panel): p is Exclude<Panel, 'appearance' | 'personalization' | 'memory' | 'shortcuts' | 'account' | 'usage'> =>
+  ADMIN_PANEL_IDS.includes(p);
 
 export function SettingsDialog({
   open,
   onClose,
   initialPanel,
-  scope,
-  onOpenRag,
-  onOpenUsers,
-  onOpenTickets,
-  onOpenMemories,
 }: {
   open: boolean;
   onClose: () => void;
   initialPanel?: Panel;
+  /** Kept for callers; the dialog only holds personal settings now. */
   scope?: SettingsScope;
-  /** Route the user to the dedicated `/rag` workspace instead of rendering the
-   *  RAG panel inline (Advanced settings → `/rag`). */
-  onOpenRag?: () => void;
-  /** Same idea for Users: the panel outgrew the dialog once it grew usage
-   *  analytics and storage management, so it lives at `/users`. */
-  onOpenUsers?: () => void;
-  onOpenTickets?: () => void;
-  onOpenMemories?: () => void;
 }) {
   const { t } = useTranslation();
   const [panel, setPanel] = useState<Panel>(initialPanel ?? 'appearance');
@@ -1994,15 +1634,15 @@ export function SettingsDialog({
   // available in the active scope) so menu entries land where they should.
   const [query, setQuery] = useState('');
   useEffect(() => {
-    if (open && (initialPanel === 'models' || initialPanel === 'ai' || initialPanel === 'mcp')) {
-      // Asked for by name (search, deep link): that is the page, not a panel.
-      useUi.getState().setView(initialPanel);
+    if (open && initialPanel && isAdminPanelId(initialPanel)) {
+      // Admin settings live in the admin area now, not in this dialog.
+      useUi.getState().openAdmin(initialPanel);
       onClose();
     } else if (open) {
-      setPanel(initialPanel ?? (scope === 'admin' ? 'assistants' : 'appearance'));
+      setPanel(initialPanel ?? 'appearance');
       setQuery('');
     }
-  }, [open, initialPanel, scope]);
+  }, [open, initialPanel]);
 
   const userNav: Array<{ id: Panel; label: string; icon: React.ReactNode }> = [
     { id: 'appearance', label: t('settings.nav.appearance'), icon: <PaletteIcon /> },
@@ -2012,52 +1652,7 @@ export function SettingsDialog({
     { id: 'account', label: t('settings.nav.account'), icon: <UserIcon /> },
     { id: 'usage', label: t('settings.nav.usage'), icon: <BarChart3Icon /> },
   ];
-  const adminNav: Array<{ id: Panel; label: string; icon: React.ReactNode }> = [
-    { id: 'models', label: t('settings.nav.models'), icon: <ServerIcon /> },
-    { id: 'ai', label: t('settings.nav.ai'), icon: <BotIcon /> },
-    { id: 'assistants', label: t('settings.nav.assistants'), icon: <PlugIcon /> },
-    { id: 'integrations', label: t('settings.nav.integrations'), icon: <Link2Icon /> },
-    { id: 'web', label: t('settings.nav.web'), icon: <GlobeIcon /> },
-    { id: 'mcpServers', label: t('settings.nav.mcpServers'), icon: <PlugZapIcon /> },
-    { id: 'mcp', label: t('settings.nav.mcp'), icon: <NetworkIcon /> },
-    { id: 'tools', label: t('settings.nav.tools'), icon: <WrenchIcon /> },
-    { id: 'skills', label: t('settings.nav.skills'), icon: <FileTextIcon /> },
-    { id: 'sandboxes', label: t('settings.nav.sandboxes'), icon: <HardDriveIcon /> },
-    { id: 'system', label: t('settings.nav.system'), icon: <SettingsIcon /> },
-  ];
-  // Advanced — entries that open a dedicated surface rather than an in-dialog
-  // panel. Both route to full-screen workspaces (no in-dialog panel).
-  const advancedNav: Array<{ id: Panel; label: string; icon: React.ReactNode }> = [
-    { id: 'rag', label: t('settings.nav.rag'), icon: <DatabaseIcon /> },
-    { id: 'users', label: t('settings.nav.users'), icon: <UsersIcon /> },
-    { id: 'tickets', label: t('settings.nav.tickets'), icon: <TicketIcon /> },
-    { id: 'memories', label: t('settings.nav.memories'), icon: <BrainIcon /> },
-  ];
-
-  // These two entries route to their dedicated workspaces instead of swapping
-  // an in-dialog panel; everything else selects a panel as before.
-  const navClick = (id: Panel) => {
-    if (id === 'models' || id === 'ai' || id === 'mcp') {
-      // Model endpoints, KI-Standards and the MCP endpoint are pages of their
-      // own now, like the knowledge bases.
-      useUi.getState().setView(id);
-      onClose();
-    } else if (id === 'rag' && onOpenRag) {
-      onOpenRag();
-      onClose();
-    } else if (id === 'users' && onOpenUsers) {
-      onOpenUsers();
-      onClose();
-    } else if (id === 'tickets' && onOpenTickets) {
-      onOpenTickets();
-      onClose();
-    } else if (id === 'memories' && onOpenMemories) {
-      onOpenMemories();
-      onClose();
-    } else {
-      setPanel(id);
-    }
-  };
+  const navClick = (id: Panel) => setPanel(id);
   // A plain render function, not a component: a component declared in here
   // would remount every row on each render and detach the measured active row.
   const navButton = (n: { id: Panel; label: string; icon: React.ReactNode }) => (
@@ -2088,17 +1683,16 @@ export function SettingsDialog({
   // Filter the nav by the search box; group headers hide when their group is empty.
   const q = query.trim().toLowerCase();
   const matches = (n: { label: string }) => !q || n.label.toLowerCase().includes(q);
-  const userItems = scope === 'admin' ? [] : userNav.filter(matches);
-  const adminItems = auth?.is_admin && scope !== 'user' ? adminNav.filter(matches) : [];
-  const advancedItems = auth?.is_admin && scope !== 'user' ? advancedNav.filter(matches) : [];
-  const noResults = userItems.length === 0 && adminItems.length === 0 && advancedItems.length === 0;
+  const userItems = userNav.filter(matches);
+  const isAdmin = !!auth?.is_admin || auth?.auth_enabled === false;
+  const noResults = userItems.length === 0;
 
   // The active-row highlight is one element that slides between rows. It is
   // re-measured whenever the list can reflow (filtering, scope, reopening).
   // The list is held in state (callback ref) because the dialog portal mounts
   // it a render after `open` flips, when a plain ref would still be empty.
   const [navList, setNavList] = useState<HTMLDivElement | null>(null);
-  const navKey = [...userItems, ...adminItems, ...advancedItems].map((n) => n.id).join(',');
+  const navKey = userItems.map((n) => n.id).join(',');
   const navPill = useActiveBox(navList, `[data-nav-id="${panel}"]`, navKey);
 
   return (
@@ -2134,16 +1728,19 @@ export function SettingsDialog({
                   {userItems.map(navButton)}
                 </>
               )}
-              {adminItems.length > 0 && (
+              {isAdmin && (
                 <>
                   <GroupLabel>{t('settings.admin')}</GroupLabel>
-                  {adminItems.map(navButton)}
-                </>
-              )}
-              {advancedItems.length > 0 && (
-                <>
-                  <GroupLabel>{t('settings.advanced')}</GroupLabel>
-                  {advancedItems.map(navButton)}
+                  <button
+                    type="button"
+                    onClick={() => { useUi.getState().openAdmin('models'); onClose(); }}
+                    title={t('admin.open')}
+                    className="relative flex h-8 w-full items-center gap-2.5 rounded-lg pr-4 pl-2.5 text-sm whitespace-nowrap text-foreground/80 transition-colors duration-150 hover:bg-accent/60 hover:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+                  >
+                    <ShieldIcon />
+                    <span className="min-w-0 flex-1 truncate text-left max-md:hidden">{t('admin.open')}</span>
+                    <ArrowUpRightIcon className="max-md:hidden" />
+                  </button>
                 </>
               )}
               {noResults && (
@@ -2152,10 +1749,7 @@ export function SettingsDialog({
               {/* Zero-height copy of the unfiltered nav: keeps the sidebar at
                   its full width while the search filters out the long labels. */}
               <div aria-hidden className="invisible h-0 overflow-hidden max-md:hidden">
-                {[
-                  ...(scope === 'admin' ? [] : userNav),
-                  ...(auth?.is_admin && scope !== 'user' ? [...adminNav, ...advancedNav] : []),
-                ].map((n) => (
+                {userNav.map((n) => (
                   <div key={n.id} className="flex items-center gap-2.5 pr-4 pl-2.5 text-sm font-medium whitespace-nowrap [&_svg]:size-4 [&_svg]:shrink-0">
                     {n.icon}
                     <span>{n.label}</span>
@@ -2192,15 +1786,6 @@ export function SettingsDialog({
               {panel === 'memory' && <MemoryPanel />}
               {panel === 'account' && <AccountPanel />}
               {panel === 'usage' && <UsagePanel />}
-              {panel === 'skills' && <SharedSkillsPanel />}
-              {panel === 'assistants' && <AssistantsPanel />}
-              {panel === 'integrations' && <IntegrationsPanel onClose={onClose} />}
-              {panel === 'web' && <WebPanel />}
-              {panel === 'mcpServers' && <McpServersPanel />}
-              {panel === 'tools' && <ToolsPanel />}
-              {panel === 'sandboxes' && <SandboxesPanel />}
-              {panel === 'users' && <UsersPanel currentUser={auth?.username} />}
-              {panel === 'system' && <SystemPanel />}
             </div>
             </PanelTitleContext.Provider>
             </div>

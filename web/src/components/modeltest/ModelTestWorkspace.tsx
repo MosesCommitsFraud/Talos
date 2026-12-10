@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUi } from '@/state/ui';
 import { useAuth } from '../auth/AuthGate';
-import { Page } from '../pages/parts';
-import { Segmented } from '../ui/segmented';
+import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { CatalogTab } from './CatalogTab';
 import { CompareTab } from './CompareTab';
 import { RunsTab } from './RunsTab';
@@ -24,10 +23,11 @@ export function ModelTestWorkspace() {
   }, [auth, isAdmin, setView]);
   if (!isAdmin) return null;
   return (
-    <Page
+    <AdminPage
       title={t('modelTest.title')}
-      belowTitle={
-        <Segmented<Tab>
+      description={t('admin.desc.modeltest')}
+      tabs={
+        <AdminTabs<Tab>
           value={tab}
           onChange={setTab}
           label={t('modelTest.title')}
@@ -44,6 +44,6 @@ export function ModelTestWorkspace() {
       {tab === 'catalog' && <CatalogTab />}
       {tab === 'compare' && <CompareTab />}
       {tab === 'settings' && <SettingsTab />}
-    </Page>
+    </AdminPage>
   );
 }

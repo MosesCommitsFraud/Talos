@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/state/ui';
 import { useAuth } from '../auth/AuthGate';
-import { Page } from '../pages/parts';
-import { Segmented } from '../ui/segmented';
+import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { Select } from '../ui/select';
 import { Empty } from '../users/parts';
 import { HistoryTab } from './HistoryTab';
@@ -52,8 +51,9 @@ function Monitoring() {
           : 'bg-success';
 
   return (
-    <Page
+    <AdminPage
       title={title}
+      description={t('admin.desc.monitoring')}
       actions={
         <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
           <span className={cn('size-2 rounded-full', dot)} />
@@ -77,8 +77,8 @@ function Monitoring() {
           />
         </span>
       }
-      belowTitle={
-        <Segmented<Tab>
+      tabs={
+        <AdminTabs<Tab>
           value={tab}
           onChange={setTab}
           label={title}
@@ -100,6 +100,6 @@ function Monitoring() {
       {tab === 'history' && <HistoryTab live={live} />}
       {live && tab === 'logs' && <LogsTab enabled={live.docker.enabled} />}
       {tab === 'settings' && <SettingsTab live={live} onRefreshed={() => undefined} />}
-    </Page>
+    </AdminPage>
   );
 }

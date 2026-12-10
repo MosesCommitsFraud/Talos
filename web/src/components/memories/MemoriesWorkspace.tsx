@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon, BrainIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { BrainIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -282,18 +282,8 @@ export function MemoriesWorkspace() {
     <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl space-y-6 px-6 py-6">
         <header className="space-y-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setView('chat')}
-              aria-label={t('rag.backToChat')}
-              className="-ml-2 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <ArrowLeftIcon className="size-4" />
-            </button>
-            <h1 className="min-w-0 truncate text-base font-semibold tracking-tight">{t('memories.title')}</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">{t('memories.intro')}</p>
+          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-strong">{t('memories.title')}</h1>
+          <p className="text-[13px] text-muted-foreground">{t('admin.desc.memories')}</p>
           <SearchInput
             value={query}
             onChange={(e) => setQuery(e.target.value)}

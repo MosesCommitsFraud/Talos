@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   BookOpenIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -26,8 +25,8 @@ import {
   type GitRepoConfig,
 } from '@/api/client';
 import { cn, copyTextToClipboard } from '@/lib/utils';
-import { useSidebarAway } from '@/lib/useNarrowWindow';
 import { useUi } from '@/state/ui';
+import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
 import { Row } from '../SettingsDialog';
 import { ApiTokensSection } from '../settings/ApiTokensSection';
@@ -156,8 +155,6 @@ export function McpWorkspace() {
 
 function McpPage() {
   const { t } = useTranslation();
-  const setView = useUi((s) => s.setView);
-  const sidebarAway = useSidebarAway();
   const s = useMcpDraft();
   const [section, setSectionState] = useState<SectionId>(sectionFromHash);
 
@@ -190,101 +187,51 @@ function McpPage() {
 
   const status = useFamilyStatus(s);
 
-  const navItem = (id: SectionId) => {
-    const st = id in status ? status[id as Family] : undefined;
-    return (
-      <button
-        key={id}
-        type="button"
-        onClick={() => setSection(id)}
-        aria-current={section === id ? 'page' : undefined}
-        className={cn(
-          'flex h-8 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm whitespace-nowrap transition-colors [&_svg]:size-4 [&_svg]:shrink-0',
-          section === id
-            ? 'bg-accent font-medium text-foreground'
-            : 'text-foreground/80 hover:bg-accent/60 hover:text-foreground [&_svg]:text-muted-foreground',
-          'max-md:w-auto',
-        )}
-      >
-        {ICONS[id]}
-        <span className="min-w-0 flex-1 truncate">{t(`mcpServer.nav.${id}`)}</span>
-        {st && (
-          <span
-            title={t(st.on ? 'mcpServer.on' : 'mcpServer.off')}
-            className={cn('size-1.5 shrink-0 rounded-full max-md:hidden', st.on ? 'bg-success' : 'bg-muted-foreground/40')}
-          />
-        )}
-      </button>
-    );
-  };
-
   return (
-    <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="shrink-0">
-        <div className={cn('mx-auto flex w-full max-w-[1100px] flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-3', sidebarAway ? 'pt-12' : 'pt-4')}>
-          <button
-            type="button"
-            onClick={() => setView('chat')}
-            aria-label={t('mcpServer.backToChat')}
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <ArrowLeftIcon className="size-4" />
-          </button>
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">{t('mcpServer.title')}</h1>
-          <div className="ml-auto flex items-center gap-2">
-            {s.save.isError && (
-              <span className="max-w-72 truncate text-xs text-destructive-foreground">{(s.save.error as Error).message}</span>
-            )}
-            {s.dirty && (
-              <>
-                <span className="text-xs text-muted-foreground max-sm:hidden">{t('mcpServer.unsaved')}</span>
-                <Button size="sm" variant="ghost" disabled={s.save.isPending} onClick={s.discard}>
-                  {t('mcpServer.discard')}
-                </Button>
-                <Button size="sm" disabled={s.save.isPending} onClick={() => s.save.mutate()}>
-                  {s.save.isPending ? t('common.saving') : t('common.save')}
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        <div className="mx-auto flex w-full max-w-[1100px] gap-8 px-5 pt-2 pb-10 max-md:flex-col max-md:gap-4">
-          <nav
-            aria-label={t('mcpServer.title')}
-            className="flex w-52 shrink-0 flex-col gap-0.5 self-start md:sticky md:top-2 max-md:w-full max-md:flex-row max-md:overflow-x-auto"
-          >
-            {navItem('overview')}
-            {navItem('access')}
-            <div className="px-2.5 pt-4 pb-1 text-xs text-muted-foreground max-md:hidden">{t('mcpServer.navGroup')}</div>
-            {navItem('rag')}
-            {navItem('skills')}
-            {navItem('web')}
-            {navItem('sql')}
-            {navItem('sandbox')}
-            {navItem('git')}
-          </nav>
-
-          <div className="@container/settings min-w-0 flex-1">
-            {!s.ready ? (
-              <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-            ) : (
-              <>
-                {section === 'overview' && <Overview s={s} status={status} onOpen={setSection} />}
-                {section === 'access' && <AccessSection s={s} />}
-                {section === 'rag' && <RagSection s={s} />}
-                {section === 'skills' && <SkillsSection s={s} />}
-                {section === 'web' && <WebSection s={s} />}
-                {section === 'sql' && <SqlSection s={s} />}
-                {section === 'sandbox' && <SandboxSection s={s} />}
-                {section === 'git' && <GitSection s={s} />}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+    <AdminPage
+      title={t('admin.nav.mcp')}
+      description={t('admin.desc.mcp')}
+      actions={
+        <>
+          {s.save.isError && (
+            <span className="max-w-72 truncate text-xs text-destructive-foreground">{(s.save.error as Error).message}</span>
+          )}
+          {s.dirty && (
+            <Button size="sm" variant="ghost" disabled={s.save.isPending} onClick={s.discard}>
+              {t('mcpServer.discard')}
+            </Button>
+          )}
+          <Button size="sm" disabled={!s.dirty || s.save.isPending} onClick={() => s.save.mutate()}>
+            {s.save.isPending ? t('common.saving') : t('common.save')}
+          </Button>
+        </>
+      }
+      tabs={
+        <AdminTabs<SectionId>
+          label={t('admin.nav.mcp')}
+          value={section}
+          onChange={setSection}
+          options={SECTIONS.map((id) => {
+            const st = id in status ? status[id as Family] : undefined;
+            return { value: id, label: t(`mcpServer.nav.${id}`), dot: st ? (st.on ? 'on' : 'off') : undefined };
+          })}
+        />
+      }
+    >
+      {!s.ready ? (
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      ) : (
+        <>
+          {section === 'overview' && <Overview s={s} status={status} onOpen={setSection} />}
+          {section === 'access' && <AccessSection s={s} />}
+          {section === 'rag' && <RagSection s={s} />}
+          {section === 'skills' && <SkillsSection s={s} />}
+          {section === 'web' && <WebSection s={s} />}
+          {section === 'sql' && <SqlSection s={s} />}
+          {section === 'sandbox' && <SandboxSection s={s} />}
+          {section === 'git' && <GitSection s={s} />}
+        </>
+      )}
 
       <Dialog open={!!pendingLeave} onOpenChange={(open) => { if (!open && !s.save.isPending) setPendingLeave(null); }}>
         <DialogContent className="w-[min(440px,92vw)]" title={t('settings.rag.leaveTitle')} description={t('settings.rag.leaveText')}>
@@ -319,7 +266,7 @@ function McpPage() {
           </DialogSection>
         </DialogContent>
       </Dialog>
-    </main>
+    </AdminPage>
   );
 }
 

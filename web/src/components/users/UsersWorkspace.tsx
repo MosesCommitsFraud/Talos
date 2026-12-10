@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftIcon, SettingsIcon } from 'lucide-react';
+import { SettingsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchUsageOverview, fetchUsers, type AppUser, type UsageUserRow } from '@/api/client';
 import { useUi } from '@/state/ui';
 import { cn } from '@/lib/utils';
-import { useSidebarAway } from '@/lib/useNarrowWindow';
 import { useAuth } from '../auth/AuthGate';
-import { SettingsDialog } from '../SettingsDialog';
+import { UsersPanel } from '../settings/UsersPanel';
+import { Dialog, DialogContent } from '../ui/dialog';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
 import { Badge, StatGrid, SubLabel, UserAvatar, useNum } from './parts';
@@ -62,7 +62,6 @@ export function UsersWorkspace() {
   const { num, compact } = useNum();
   const setView = useUi((s) => s.setView);
   const auth = useAuth();
-  const sidebarAway = useSidebarAway();
   const [rangeKey, setRangeKey] = useState<RangeKey>('30d');
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[1];
   const [query, setQuery] = useState('');
@@ -116,7 +115,7 @@ export function UsersWorkspace() {
     : undefined;
 
   const iconBtn =
-    'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground';
+    'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
   const rangeSwitch = (
     <Segmented<RangeKey>
       size="sm"
@@ -136,12 +135,9 @@ export function UsersWorkspace() {
     <main className="@container/users min-w-0 flex-1 overflow-hidden">
       <div className="flex size-full min-h-0 flex-col @3xl/users:flex-row">
       {/* The user list, with the deployment's totals under it. */}
-      <div className="flex max-h-[38%] shrink-0 flex-col border-b bg-sidebar @3xl/users:max-h-none @3xl/users:w-60 @3xl/users:border-r @3xl/users:border-b-0">
-        <div className={cn('flex h-11 shrink-0 items-center gap-1 px-2', sidebarAway && 'pl-11')}>
-          <button type="button" onClick={() => setView('chat')} aria-label={t('users.backToChat')} title={t('users.backToChat')} className={iconBtn}>
-            <ArrowLeftIcon className="size-4" />
-          </button>
-          <h1 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-strong">{t('users.title')}</h1>
+      <div className="flex max-h-[38%] shrink-0 flex-col border-b @3xl/users:max-h-none @3xl/users:w-60 @3xl/users:border-r @3xl/users:border-b-0">
+        <div className="flex shrink-0 items-center gap-1 px-3 pt-5 pb-2">
+          <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-strong">{t('users.title')}</h1>
           <button type="button" onClick={() => setManageOpen(true)} aria-label={t('users.manageAccounts')} title={t('users.manageAccounts')} className={iconBtn}>
             <SettingsIcon className="size-4" />
           </button>
@@ -200,7 +196,11 @@ export function UsersWorkspace() {
 
       </div>
 
-      <SettingsDialog open={manageOpen} onClose={() => setManageOpen(false)} scope="admin" initialPanel="users" />
+      <Dialog open={manageOpen} onOpenChange={setManageOpen}>
+        <DialogContent className="w-[min(760px,94vw)]" title={t('users.manageAccounts')}>
+          <UsersPanel currentUser={auth?.username} />
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

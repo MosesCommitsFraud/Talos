@@ -1,16 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ActivityIcon,
   ArchiveIcon,
   ArrowLeftIcon,
-  BrainIcon,
   BriefcaseIcon,
   BugIcon,
   CheckIcon,
   ChevronDownIcon,
-  DatabaseIcon,
   EllipsisIcon,
-  FlaskConicalIcon,
   FolderIcon,
   FolderMinusIcon,
   GaugeIcon,
@@ -29,11 +25,8 @@ import {
   SettingsIcon,
   ShapesIcon,
   ShieldIcon,
-  SlidersHorizontalIcon,
   SunIcon,
   SunMoonIcon,
-  TicketIcon,
-  UsersIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -919,7 +912,6 @@ function AccountMenu({
   onReport: () => void;
 }) {
   const { t } = useTranslation();
-  const setView = useUi((s) => s.setView);
   const theme = usePrefs((s) => s.theme);
   const setTheme = usePrefs((s) => s.setTheme);
   const lang = usePrefs((s) => s.lang);
@@ -993,34 +985,9 @@ function AccountMenu({
         {isAdmin && (
           <>
             <MenuSeparator />
-            <MenuSub>
-              <MenuSubTrigger>
-                <ShieldIcon /> {t('sidebar.menu.administration')}
-              </MenuSubTrigger>
-              <MenuSubPopup className="min-w-48">
-                <MenuItem onSelect={() => requestSettingsPanel('models', 'admin')}>
-                  <SlidersHorizontalIcon /> {t('sidebar.menu.adminPanel')}
-                </MenuItem>
-                <MenuItem onSelect={() => setView('users')}>
-                  <UsersIcon /> {t('users.title')}
-                </MenuItem>
-                <MenuItem onSelect={() => setView('rag')}>
-                  <DatabaseIcon /> {t('sidebar.menu.rag')}
-                </MenuItem>
-                <MenuItem onSelect={() => setView('memories')}>
-                  <BrainIcon /> {t('memories.title')}
-                </MenuItem>
-                <MenuItem onSelect={() => setView('modeltest')}>
-                  <FlaskConicalIcon /> {t('sidebar.menu.modelTest')}
-                </MenuItem>
-                <MenuItem onSelect={() => setView('monitoring')}>
-                  <ActivityIcon /> {t('sidebar.menu.monitoring')}
-                </MenuItem>
-                <MenuItem onSelect={() => setView('tickets')}>
-                  <TicketIcon /> {t('sidebar.menu.tickets')}
-                </MenuItem>
-              </MenuSubPopup>
-            </MenuSub>
+            <MenuItem onSelect={() => useUi.getState().openAdmin('models')}>
+              <ShieldIcon /> {t('sidebar.menu.administration')}
+            </MenuItem>
           </>
         )}
         <MenuSeparator />

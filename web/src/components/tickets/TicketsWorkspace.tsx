@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   CheckCircle2Icon,
   DownloadIcon,
   EyeIcon,
@@ -121,16 +120,8 @@ export function TicketsWorkspace() {
     <main className="flex min-w-0 flex-1 overflow-hidden">
       {/* Left: tabs + ticket list */}
       <aside className="flex w-72 shrink-0 flex-col border-r">
-        <div className="flex items-center gap-2 px-3 py-3">
-          <button
-            type="button"
-            onClick={() => setView('chat')}
-            aria-label={t('rag.backToChat')}
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <ArrowLeftIcon className="size-4" />
-          </button>
-          <h1 className="min-w-0 truncate text-base font-semibold tracking-tight">{t('tickets.title')}</h1>
+        <div className="flex items-center gap-2 px-4 pt-6 pb-3">
+          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-strong">{t('tickets.title')}</h1>
         </div>
         <div className="space-y-2 px-3 pb-2">
           <div className="flex gap-1 rounded-lg bg-accent/50 p-0.5 text-xs">

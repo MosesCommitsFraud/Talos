@@ -42,7 +42,6 @@ function hashFor(space: Space): string {
  *  them. */
 export function RagWorkspace() {
   const { t } = useTranslation();
-  const setView = useUi((s) => s.setView);
   const setBaseId = useRagBase((s) => s.setBaseId);
   const [space, setSpaceState] = useState<Space>(spaceFromHash);
   const [tab, setTab] = useState<BaseTab>('content');
@@ -109,20 +108,16 @@ export function RagWorkspace() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="relative z-20 shrink-0 bg-transparent">
           <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-            <button
-              type="button"
-              onClick={() =>
-                space.kind === 'overview'
-                  ? setView('chat')
-                  : guarded(() => setSpace({ kind: 'overview' }))
-              }
-              aria-label={
-                space.kind === 'overview' ? t('rag.backToChat') : t('rag.backToOverview')
-              }
-              className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <ArrowLeftIcon className="size-4" />
-            </button>
+            {space.kind !== 'overview' && (
+              <button
+                type="button"
+                onClick={() => guarded(() => setSpace({ kind: 'overview' }))}
+                aria-label={t('rag.backToOverview')}
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <ArrowLeftIcon className="size-4" />
+              </button>
+            )}
             <h1 className="max-w-full min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
             {routed?.kind === 'mini' && (
               <span className="shrink-0 rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground">

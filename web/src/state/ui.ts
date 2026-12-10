@@ -14,7 +14,20 @@ import type { ArtifactSelection } from '@/api/types';
  *  `models` in the admin page for the model endpoints (`#/models/<section>`), and
  *  `projects` / `artifacts`
  *  / `customize` in the three pages the sidebar's primary nav opens. */
-export type AppView = 'chat' | 'models' | 'ai' | 'mcp' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring';
+export type AppView = 'chat' | 'models' | 'ai' | 'mcp' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring' | 'admin';
+
+/** Admin pages that used to be panels of the settings dialog. They live under
+ *  `#/admin/<panel>` in the admin area. */
+export const ADMIN_PANELS = ['assistants', 'integrations', 'web', 'mcpServers', 'tools', 'skills', 'sandboxes', 'system'] as const;
+export type AdminPanel = (typeof ADMIN_PANELS)[number];
+
+/** Views that make up the admin area. While one is open the app swaps its chat
+ *  sidebar for the admin navigation: one sidebar, never two. */
+const ADMIN_VIEWS: readonly AppView[] = ['models', 'ai', 'mcp', 'rag', 'users', 'tickets', 'memories', 'modeltest', 'monitoring', 'admin'];
+export const isAdminView = (view: AppView) => ADMIN_VIEWS.includes(view);
+
+/** Every page of the admin area: a view of its own, or one of the panels. */
+export type AdminPage = Exclude<AppView, 'chat' | 'projects' | 'artifacts' | 'customize' | 'admin'> | AdminPanel;
 
 export interface PreviewFile {
   sessionId: string;
@@ -39,9 +52,16 @@ function viewFromHash(): AppView {
   // (`#/rag/<id>`, `#/rag/global`) to deep-link one base, and all of them still
   // resolve to the `rag` view.
   const slug = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return slug === 'models' || slug === 'ai' || slug === 'mcp' || slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring'
+  return slug === 'models' || slug === 'ai' || slug === 'mcp' || slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring' || slug === 'admin'
     ? slug
     : 'chat';
+}
+
+/** `#/admin/<panel>` names the panel shown under the `admin` view. */
+function adminPanelFromHash(): AdminPanel {
+  if (typeof location === 'undefined') return 'tools';
+  const [slug, sub] = location.hash.replace(/^#\/?/, '').split('/');
+  return slug === 'admin' && (ADMIN_PANELS as readonly string[]).includes(sub) ? (sub as AdminPanel) : 'tools';
 }
 
 /** `#/projects/<id>` opens that project's page on load. */
@@ -54,6 +74,7 @@ function projectFromHash(): string | null {
 function hashFor(view: AppView, openProject: string | null): string {
   if (view === 'chat') return location.pathname + location.search;
   if (view === 'projects' && openProject) return `#/projects/${encodeURIComponent(openProject)}`;
+  if (view === 'admin') return `#/admin/${useUi.getState().adminPanel}`;
   return `#/${view}`;
 }
 
@@ -61,6 +82,10 @@ interface UiState {
   /** Which top-level surface is shown (chat vs. the /rag workspace). */
   view: AppView;
   setView: (view: AppView) => void;
+  /** The panel the `admin` view shows. */
+  adminPanel: AdminPanel;
+  /** Open any page of the admin area, by its name. */
+  openAdmin: (page: AdminPage) => void;
   /** Set by a form while it holds unsaved work. Leaving goes through it, and it
    *  calls `proceed` once the user has decided; if they stay, it never does. */
   leaveGuard: ((proceed: () => void) => void) | null;
@@ -129,6 +154,20 @@ export const useUi = create<UiState>((set, get) => ({
     const { leaveGuard, view: current } = get();
     if (leaveGuard && view !== current) leaveGuard(go);
     else go();
+  },
+  adminPanel: adminPanelFromHash(),
+  openAdmin: (page) => {
+    if ((ADMIN_PANELS as readonly string[]).includes(page)) {
+      const go = () => {
+        set({ adminPanel: page as AdminPanel, view: 'admin' });
+        if (typeof history !== 'undefined') history.replaceState(null, '', `#/admin/${page}`);
+      };
+      const { leaveGuard, view, adminPanel } = get();
+      if (leaveGuard && !(view === 'admin' && adminPanel === page)) leaveGuard(go);
+      else go();
+    } else {
+      get().setView(page as AppView);
+    }
   },
   leaveGuard: null,
   setLeaveGuard: (leaveGuard) => set({ leaveGuard }),
@@ -262,3 +301,7 @@ export function openRagBase(id: string) {
 /** Whether the right dock shows anything (preview, task or metrics pane). The chat header hands its files button to the dock while it does. */
 export const selectDockOpen = (s: UiState) =>
   (s.artifactsOpen && !!s.preview) || s.tasksPanelOpen || s.metricsPanelOpen;
+
+/** The admin page on screen, or null outside the admin area. */
+export const selectAdminPage = (s: UiState): AdminPage | null =>
+  s.view === 'admin' ? s.adminPanel : isAdminView(s.view) ? (s.view as AdminPage) : null;

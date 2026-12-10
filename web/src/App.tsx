@@ -26,6 +26,7 @@ import { MonitoringWorkspace } from './components/monitoring/MonitoringWorkspace
 import { TicketsWorkspace } from './components/tickets/TicketsWorkspace';
 import { TicketDialog } from './components/tickets/TicketDialog';
 import { MemoriesWorkspace } from './components/memories/MemoriesWorkspace';
+import { AdminNav, AdminPanelPage } from './components/admin/AdminShell';
 import { Lightbox } from './components/Lightbox';
 import { PendingQuestion } from './components/AskUser';
 import { AuthGate } from './components/auth/AuthGate';
@@ -33,7 +34,7 @@ import { TooltipProvider } from './components/ui/misc';
 import { Toaster } from './components/ui/toast';
 import { applyDensity, applyLang, applyTheme, usePrefs } from './state/prefs';
 import { useChat } from './state/chat';
-import { useUi } from './state/ui';
+import { isAdminView, useUi } from './state/ui';
 import { queryClient } from './lib/queryClient';
 
 /** Runs once, after auth resolves: reopens the chat that was on screen before
@@ -74,6 +75,9 @@ export default function App() {
   const [ticketOpen, setTicketOpen] = useState(false);
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
+  const adminPanel = useUi((s) => s.adminPanel);
+  // The admin area brings its own navigation and takes the sidebar's place.
+  const inAdmin = isAdminView(view);
   const openProject = useUi((s) => s.openProject);
   const readOnlyChat = useChat((s) => (s.sessionId ? s.readOnlyChats[s.sessionId] : undefined));
   const theme = usePrefs((s) => s.theme);
@@ -106,16 +110,22 @@ export default function App() {
         <AuthGate>
           <SessionRestore />
           <div className="flex h-full">
-            <Sidebar
-              onOpenPalette={() => setPalette(true)}
-              account={{
-                onOpenSettings: () => setSettings({}),
-                onOpenHelp: () => setHelpOpen(true),
-                onOpenArchive: () => setArchiveOpen(true),
-              }}
-              onOpenTicketDialog={() => setTicketOpen(true)}
-            />
-            {view === 'models' ? (
+            {inAdmin ? (
+              <AdminNav />
+            ) : (
+              <Sidebar
+                onOpenPalette={() => setPalette(true)}
+                account={{
+                  onOpenSettings: () => setSettings({}),
+                  onOpenHelp: () => setHelpOpen(true),
+                  onOpenArchive: () => setArchiveOpen(true),
+                }}
+                onOpenTicketDialog={() => setTicketOpen(true)}
+              />
+            )}
+            {view === 'admin' ? (
+              <AdminPanelPage panel={adminPanel} />
+            ) : view === 'models' ? (
               <ModelsWorkspace />
             ) : view === 'ai' ? (
               <AiWorkspace />
@@ -194,11 +204,6 @@ export default function App() {
             open={!!settings}
             onClose={() => setSettings(null)}
             initialPanel={settings?.panel}
-            scope={settings?.scope}
-            onOpenRag={() => setView('rag')}
-            onOpenUsers={() => setView('users')}
-            onOpenTickets={() => setView('tickets')}
-            onOpenMemories={() => setView('memories')}
           />
           <ArchiveDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} />
           <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
