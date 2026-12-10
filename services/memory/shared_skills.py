@@ -444,6 +444,34 @@ def get_skill(name: str) -> Optional[dict]:
         return meta
 
 
+def merged_bundle(name: str, changes: dict) -> dict:
+    """The skill's bundle files with `changes` applied: path -> text writes a
+    file, path -> None removes it, every other stored file stays as it is.
+    For the skill editor, which edits text files one at a time."""
+    current: dict = {}
+    slug = slugify(name, fallback="")
+    with SessionLocal() as db:
+        for row in db.query(SharedSkillFile).filter(SharedSkillFile.skill_name == slug).all():
+            current[row.path] = bytes(row.content or b"")
+    for raw_path, text in (changes or {}).items():
+        path = _safe_bundle_path(str(raw_path))
+        if path is None or path.lower() == "skill.md":
+            raise ValueError(f"Invalid file path: {raw_path!r}")
+        if text is None:
+            current.pop(path, None)
+            continue
+        data = str(text).encode("utf-8")
+        if len(data) > MAX_BUNDLE_FILE_BYTES:
+            limit = MAX_BUNDLE_FILE_BYTES // 1_000_000
+            raise ValueError(f"{path!r} is too large (max {limit} MB per file).")
+        current[path] = data
+    if len(current) > MAX_BUNDLE_FILES:
+        raise ValueError(f"Too many files (max {MAX_BUNDLE_FILES}).")
+    if sum(len(v) for v in current.values()) > MAX_BUNDLE_TOTAL_BYTES:
+        raise ValueError(f"Bundle too large (max {MAX_BUNDLE_TOTAL_BYTES // 1_000_000} MB total).")
+    return current
+
+
 def get_skill_file(name: str, path: str) -> Optional[bytes]:
     """Raw bytes of one bundled file, or None."""
     clean = _safe_bundle_path(path)

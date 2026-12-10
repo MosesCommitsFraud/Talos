@@ -221,3 +221,110 @@ async def draft_skill(
         logger.warning("Skill draft was not a usable SKILL.md: %s", e)
         raise ValueError(f"The model did not return a usable SKILL.md ({e}). Try again.")
     return md + "\n"
+
+
+# ── Trigger test ─────────────────────────────────────────────────────────────
+# A skill is only as good as its description: the agent sees nothing else when
+# it decides whether to load it. The test puts the draft's description among
+# the library's enabled skills and asks the model, request by request, which
+# skill it would load — the way the agent meets it in a real turn.
+
+_TRIGGER_SYSTEM = (
+    "You route user requests to skills. A skill is a set of instructions the "
+    "assistant can load before answering. You see each skill's name and "
+    "description, then one user request. Answer with exactly the name of the one "
+    "skill that should be loaded for this request, or `none` if no skill fits. "
+    "Answer with the name only, nothing else."
+)
+
+MAX_TRIGGER_PROMPTS = 12
+
+
+def _trigger_messages(skills: list, request: str) -> list:
+    listing = "\n".join(f"- {s['name']}: {s['description']}" for s in skills)
+    return [
+        {"role": "system", "content": _TRIGGER_SYSTEM},
+        {"role": "user", "content": f"Skills:\n{listing}\n\nRequest:\n{request}"},
+    ]
+
+
+def _picked_name(raw: str, names: set) -> Optional[str]:
+    text = re.sub(r"<think>.*?</think>", "", raw or "", flags=re.S).strip().strip("`'\". ")
+    low = text.lower()
+    if low in names:
+        return low
+    # Models sometimes wrap the name in a sentence; take the first known name.
+    for n in sorted(names, key=len, reverse=True):
+        if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", low):
+            return n
+    return None
+
+
+async def test_triggers(
+    name: str,
+    description: str,
+    should: list,
+    should_not: list,
+    owner: Optional[str] = None,
+) -> list:
+    """Ask the utility model, for each sample request, which skill it would
+    load. Returns one dict per request: prompt, expected (bool), picked
+    (skill name or None), ok."""
+    import asyncio
+
+    from services.memory.shared_skills import list_skills
+    from services.memory.skill_format import slugify
+    from src.endpoint_resolver import resolve_endpoint
+    from src.llm_core import llm_call_async
+
+    slug = slugify(name or "", fallback="")
+    if not slug or not (description or "").strip():
+        raise ValueError("The skill needs a name and a description to test.")
+    cases = [(p.strip(), True) for p in should if p and p.strip()]
+    cases += [(p.strip(), False) for p in should_not if p and p.strip()]
+    cases = cases[:MAX_TRIGGER_PROMPTS]
+    if not cases:
+        raise ValueError("Add at least one sample request.")
+
+    others = [
+        {"name": s["name"], "description": (s.get("description") or "")[:600]}
+        for s in list_skills()
+        if s.get("enabled") and s["name"] != slug
+    ]
+    skills = others + [{"name": slug, "description": description.strip()[:1200]}]
+    names = {s["name"].lower() for s in skills}
+
+    url, model, headers = resolve_endpoint("utility", owner=owner)
+    if not url or not model:
+        url, model, headers = resolve_endpoint("default", owner=owner)
+    if not url or not model:
+        raise ValueError("No model configured — set a Default model in Settings.")
+
+    sem = asyncio.Semaphore(4)
+
+    async def one(prompt: str, expected: bool) -> dict:
+        async with sem:
+            try:
+                raw = await llm_call_async(
+                    url,
+                    model,
+                    _trigger_messages(skills, prompt),
+                    temperature=0,
+                    max_tokens=64,
+                    headers=headers,
+                    timeout=60,
+                )
+            except Exception as e:  # one failed call must not sink the rest
+                logger.warning("Trigger test call failed: %s", e)
+                return {
+                    "prompt": prompt,
+                    "expected": expected,
+                    "picked": None,
+                    "ok": False,
+                    "error": str(e),
+                }
+        picked = _picked_name(raw, names)
+        hit = picked == slug
+        return {"prompt": prompt, "expected": expected, "picked": picked, "ok": hit == expected}
+
+    return list(await asyncio.gather(*(one(p, e) for p, e in cases)))

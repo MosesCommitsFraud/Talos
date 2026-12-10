@@ -2124,6 +2124,17 @@ _SHARED_SKILLS: list[dict] = [
 ]
 
 
+# What the skill editor saved during this run: name -> SKILL.md and files.
+_SKILL_CONTENT: dict[str, str] = {}
+_SKILL_FILES: dict[str, dict[str, str]] = {
+    "pdf-report-builder": {
+        "references/outline.md": "# Gliederung\n\n1. Zusammenfassung\n2. Kennzahlen\n3. Details\n",
+        "scripts/build.py": "import sys\n\nprint('building', sys.argv[1:])\n",
+        "assets/logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>\n",
+    }
+}
+
+
 # ── Users & usage workspace (#/users) ──
 # Shapes must match client.ts UsageOverview / UsageDetail / StorageOverview —
 # the workspace dereferences every field.
@@ -2326,7 +2337,31 @@ def _usage_overview(days: int) -> dict:
         },
         # One model — the workspace hides the model breakdown at this size.
         "models": {"qwen3-llm": sum(r["turns"] for r in rows)},
+        "daily": _usage_overview_daily(),
     }
+
+
+def _usage_overview_daily() -> list:
+    """Sum of every preview user's day series, plus active users per day."""
+    out: list = []
+    for u in _PREVIEW_USERS:
+        for i, d in enumerate(_usage_detail(u["username"], 0)["daily"]):
+            if len(out) <= i:
+                out.append(
+                    {
+                        "date": d["date"],
+                        "turns": 0,
+                        "tokens": 0,
+                        "input": 0,
+                        "output": 0,
+                        "tools": 0,
+                        "users": 0,
+                    }
+                )
+            for k in ("turns", "tokens", "input", "output", "tools"):
+                out[i][k] += d[k]
+            out[i]["users"] += 1 if d["turns"] else 0
+    return out
 
 
 def _usage_detail(name: str, days: int) -> dict:
@@ -2335,9 +2370,14 @@ def _usage_detail(name: str, days: int) -> dict:
     row = _usage_row(name, days)
     today = datetime.date.today()
     daily = []
+    seed = sum(map(ord, name))
     for i in range(91):
         d = today - datetime.timedelta(days=90 - i)
-        busy = (i * 13) % 7
+        # Weekday rhythm plus a per-user wobble, so charts look like usage
+        # and not like a test pattern; quiet weekends.
+        wobble = ((i * 7 + seed) * 2654435761 >> 7) % 5
+        base = (2 + wobble + (i * 3 + seed) % 4) - (1 if i < 30 else 0)
+        busy = 0 if d.weekday() >= 5 and wobble < 4 else max(0, base)
         tokens = busy * (row["total_tokens"] // 200 or 1) if row["turns"] else 0
         daily.append(
             {
@@ -4091,6 +4131,14 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 {"skills": _SHARED_SKILLS, "count": len(_SHARED_SKILLS), "can_manage": True}
             )
             return
+        if path.startswith("/api/shared-skills/") and "/files/" in path:
+            name, _, fpath = path[len("/api/shared-skills/") :].partition("/files/")
+            text = _SKILL_FILES.get(name, {}).get(unquote(fpath))
+            if text is None:
+                self._send_json({"detail": "File not found"}, 404)
+                return
+            self._send_json({"path": fpath, "text": text, "binary": False, "size": len(text)})
+            return
         if path.startswith("/api/shared-skills/") and not path.endswith("/download"):
             # One skill to read (the Customize page's skill dialog).
             name = path[len("/api/shared-skills/") :]
@@ -4110,8 +4158,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 "- Tabellen statt Fließtext, sobald mehr als drei Werte verglichen werden.\n\n"
                 "```bash\npython scripts/build.py --input daten.csv --out bericht.pdf\n```\n"
             )
-            paths = ["references/outline.md", "scripts/build.py", "assets/logo.svg"]
-            self._send_json({**skill, "content": content, "file_paths": paths[: skill["files"]]})
+            content = _SKILL_CONTENT.get(name, content)
+            paths = sorted(_SKILL_FILES.get(name, {}))
+            self._send_json({**skill, "content": content, "file_paths": paths})
             return
         if path == "/api/mcp/servers":
             self._send_json([_mcp_status(s) for s in _MCP_SERVERS])
@@ -4663,11 +4712,34 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 }
             )
             return
+        if path == "/api/shared-skills/trigger-test":
+            # Pretend routing: the draft "wins" a request when it shares a few
+            # words with its description — enough to show hits and misses.
+            time.sleep(0.9)
+            req = json.loads(body or b"{}")
+            words = {w for w in re.findall(r"\w{4,}", (req.get("description") or "").lower())}
+            slug = re.sub(r"[^a-z0-9]+", "-", (req.get("name") or "").lower()).strip("-")
+            results = []
+            cases = [(p, True) for p in req.get("should") or []]
+            cases += [(p, False) for p in req.get("should_not") or []]
+            for prompt, expected in cases:
+                if not prompt.strip():
+                    continue
+                overlap = len(words & set(re.findall(r"\w{4,}", prompt.lower())))
+                other = "weekly-summary" if "woche" in prompt.lower() else None
+                picked = slug if overlap >= 2 else other
+                results.append(
+                    {"prompt": prompt, "expected": expected, "picked": picked,
+                     "ok": (picked == slug) == expected}
+                )
+            self._send_json({"results": results})
+            return
         if path == "/api/shared-skills":
             try:
-                content = json.loads(body or b"{}").get("content", "")
+                req = json.loads(body or b"{}")
+                content = req.get("content", "")
             except ValueError:
-                content = ""
+                req, content = {}, ""
             import re as _re
 
             m = _re.match(r"\A\s*---\s*\n(.*?)\n---", content, _re.S)
@@ -4678,6 +4750,14 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 )
                 return
             name = _re.sub(r"[^a-z0-9]+", "-", fm["name"].lower()).strip("-")
+            files = dict(_SKILL_FILES.get(req.get("source") or name, {}))
+            for fpath, text in (req.get("files") or {}).items():
+                if text is None:
+                    files.pop(fpath, None)
+                else:
+                    files[fpath] = text
+            _SKILL_FILES[name] = files
+            _SKILL_CONTENT[name] = content
             _SHARED_SKILLS[:] = [s for s in _SHARED_SKILLS if s["name"] != name]
             _SHARED_SKILLS.append(
                 {
@@ -4685,7 +4765,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     "description": fm["description"].strip(),
                     "uploaded_by": "preview",
                     "size": len(content),
-                    "files": 0,
+                    "files": len(files),
                     "enabled": True,
                     "mine": True,
                 }

@@ -386,7 +386,7 @@ def setup_admin_usage_routes(auth_manager, session_manager):
         list doubles as the user picker, so it must show everyone.
         """
         require_admin(request)
-        shift, _today, cutoff = _window(days, tz_offset)
+        shift, today, cutoff = _window(days, tz_offset)
         db = SessionLocal()
         try:
             aggs = _load_aggregates(db, shift, cutoff)
@@ -442,6 +442,31 @@ def setup_admin_usage_routes(auth_manager, session_manager):
                 for m, n in a["models"].items():
                     models[m] = models.get(m, 0) + n
 
+            # The deployment's day series, same length and shape as the
+            # per-user one, plus how many people were active that day.
+            start = today - timedelta(days=SERIES_DAYS - 1)
+            daily = []
+            for i in range(SERIES_DAYS):
+                d = start + timedelta(days=i)
+                day = {
+                    "date": d.isoformat(),
+                    "turns": 0,
+                    "tokens": 0,
+                    "input": 0,
+                    "output": 0,
+                    "tools": 0,
+                    "users": 0,
+                }
+                for a in aggs.values():
+                    b = a["daily"].get(d)
+                    if not b:
+                        continue
+                    for k in ("turns", "tokens", "input", "output", "tools"):
+                        day[k] += b[k]
+                    if b["turns"] > 0:
+                        day["users"] += 1
+                daily.append(day)
+
             return {
                 "days": days,
                 "users": rows,
@@ -461,6 +486,7 @@ def setup_admin_usage_routes(auth_manager, session_manager):
                 },
                 # The UI hides the model breakdown while this has one entry.
                 "models": models,
+                "daily": daily,
             }
         finally:
             db.close()

@@ -8,7 +8,7 @@ context advertises for `read_skill`.
 
 import logging
 import os
-from typing import Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
@@ -21,6 +21,18 @@ logger = logging.getLogger(__name__)
 
 class SkillUploadRequest(BaseModel):
     content: str
+    # From the skill editor: text files to write (path -> text) or remove
+    # (path -> null) next to the SKILL.md; other stored files stay. `source`
+    # is the skill's name before a rename, whose files carry over.
+    files: Optional[Dict[str, Optional[str]]] = None
+    source: Optional[str] = None
+
+
+class TriggerTestRequest(BaseModel):
+    name: str
+    description: str
+    should: List[str] = []
+    should_not: List[str] = []
 
 
 class SkillToggleRequest(BaseModel):
@@ -71,7 +83,11 @@ def setup_shared_skills_routes() -> APIRouter:
     async def upload_skill(request: Request, body: SkillUploadRequest):
         user = _require_admin(request)
         try:
-            meta = shared_skills.save_skill(body.content, uploader=user)
+            bundle = None
+            if body.files is not None or body.source:
+                name = shared_skills.parse_frontmatter(body.content)["name"]
+                bundle = shared_skills.merged_bundle(body.source or name, body.files or {})
+            meta = shared_skills.save_skill(body.content, uploader=user, bundle_files=bundle)
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -104,6 +120,33 @@ def setup_shared_skills_routes() -> APIRouter:
             logger.warning("Skill draft failed: %s", e)
             raise HTTPException(502, f"The model could not write the draft: {e}")
         return {"content": content}
+
+    @router.post("/trigger-test")
+    async def trigger_test(request: Request, body: TriggerTestRequest):
+        """Would the agent load this skill for these requests? The draft's
+        description goes among the enabled skills and the utility model picks,
+        request by request. Nothing is saved."""
+        user = _require_admin(request)
+        from services.memory import skill_authoring
+
+        try:
+            results = await skill_authoring.test_triggers(
+                body.name, body.description, body.should, body.should_not, owner=user
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return {"results": results}
+
+    @router.get("/{name}/files/{path:path}")
+    async def get_skill_file(name: str, path: str, request: Request):
+        """One bundled file, as text when it is text."""
+        data = shared_skills.get_skill_file(name, path)
+        if data is None:
+            raise HTTPException(404, "File not found")
+        try:
+            return {"path": path, "text": data.decode("utf-8"), "binary": False, "size": len(data)}
+        except UnicodeDecodeError:
+            return {"path": path, "text": None, "binary": True, "size": len(data)}
 
     @router.post("/upload")
     async def upload_skill_file(request: Request, file: UploadFile = File(...)):

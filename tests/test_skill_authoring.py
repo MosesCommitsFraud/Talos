@@ -125,3 +125,52 @@ def test_draft_route_is_admin_only_and_needs_input(monkeypatch):
     assert (
         _client(monkeypatch).post("/api/shared-skills/draft", json={"brief": {}}).status_code == 400
     )
+
+
+# ── Trigger test ─────────────────────────────────────────────────────────────
+
+
+def test_picked_name_reads_plain_and_wrapped_answers():
+    names = {"angebot-pruefen", "weekly-summary"}
+    assert skill_authoring._picked_name("angebot-pruefen", names) == "angebot-pruefen"
+    assert skill_authoring._picked_name("`weekly-summary`.", names) == "weekly-summary"
+    assert skill_authoring._picked_name("<think>hm</think>none", names) is None
+    assert (
+        skill_authoring._picked_name("I would load angebot-pruefen here.", names)
+        == "angebot-pruefen"
+    )
+
+
+def test_trigger_test_scores_each_request(monkeypatch):
+    from services.memory import shared_skills
+    from src import endpoint_resolver, llm_core
+
+    monkeypatch.setattr(
+        shared_skills,
+        "list_skills",
+        lambda: [{"name": "weekly-summary", "description": "Weekly digest.", "enabled": True}],
+    )
+    monkeypatch.setattr(
+        endpoint_resolver, "resolve_endpoint", lambda *a, **k: ("http://x", "m", {})
+    )
+
+    async def fake_call(url, model, messages, **kw):
+        request = messages[-1]["content"].split("Request:\n", 1)[1]
+        return "angebot-pruefen" if "Angebot" in request else "none"
+
+    monkeypatch.setattr(llm_core, "llm_call_async", fake_call)
+    results = asyncio.run(
+        skill_authoring.test_triggers(
+            "angebot-pruefen",
+            "Prüft Angebote.",
+            should=["prüf dieses Angebot", "fass die Woche zusammen"],
+            should_not=["schreib eine Bestellung"],
+        )
+    )
+    assert [r["ok"] for r in results] == [True, False, True]
+    assert results[1]["picked"] is None
+
+
+def test_trigger_test_needs_requests():
+    with pytest.raises(ValueError):
+        asyncio.run(skill_authoring.test_triggers("x", "desc", [], []))
