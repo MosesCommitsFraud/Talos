@@ -4,7 +4,6 @@ import {
   DatabaseIcon,
   LockIcon,
   PencilIcon,
-  PlusIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import {
 } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { DEFAULT_RAG_BASE, useRagBase } from '@/state/ragBase';
+import { Row, Section } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Switch, Textarea } from '../ui/misc';
@@ -375,35 +375,52 @@ function DeleteDialog({
   );
 }
 
+function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
+  return (
+    <span title={title} className={cn('inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground', className)}>
+      {children}
+    </span>
+  );
+}
+
+/** A notice above a list: amber, one line of text and its action. */
+function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-[13px] text-amber-700 dark:text-amber-400">
+      <AlertTriangleIcon className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 basis-56">{children}</span>
+      {action}
+    </div>
+  );
+}
+
 /** Which database a mini RAG belongs to, and what that means for it right now. */
 function MiniRagBinding({ base }: { base: RagBase }) {
   const { t } = useTranslation();
   if (!base.connection) {
     return (
-      <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-        <AlertTriangleIcon className="mt-px size-3.5 shrink-0" />
-        {t('rag.mini.orphaned')}
-      </p>
+      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400" title={t('rag.mini.orphaned')}>
+        <AlertTriangleIcon className="size-3.5 shrink-0" />
+        {t('rag.mini.orphanedShort', { defaultValue: 'Database removed' })}
+      </span>
     );
   }
   return (
-    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <DatabaseIcon className="size-3.5 shrink-0" />
+    <span className="inline-flex min-w-0 items-center gap-1">
       <span className="min-w-0 truncate">{t('rag.mini.database', { name: base.connection.name })}</span>
-      {!base.connection.enabled && (
-        <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10px]">{t('rag.mini.disabled')}</span>
-      )}
-    </p>
+      {!base.connection.enabled && <Chip>{t('rag.mini.disabled')}</Chip>}
+    </span>
   );
 }
 
-/** Above a mini RAG's own space: what it is for, and the database it is bound to. */
+/** Above a mini RAG's own space: only when its database is gone — the page
+ *  description already names the database it belongs to. */
 export function MiniRagNote({ base }: { base: RagBase }) {
   const { t } = useTranslation();
+  if (base.connection) return null;
   return (
-    <div className="mb-5 space-y-1.5">
-      <p className="text-[13px] leading-snug text-muted-foreground">{t('rag.mini.purpose')}</p>
-      <MiniRagBinding base={base} />
+    <div className="mb-6">
+      <Notice>{t('rag.mini.orphaned')}</Notice>
     </div>
   );
 }
@@ -428,28 +445,32 @@ export function MiniRagDatabase({ base }: { base: RagBase }) {
     onError: (e) => setMsg({ text: (e as Error).message, ok: false }),
   });
   return (
-    <div className="mb-5 space-y-1.5 rounded-md border border-border/60 p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-[13px] font-semibold">{t('rag.mini.dbLabel')}</span>
-        <Select
-          className="w-64 max-w-full text-sm"
-          value={base.connection?.id ?? ''}
-          onChange={(v) => {
-            if (v && v !== base.connection?.id) move.mutate(v);
-          }}
-          options={[
-            ...(base.connection ? [] : [{ value: '', label: t('rag.mini.dbPick') }]),
-            ...connections.map((c) => ({
-              value: c.id,
-              label: c.enabled ? c.name : `${c.name} (${t('rag.mini.disabled')})`,
-            })),
-          ]}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground/80">{t('rag.mini.dbHint')}</p>
-      {msg && (
-        <p className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>
-      )}
+    <div className="mb-8 rounded-xl border bg-card px-4 text-card-foreground">
+        <Row
+          label={t('rag.mini.dbLabel')}
+          hint={
+            msg ? (
+              <span className={msg.ok ? 'text-success' : 'text-destructive-foreground'}>{msg.text}</span>
+            ) : (
+              t('rag.mini.dbHint')
+            )
+          }
+        >
+          <Select
+            className="w-64 max-w-full"
+            value={base.connection?.id ?? ''}
+            onChange={(v) => {
+              if (v && v !== base.connection?.id) move.mutate(v);
+            }}
+            options={[
+              ...(base.connection ? [] : [{ value: '', label: t('rag.mini.dbPick') }]),
+              ...connections.map((c) => ({
+                value: c.id,
+                label: c.enabled ? c.name : `${c.name} (${t('rag.mini.disabled')})`,
+              })),
+            ]}
+          />
+        </Row>
     </div>
   );
 }
@@ -480,16 +501,13 @@ function LegacySqlBanner({ count, minis }: { count: number; minis: RagBase[] }) 
     onError: (e) => setMsg({ text: (e as Error).message, ok: false }),
   });
   return (
-    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 basis-64">{t('rag.mini.legacy.text', { n: count })}</span>
-        {targets.length === 0 ? (
-          <span>{t('rag.mini.noDatabases')}</span>
-        ) : (
-          <>
+    <Notice
+      action={
+        targets.length === 0 ? undefined : (
+          <div className="flex flex-wrap items-center gap-2">
             {targets.length > 1 && (
               <Select
-                className="w-44 text-xs"
+                className="w-44"
                 size="sm"
                 value={target}
                 onChange={setPicked}
@@ -499,19 +517,22 @@ function LegacySqlBanner({ count, minis }: { count: number; minis: RagBase[] }) 
             <Button size="sm" variant="outline" disabled={adopt.isPending} onClick={() => adopt.mutate()}>
               {t('rag.mini.legacy.action', { name: targets.find((m) => m.id === target)?.name ?? '' })}
             </Button>
-          </>
-        )}
-      </div>
+          </div>
+        )
+      }
+    >
+      {t('rag.mini.legacy.text', { n: count })}
+      {targets.length === 0 && <> {t('rag.mini.noDatabases')}</>}
       {msg && (
-        <p className={cn('mt-1.5', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</p>
+        <span className={cn('mt-1 block', msg.ok ? 'text-success' : 'text-destructive-foreground')}>{msg.text}</span>
       )}
-    </div>
+    </Notice>
   );
 }
 
-/** One knowledge base as a card: what it holds, in which language, and how far
- *  its pipeline differs from the global defaults. */
-function BaseCard({
+/** One knowledge base as a row of the list: what it holds, in which language,
+ *  how far its pipeline differs from the global defaults, and whether chat uses it. */
+function BaseRow({
   base,
   onOpen,
   onEdit,
@@ -532,49 +553,56 @@ function BaseCard({
   const mini = base.kind === 'mini';
   // A mini RAG goes with its database; only an orphaned one can be deleted here.
   const deletable = !isDefault && (!mini || !base.connection);
+  const description = base.description || (mini ? '' : t('rag.bases.noDescription'));
   return (
-    <div className="group flex flex-col overflow-hidden rounded-md border bg-card text-card-foreground transition-colors hover:border-ring/50">
-      <button type="button" onClick={onOpen} className="flex-1 px-4 py-3.5 text-left">
-        <span className="flex items-center gap-2">
-          <DatabaseIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-[-0.01em]">
-            {base.name}
+    <div className="border-t border-border/60 first:border-t-0">
+      <div className="flex items-center gap-3 py-3">
+        <button type="button" onClick={onOpen} className="group flex min-w-0 flex-1 items-start gap-3 text-left">
+          <DatabaseIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="truncate text-sm font-medium text-strong group-hover:underline group-hover:underline-offset-2">
+                {base.name}
+              </span>
+              {base.language && <Chip className="font-mono uppercase">{base.language}</Chip>}
+              {isDefault && <Chip>{t('rag.bases.defaultBadge')}</Chip>}
+              {base.access?.restricted && (
+                <Chip title={t('rag.access.badgeHint', { users: base.access.users.join(', ') || '—' })}>
+                  <LockIcon className="size-3" />
+                  <span aria-label={t('rag.access.badge', { n: base.access.users.length })}>{base.access.users.length}</span>
+                </Chip>
+              )}
+              {(base.override_count ?? 0) > 0 && (
+                <Chip className="bg-primary/10 text-primary" title={t('rag.bases.overridesHint')}>
+                  <SlidersHorizontalIcon className="size-3" />
+                  {base.override_count}
+                </Chip>
+              )}
+            </span>
+            {description && <span className="block truncate text-xs text-muted-foreground">{description}</span>}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
+              {base.available === false ? (
+                <span className="text-destructive-foreground">{base.error ?? t('rag.bases.unavailable')}</span>
+              ) : (
+                <span>{t('rag.bases.counts', { docs: base.content_count ?? 0, chunks: base.chunk_count ?? 0 })}</span>
+              )}
+              {mini && (
+                <>
+                  <span aria-hidden>·</span>
+                  <MiniRagBinding base={base} />
+                </>
+              )}
+              <span aria-hidden className="max-sm:hidden">·</span>
+              <code className="truncate font-mono text-[11px] max-sm:hidden">{base.id}</code>
+            </span>
           </span>
-          {base.access?.restricted && (
-            <span
-              className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-[10px] text-muted-foreground"
-              title={t('rag.access.badgeHint', { users: base.access.users.join(', ') || '—' })}
-              aria-label={t('rag.access.badge', { n: base.access.users.length })}
-            >
-              <LockIcon className="size-3" />
-              {base.access.users.length}
-            </span>
-          )}
-          {base.language && (
-            <span className="shrink-0 rounded bg-muted px-1.5 py-px font-mono text-[10px] uppercase text-muted-foreground">
-              {base.language}
-            </span>
-          )}
-        </span>
-        <span className="mt-1.5 line-clamp-2 min-h-[2rem] text-xs text-muted-foreground/80">
-          {base.description || (mini ? t('rag.mini.purpose') : t('rag.bases.noDescription'))}
-        </span>
-        <span className="mt-2 block text-[11px] text-muted-foreground tabular-nums">
-          {base.available === false
-            ? (base.error ?? t('rag.bases.unavailable'))
-            : t('rag.bases.counts', {
-                docs: base.content_count ?? 0,
-                chunks: base.chunk_count ?? 0,
-              })}
-        </span>
-      </button>
-      <div className="border-t border-border/60 px-4 py-3">
-        {mini ? (
-          <MiniRagBinding base={base} />
-        ) : (
-          <>
-            <label className="flex items-center justify-between gap-3 text-xs">
-              {t('rag.bases.chatEnabled')}
+        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          {!mini && (
+            <label className="mr-1 flex items-center gap-2" title={t('rag.bases.chatEnabled')}>
+              <span className="text-xs text-muted-foreground max-sm:hidden">
+                {t('rag.bases.inChat', { defaultValue: 'In chat' })}
+              </span>
               <Switch
                 checked={base.chat_enabled ?? isDefault}
                 disabled={toggle.isPending}
@@ -582,37 +610,29 @@ function BaseCard({
                 aria-label={t('rag.bases.chatEnabledFor', { name: base.name })}
               />
             </label>
-            {toggle.error && <p role="alert" className="mt-2 text-xs text-destructive-foreground">{toggle.error.message}</p>}
-          </>
-        )}
-      </div>
-      <div className="flex items-center gap-1 border-t border-border/60 px-2 py-1.5">
-        <code className="min-w-0 flex-1 truncate px-1 font-mono text-[10px] text-muted-foreground">
-          {base.id}
-        </code>
-        {isDefault && (
-          <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10px] text-muted-foreground">
-            {t('rag.bases.defaultBadge')}
-          </span>
-        )}
-        {(base.override_count ?? 0) > 0 && (
-          <span
-            className="shrink-0 rounded bg-primary/10 px-1.5 py-px text-[10px] text-primary"
-            title={t('rag.bases.overridesHint')}
-          >
-            <SlidersHorizontalIcon className="mr-1 inline size-2.5" />
-            {base.override_count}
-          </span>
-        )}
-        <Button size="icon-sm" variant="ghost" aria-label={t('common.edit')} onClick={onEdit}>
-          <PencilIcon className="size-3.5" />
-        </Button>
-        {deletable && (
-          <Button size="icon-sm" variant="ghost" aria-label={t('common.delete')} onClick={onDelete}>
-            <Trash2Icon className="size-3.5" />
+          )}
+          <Button size="icon-sm" variant="ghost" aria-label={t('common.edit')} title={t('common.edit')} onClick={onEdit}>
+            <PencilIcon />
           </Button>
-        )}
+          {/* Kept in place when it can't be used, so every row lines up. */}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('common.delete')}
+            title={t('common.delete')}
+            onClick={onDelete}
+            className={cn(!deletable && 'invisible')}
+            disabled={!deletable}
+          >
+            <Trash2Icon />
+          </Button>
+        </div>
       </div>
+      {toggle.error && (
+        <p role="alert" className="pb-2 text-xs text-destructive-foreground">
+          {toggle.error.message}
+        </p>
+      )}
     </div>
   );
 }
@@ -621,73 +641,69 @@ function BaseCard({
  *
  *  Deliberately separate from the pipeline settings: this answers "which
  *  knowledge bases exist and what is in them", while a base's own space
- *  answers "what is inside this one and how is it tuned".
+ *  answers "what is inside this one and how is it tuned". The "new" action
+ *  sits in the page header, which hands its state in.
  */
-export function RagOverview({ onOpen }: { onOpen: (id: string) => void }) {
+export function RagOverview({
+  onOpen,
+  creating,
+  onCreatingChange,
+}: {
+  onOpen: (id: string) => void;
+  creating: boolean;
+  onCreatingChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
   const { data, isLoading } = useRagBases();
-  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RagBase | null>(null);
   const [deleting, setDeleting] = useState<RagBase | null>(null);
   const all = data?.bases ?? [];
   const bases = all.filter((b) => b.kind !== 'mini');
   const minis = all.filter((b) => b.kind === 'mini');
   const legacyCount = all.find((b) => b.id === DEFAULT_RAG_BASE)?.legacy_sql_count ?? 0;
-  const card = (b: RagBase) => (
-    <BaseCard
+  const row = (b: RagBase) => (
+    <BaseRow
       key={b.id}
       base={b}
       onOpen={() => onOpen(b.id)}
-      onEdit={() => {
-        setEditing(b);
-        setFormOpen(true);
-      }}
+      onEdit={() => setEditing(b)}
       onDelete={() => setDeleting(b)}
     />
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-sm text-muted-foreground">{t('rag.overview.intro')}</p>
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <PlusIcon className="size-3.5" /> {t('rag.bases.new')}
-        </Button>
-      </div>
-
-      <p className="text-xs text-muted-foreground">{t('rag.bases.chatEnabledHint')}</p>
+    <div className="flex flex-col gap-8">
       {isLoading ? (
-        <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {bases.map(card)}
-        </div>
-      )}
+        <>
+          <Section
+            title={t('rag.bases.listTitle', { defaultValue: 'Bases' })}
+            hint={t('rag.bases.chatEnabledHint')}
+          >
+            {bases.map(row)}
+          </Section>
 
-      {!isLoading && (
-        <section className="space-y-2 pt-5">
-          <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{t('rag.mini.title')}</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t('rag.mini.intro')}</p>
+          <div className="flex flex-col gap-3">
+            {legacyCount > 0 && <LegacySqlBanner count={legacyCount} minis={minis} />}
+            <Section title={t('rag.mini.title')} hint={t('rag.mini.intro')} padded={minis.length === 0}>
+              {minis.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('rag.mini.noDatabases')}</p>
+              ) : (
+                minis.map(row)
+              )}
+            </Section>
           </div>
-          {legacyCount > 0 && <LegacySqlBanner count={legacyCount} minis={minis} />}
-          {minis.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{t('rag.mini.noDatabases')}</p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{minis.map(card)}</div>
-          )}
-        </section>
+        </>
       )}
 
       <BaseFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
+        open={creating || !!editing}
+        onOpenChange={(open) => {
+          if (open) return;
+          onCreatingChange(false);
+          setEditing(null);
+        }}
         editing={editing}
         onCreated={(b) => onOpen(b.id)}
       />

@@ -1,9 +1,9 @@
-import { ArrowLeftIcon, DatabaseIcon, SettingsIcon } from 'lucide-react';
+import { PlusIcon, SettingsIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/lib/utils';
 import { useRagBase } from '@/state/ragBase';
 import { useUi } from '@/state/ui';
+import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { Button } from '../ui/button';
 import { RagActivity } from './RagActivity';
 import { MiniRagDatabase, MiniRagNote, RagOverview, useActiveRagBase } from './RagBases';
@@ -36,16 +36,40 @@ function hashFor(space: Space): string {
   return `#/rag/${encodeURIComponent(space.id)}`;
 }
 
-/** The /rag workspace: knowledge-base management. The left column swaps between
- *  the three spaces; the activity rail (drop zone, queue, console) stays
- *  pinned on the right, because ingest progress is worth watching from any of
- *  them. */
+/** The activity rail takes a column of its own only where the page keeps a
+ *  comfortable width beside it (admin navigation + rail + content). */
+const RAIL_QUERY = '(min-width: 1280px)';
+
+function useWideWindow(): boolean {
+  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(RAIL_QUERY).matches);
+  useEffect(() => {
+    const mq = matchMedia(RAIL_QUERY);
+    const onChange = () => setWide(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return wide;
+}
+
+/** One line under a page title: user-written descriptions can run long. */
+function oneLine(text: string, max = 140): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+}
+
+/** The /rag workspace: knowledge-base management, as an admin page. The page
+ *  swaps between the three spaces; the activity (drop zone, queue, console)
+ *  stays visible from all of them — as a rail on the right where the window is
+ *  wide enough, otherwise below the content. */
 export function RagWorkspace() {
   const { t } = useTranslation();
   const setBaseId = useRagBase((s) => s.setBaseId);
   const [space, setSpaceState] = useState<Space>(spaceFromHash);
   const [tab, setTab] = useState<BaseTab>('content');
+  const [creating, setCreating] = useState(false);
   const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null);
+  const wide = useWideWindow();
   const { bases } = useActiveRagBase();
   // Named from the routed id, not from the "active" base: the two differ for a
   // moment right after a base is created, and the header must follow the URL.
@@ -103,84 +127,90 @@ export function RagWorkspace() {
         ? t('rag.globalTitle')
         : (routed?.name ?? space.id);
 
+  const description =
+    space.kind === 'overview'
+      ? t('admin.desc.rag')
+      : space.kind === 'global'
+        ? t('rag.globalDesc', { defaultValue: 'Settings every knowledge base inherits.' })
+        : routed?.kind === 'mini'
+          ? [
+              t('rag.mini.badge'),
+              routed.connection ? t('rag.mini.database', { name: routed.connection.name }) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : oneLine(routed?.description || '');
+
+  const actions =
+    space.kind === 'overview' ? (
+      <>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setSpace({ kind: 'global' })}
+          title={t('rag.globalSettings')}
+          aria-label={t('rag.globalSettings')}
+        >
+          <SettingsIcon />
+          <span className="max-sm:hidden">{t('rag.globalSettings')}</span>
+        </Button>
+        <Button size="sm" onClick={() => setCreating(true)} disabled={creating}>
+          <PlusIcon /> {t('rag.bases.new')}
+        </Button>
+      </>
+    ) : (
+      <>
+        {/* The settings form puts its save controls here. */}
+        <div ref={setActionsEl} className="flex items-center gap-2 empty:hidden" />
+      </>
+    );
+
+  const tabs =
+    space.kind === 'base' ? (
+      <AdminTabs<BaseTab>
+        label={title}
+        value={tab}
+        onChange={(k) => {
+          if (k !== tab) guarded(() => setTab(k));
+        }}
+        options={[
+          { value: 'content', label: t('rag.tab.content') },
+          { value: 'settings', label: t('rag.tab.settings') },
+        ]}
+      />
+    ) : undefined;
+
   return (
-    <main className="flex min-w-0 flex-1 overflow-hidden">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="relative z-20 shrink-0 bg-transparent">
-          <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-            {space.kind !== 'overview' && (
-              <button
-                type="button"
-                onClick={() => guarded(() => setSpace({ kind: 'overview' }))}
-                aria-label={t('rag.backToOverview')}
-                className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <ArrowLeftIcon className="size-4" />
-              </button>
-            )}
-            <h1 className="max-w-full min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
-            {routed?.kind === 'mini' && (
-              <span className="shrink-0 rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground">
-                {t('rag.mini.badge')}
-              </span>
-            )}
-            <div className="ml-auto flex shrink-0 items-center gap-3">
-              {/* The settings form puts its save controls here. */}
-              <div ref={setActionsEl} className="flex items-center gap-2 empty:hidden" />
-              {space.kind === 'overview' && (
-                <Button size="sm" variant="outline" onClick={() => setSpace({ kind: 'global' })}>
-                  <SettingsIcon className="size-3.5" /> {t('rag.globalSettings')}
-                </Button>
-              )}
-              {space.kind === 'base' && (
-                <div className="flex shrink-0 items-center gap-1 rounded-lg border bg-card p-0.5">
-                  {(['content', 'settings'] as BaseTab[]).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => {
-                        if (k !== tab) guarded(() => setTab(k));
-                      }}
-                      className={cn(
-                        'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                        tab === k
-                          ? 'bg-accent text-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {k === 'content' ? (
-                        <DatabaseIcon className="size-3.5" />
-                      ) : (
-                        <SettingsIcon className="size-3.5" />
-                      )}
-                      {t(k === 'content' ? 'rag.tab.content' : 'rag.tab.settings')}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-4xl px-5 pt-6 pb-5">
-            {space.kind === 'overview' && (
-              <RagOverview onOpen={(id) => setSpace({ kind: 'base', id })} />
-            )}
-            {space.kind === 'global' && <RagSettingsForm actionsEl={actionsEl} />}
-            {routed?.kind === 'mini' && <MiniRagNote base={routed} />}
-            {routed?.kind === 'mini' && tab === 'settings' && <MiniRagDatabase base={routed} />}
-            {space.kind === 'base' &&
-              (tab === 'content' ? (
-                <RagContent baseId={space.id} />
-              ) : (
-                <RagSettingsForm ragId={space.id} actionsEl={actionsEl} />
-              ))}
-          </div>
-        </div>
-      </div>
+    <div className="flex min-w-0 flex-1 overflow-hidden">
+      <AdminPage
+        title={title}
+        description={description || undefined}
+        actions={actions}
+        tabs={tabs}
+        onBack={space.kind === 'overview' ? undefined : () => guarded(() => setSpace({ kind: 'overview' }))}
+        backLabel={t('rag.backToOverview')}
+      >
+        {space.kind === 'overview' && (
+          <RagOverview
+            onOpen={(id) => setSpace({ kind: 'base', id })}
+            creating={creating}
+            onCreatingChange={setCreating}
+          />
+        )}
+        {space.kind === 'global' && <RagSettingsForm actionsEl={actionsEl} />}
+        {routed?.kind === 'mini' && <MiniRagNote base={routed} />}
+        {routed?.kind === 'mini' && tab === 'settings' && <MiniRagDatabase base={routed} />}
+        {space.kind === 'base' &&
+          (tab === 'content' ? (
+            <RagContent baseId={space.id} />
+          ) : (
+            <RagSettingsForm ragId={space.id} actionsEl={actionsEl} />
+          ))}
+        {!wide && <RagActivity inline />}
+      </AdminPage>
 
       {/* Right: pinned activity rail (drop zone, queue with progress, console). */}
-      <RagActivity />
-    </main>
+      {wide && <RagActivity />}
+    </div>
   );
 }

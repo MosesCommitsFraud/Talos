@@ -5,7 +5,9 @@ import {
   FileTextIcon,
   FolderOpenIcon,
   FolderUpIcon,
+  RefreshCwIcon,
   SearchIcon,
+  Trash2Icon,
   UploadCloudIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -23,7 +25,7 @@ import {
 } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { ragIdParam } from '@/state/ragBase';
-import { Page, Row, Section } from '../SettingsDialog';
+import { Row, Section } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -135,177 +137,164 @@ export function RagContent({ baseId }: { baseId: string }) {
     shown.sort((a, b) => (a.content_sha256 ?? '').localeCompare(b.content_sha256 ?? ''));
   }
 
+  const uploadFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const list = Array.from(files);
+    run(() => personalUpload(list, { redactPii: uploadRedact, ragId }), t('settings.rag.uploadQueued'));
+  };
+
+  const notices = docs.data && docs.data.available !== false && (
+    <>
+      {docs.data.sparse?.stale && (
+        <Notice
+          title={t('rag.sparse.stale', {
+            indexed: t(`rag.sparse.lang.${docs.data.sparse.indexed_language}`, docs.data.sparse.indexed_language ?? ''),
+            configured: t(`rag.sparse.lang.${docs.data.sparse.configured_language}`, docs.data.sparse.configured_language ?? ''),
+          })}
+          action={
+            <Button size="sm" variant="outline" onClick={() => run(() => rebuildRagSparse(ragId), t('rag.sparse.queued'))}>
+              {t('rag.sparse.rebuild')}
+            </Button>
+          }
+        >
+          {t('rag.sparse.staleShort', {
+            defaultValue: 'Keyword search is built for {{indexed}}, the base is set to {{configured}}.',
+            indexed: t(`rag.sparse.lang.${docs.data.sparse.indexed_language}`, docs.data.sparse.indexed_language ?? ''),
+            configured: t(`rag.sparse.lang.${docs.data.sparse.configured_language}`, docs.data.sparse.configured_language ?? ''),
+          })}
+        </Notice>
+      )}
+      {unregistered > 0 && (
+        <Notice
+          action={
+            <Button size="sm" variant="outline" onClick={() => run(() => syncRagRegister(ragId), t('rag.doc.syncQueued'))}>
+              {t('rag.doc.sync')}
+            </Button>
+          }
+        >
+          {t('rag.doc.unregistered', { n: unregistered })}
+        </Notice>
+      )}
+    </>
+  );
+
   return (
-    <Page className="gap-5 p-0">
-      <Section title={t('rag.content.add')} padded>
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => fileInput.current?.click()}>
-              <UploadCloudIcon className="size-3.5" /> {t('settings.rag.uploadFiles')}
-            </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files?.length) {
-                  run(
-                    () =>
-                      personalUpload(Array.from(e.target.files!), {
-                        redactPii: uploadRedact,
-                        ragId,
-                      }),
-                    t('settings.rag.uploadQueued'),
-                  );
-                }
-                e.target.value = '';
-              }}
-            />
-            <Button size="sm" variant="outline" onClick={() => folderInput.current?.click()}>
-              <FolderUpIcon className="size-3.5" /> {t('settings.rag.uploadFolder')}
-            </Button>
-            {/* webkitdirectory: every file of the chosen folder, with its path
-                inside it (keeps equal names in different folders apart). */}
-            <input
-              ref={folderInput}
-              type="file"
-              multiple
-              hidden
-              {...({ webkitdirectory: '' } as Record<string, string>)}
-              onChange={(e) => {
-                if (e.target.files?.length) {
-                  run(
-                    () =>
-                      personalUpload(Array.from(e.target.files!), {
-                        redactPii: uploadRedact,
-                        ragId,
-                      }),
-                    t('settings.rag.uploadQueued'),
-                  );
-                }
-                e.target.value = '';
-              }}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => run(personalReload, t('settings.rag.reindexStarted'))}
-            >
-              {t('settings.rag.reloadIndex')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setExplorerOpen(true)}>
-              <FolderOpenIcon className="size-3.5" /> {t('rag.explorer.open')}
-            </Button>
-          </div>
-
-          <Row label={t('settings.rag.uploadRedact')} stacked>
-            <Select
-              className="w-44 text-xs"
-              value={uploadRedact === null ? 'default' : uploadRedact ? 'on' : 'off'}
-              onChange={(v) => setUploadRedact(v === 'default' ? null : v === 'on')}
-              options={[
-                { value: 'default', label: t('settings.rag.uploadRedactDefault') },
-                { value: 'on', label: t('settings.rag.uploadRedactOn') },
-                { value: 'off', label: t('settings.rag.uploadRedactOff') },
-              ]}
-            />
-          </Row>
-
-          <div className="flex gap-2">
-            <Input
-              placeholder={t('settings.rag.addDirectory')}
-              value={dir}
-              onChange={(e) => setDir(e.target.value)}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!dir.trim()}
-              onClick={() =>
-                run(() => personalAddDirectory(dir, ragId), t('settings.rag.directoryAdded'))
-              }
-            >
-              {t('common.add')}
-            </Button>
-          </div>
-          {msg && (
-            <p className={cn('text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>
-              {msg.text}
-            </p>
-          )}
+    <div className="flex flex-col gap-8">
+      <Section title={t('rag.content.add')}>
+        <div className="flex flex-wrap items-center gap-2 py-3">
+          <Button size="sm" onClick={() => fileInput.current?.click()}>
+            <UploadCloudIcon /> {t('settings.rag.uploadFiles')}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              uploadFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <Button size="sm" variant="outline" onClick={() => folderInput.current?.click()}>
+            <FolderUpIcon /> {t('settings.rag.uploadFolder')}
+          </Button>
+          {/* webkitdirectory: every file of the chosen folder, with its path
+              inside it (keeps equal names in different folders apart). */}
+          <input
+            ref={folderInput}
+            type="file"
+            multiple
+            hidden
+            {...({ webkitdirectory: '' } as Record<string, string>)}
+            onChange={(e) => {
+              uploadFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <Button size="sm" variant="outline" onClick={() => setExplorerOpen(true)}>
+            <FolderOpenIcon /> {t('rag.explorer.open')}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => run(personalReload, t('settings.rag.reindexStarted'))}>
+            <RefreshCwIcon /> {t('settings.rag.reloadIndex')}
+          </Button>
         </div>
+
+        <Row label={t('settings.rag.uploadRedact')}>
+          <Select
+            className="w-56"
+            value={uploadRedact === null ? 'default' : uploadRedact ? 'on' : 'off'}
+            onChange={(v) => setUploadRedact(v === 'default' ? null : v === 'on')}
+            options={[
+              { value: 'default', label: t('settings.rag.uploadRedactDefault') },
+              { value: 'on', label: t('settings.rag.uploadRedactOn') },
+              { value: 'off', label: t('settings.rag.uploadRedactOff') },
+            ]}
+          />
+        </Row>
+
+        <Row label={t('rag.content.directory', { defaultValue: 'Server directory' })}>
+          <Input
+            className="min-w-0 flex-1 @lg/settings:w-64 @lg/settings:flex-none"
+            placeholder={t('settings.rag.addDirectory')}
+            value={dir}
+            onChange={(e) => setDir(e.target.value)}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!dir.trim()}
+            onClick={() => run(() => personalAddDirectory(dir, ragId), t('settings.rag.directoryAdded'))}
+          >
+            {t('common.add')}
+          </Button>
+        </Row>
+        {msg && (
+          <p className={cn('border-t border-border/60 py-2.5 text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>
+            {msg.text}
+          </p>
+        )}
       </Section>
 
-      <Section
-        title={t('settings.rag.indexedDocs')}
-        action={
-          list.length > 0 ? (
-            <div className="flex items-center gap-2">
-              <Select
-                className="w-48 text-xs"
-                value={docFilter}
-                onChange={(v) => setDocFilter(v as DocFilter)}
-                options={DOC_FILTERS.filter(
-                  (f) => f === 'all' || f === docFilter || filterCounts[f] > 0,
-                ).map((f) => ({
-                  value: f,
-                  label: `${t(`rag.doc.filter.${f}`)} (${filterCounts[f]})`,
-                }))}
-              />
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                {t('settings.rag.docCount', { n: list.length })}
-              </span>
-            </div>
-          ) : undefined
-        }
-        padded
-      >
-        {docs.data && docs.data.available === false ? (
-          <p className="text-xs text-destructive-foreground">
-            {docs.data.error || t('settings.rag.ragUnavailable')}
-          </p>
-        ) : list.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t('rag.content.empty')}</p>
-        ) : (
-          <div className="space-y-1">
-            {docs.data?.sparse?.stale && (
-              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-                <span className="min-w-0 flex-1">
-                  {t('rag.sparse.stale', {
-                    indexed: t(`rag.sparse.lang.${docs.data.sparse.indexed_language}`, docs.data.sparse.indexed_language ?? ''),
-                    configured: t(`rag.sparse.lang.${docs.data.sparse.configured_language}`, docs.data.sparse.configured_language ?? ''),
-                  })}
+      <div className="flex flex-col gap-3">
+        {notices}
+        <Section
+          title={t('settings.rag.indexedDocs')}
+          action={
+            list.length > 0 ? (
+              <>
+                <span className="text-xs text-muted-foreground tabular-nums max-sm:hidden">
+                  {t('settings.rag.docCount', { n: list.length })}
                 </span>
-                <Button
+                <Select
                   size="sm"
-                  variant="outline"
-                  onClick={() => run(() => rebuildRagSparse(ragId), t('rag.sparse.queued'))}
-                >
-                  {t('rag.sparse.rebuild')}
-                </Button>
-              </div>
-            )}
-            {unregistered > 0 && (
-              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-                <span className="min-w-0 flex-1">{t('rag.doc.unregistered', { n: unregistered })}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => run(() => syncRagRegister(ragId), t('rag.doc.syncQueued'))}
-                >
-                  {t('rag.doc.sync')}
-                </Button>
-              </div>
-            )}
-            {shown.length === 0 && (
-              <p className="text-xs text-muted-foreground">{t('rag.doc.filterEmpty')}</p>
-            )}
-            {shown.map((d) => {
+                  className="w-44"
+                  value={docFilter}
+                  onChange={(v) => setDocFilter(v as DocFilter)}
+                  options={DOC_FILTERS.filter(
+                    (f) => f === 'all' || f === docFilter || filterCounts[f] > 0,
+                  ).map((f) => ({
+                    value: f,
+                    label: `${t(`rag.doc.filter.${f}`)} (${filterCounts[f]})`,
+                  }))}
+                />
+              </>
+            ) : undefined
+          }
+        >
+          {docs.data && docs.data.available === false ? (
+            <p className="py-3 text-sm text-destructive-foreground">
+              {docs.data.error || t('settings.rag.ragUnavailable')}
+            </p>
+          ) : list.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">{t('rag.content.empty')}</p>
+          ) : shown.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">{t('rag.doc.filterEmpty')}</p>
+          ) : (
+            shown.map((d) => {
               const open = !!d.doc_id && openDoc === d.doc_id;
               return (
-                <div key={d.source} className="rounded-lg border border-border/60">
-                  <div className="flex items-center gap-2 px-3 py-1.5 text-xs">
+                <div key={d.source} className="border-t border-border/60 first:border-t-0">
+                  <div className="flex items-center gap-2 py-2 text-sm">
                     <button
                       className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
                       disabled={!d.doc_id}
@@ -315,17 +304,17 @@ export function RagContent({ baseId }: { baseId: string }) {
                       {d.doc_id ? (
                         <ChevronRightIcon
                           className={cn(
-                            'size-3.5 shrink-0 text-muted-foreground transition-transform',
+                            'size-4 shrink-0 text-muted-foreground transition-transform',
                             open && 'rotate-90',
                           )}
                         />
                       ) : (
-                        <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                        <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
                       )}
                       <span className="min-w-0 truncate">{d.filename}</span>
                       {!d.container && d.logical_path?.includes('/') && d.origin === 'upload' && (
                         <span
-                          className="hidden shrink-0 truncate text-[10px] text-muted-foreground sm:inline"
+                          className="hidden shrink-0 truncate text-xs text-muted-foreground sm:inline"
                           title={d.logical_path}
                         >
                           {d.logical_path.slice(0, d.logical_path.lastIndexOf('/'))}
@@ -333,37 +322,25 @@ export function RagContent({ baseId }: { baseId: string }) {
                       )}
                       {d.container && (
                         <span
-                          className="hidden shrink-0 truncate text-[10px] text-muted-foreground sm:inline"
+                          className="hidden shrink-0 truncate text-xs text-muted-foreground sm:inline"
                           title={d.logical_path}
                         >
                           {t('rag.doc.fromContainer', { name: d.container })}
                         </span>
                       )}
-                      {(d.version ?? 1) > 1 && (
-                        <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10px] text-muted-foreground tabular-nums">
-                          v{d.version}
-                        </span>
-                      )}
+                      {(d.version ?? 1) > 1 && <Chip className="tabular-nums">v{d.version}</Chip>}
                       {d.status && d.status !== 'indexed' && (
-                        <span
-                          className={cn(
-                            'shrink-0 rounded px-1.5 py-px text-[10px]',
-                            d.status === 'failed'
-                              ? 'bg-destructive/10 text-destructive-foreground'
-                              : 'bg-muted text-muted-foreground',
-                          )}
+                        <Chip
+                          className={cn(d.status === 'failed' && 'bg-destructive/10 text-destructive-foreground')}
                           title={d.error || undefined}
                         >
                           {t(`rag.doc.status.${d.status}`, d.status)}
-                        </span>
+                        </Chip>
                       )}
                       {(d.duplicate_count ?? 0) > 0 && (
-                        <span
-                          className="shrink-0 rounded bg-amber-500/10 px-1.5 py-px text-[10px] text-amber-700 dark:text-amber-400"
-                          title={t('rag.doc.dupGroupHint')}
-                        >
+                        <Chip className="bg-amber-500/10 text-amber-700 dark:text-amber-400" title={t('rag.doc.dupGroupHint')}>
                           {t('rag.doc.dupGroup', { n: (d.duplicate_count ?? 0) + 1 })}
-                        </span>
+                        </Chip>
                       )}
                       {d.status === 'indexed' && (d.error || (d.warnings ?? []).length > 0) && (
                         <AlertTriangleIcon
@@ -374,93 +351,110 @@ export function RagContent({ baseId }: { baseId: string }) {
                     </button>
                     {d.content_sha256 && (
                       <code
-                        className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/80 sm:inline"
+                        className="hidden shrink-0 font-mono text-[11px] text-muted-foreground/80 md:inline"
                         title={`SHA-256 ${d.content_sha256}`}
                       >
                         {d.content_sha256.slice(0, 8)}
                       </code>
                     )}
-                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                       {t('settings.rag.chunksN', { n: d.chunks })}
                     </span>
-                    <button
-                      className="shrink-0 text-muted-foreground hover:text-destructive-foreground"
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={t('common.delete')}
+                      title={t('common.delete')}
+                      disabled={remove.isPending}
                       onClick={() => remove.mutate(d.source)}
                     >
-                      {t('common.delete')}
-                    </button>
+                      <Trash2Icon />
+                    </Button>
                   </div>
                   {open && d.doc_id && (
-                    <div className="border-t border-border/60">
+                    <div className="-mx-4 border-t border-border/60 bg-muted/30 px-1 pt-2">
                       <RagDocumentDetail docId={d.doc_id} ragId={ragId} />
                     </div>
                   )}
                 </div>
               );
-            })}
-          </div>
-        )}
-      </Section>
+            })
+          )}
+        </Section>
+      </div>
 
-      <Section title={t('rag.content.tryRetrieval')} padded>
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <Input
-              placeholder={t('settings.rag.testSearch')}
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && searchQ.trim()) search();
-              }}
-            />
-            <Input
-              type="number"
-              className="w-16"
-              value={searchK}
-              onChange={(e) => setSearchK(Number(e.target.value) || 5)}
-            />
-            <Button size="sm" variant="outline" disabled={!searchQ.trim()} onClick={search}>
-              <SearchIcon className="size-3.5" /> {t('settings.rag.search')}
-            </Button>
-          </div>
-          {searchErr && <p className="text-xs text-destructive-foreground">{searchErr}</p>}
-          {rerankErr && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
-              {t('rag.content.rerankFailed', { error: rerankErr })}
-            </p>
-          )}
-          {/* Rendered as rows rather than raw JSON: this is the view an admin
-              uses to judge retrieval quality, so the score and the passage
-              have to be readable at a glance. */}
-          {hits && hits.length === 0 && (
-            <p className="text-xs text-muted-foreground">{t('rag.content.noHits')}</p>
-          )}
-          {hits && hits.length > 0 && (
-            <div className="space-y-1.5">
-              {hits.map((h, i) => (
-                <div key={i} className="rounded-lg border border-border/60 px-3 py-2">
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span className="min-w-0 truncate font-medium">{h.filename || '—'}</span>
-                    {h.modality && h.modality !== 'text' && (
-                      <span className="rounded bg-muted px-1.5 py-px text-[10px] text-muted-foreground">
-                        {h.modality}
-                      </span>
-                    )}
-                    <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-                      {(h.rerank_score ?? h.similarity ?? 0).toFixed(4)}
-                    </span>
-                  </div>
-                  <p className="mt-1 line-clamp-4 text-xs whitespace-pre-wrap text-muted-foreground">
-                    {h.snippet}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+      <Section title={t('rag.content.tryRetrieval')}>
+        <div className="flex flex-wrap gap-2 py-3">
+          <Input
+            className="min-w-0 flex-1 basis-48"
+            placeholder={t('settings.rag.testSearch')}
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchQ.trim()) search();
+            }}
+          />
+          <Input
+            type="number"
+            className="w-16"
+            title={t('settings.rag.searchTopK')}
+            aria-label={t('settings.rag.searchTopK')}
+            value={searchK}
+            onChange={(e) => setSearchK(Number(e.target.value) || 5)}
+          />
+          <Button size="sm" variant="outline" disabled={!searchQ.trim()} onClick={search}>
+            <SearchIcon /> {t('settings.rag.search')}
+          </Button>
         </div>
+        {searchErr && <p className="pb-3 text-xs text-destructive-foreground">{searchErr}</p>}
+        {rerankErr && (
+          <p className="pb-3 text-xs text-amber-600 dark:text-amber-400">
+            {t('rag.content.rerankFailed', { error: rerankErr })}
+          </p>
+        )}
+        {/* Rendered as rows rather than raw JSON: this is the view an admin
+            uses to judge retrieval quality, so the score and the passage
+            have to be readable at a glance. */}
+        {hits && hits.length === 0 && (
+          <p className="border-t border-border/60 py-3 text-sm text-muted-foreground">{t('rag.content.noHits')}</p>
+        )}
+        {hits?.map((h, i) => (
+          <div key={i} className="border-t border-border/60 py-2.5">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="min-w-0 truncate font-medium text-foreground">{h.filename || '—'}</span>
+              {h.modality && h.modality !== 'text' && <Chip>{h.modality}</Chip>}
+              <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
+                {(h.rerank_score ?? h.similarity ?? 0).toFixed(4)}
+              </span>
+            </div>
+            <p className="mt-1 line-clamp-4 text-xs whitespace-pre-wrap text-muted-foreground">{h.snippet}</p>
+          </div>
+        ))}
       </Section>
 
       <RagExplorer open={explorerOpen} onOpenChange={setExplorerOpen} />
-    </Page>
+    </div>
+  );
+}
+
+function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
+  return (
+    <span title={title} className={cn('shrink-0 rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground', className)}>
+      {children}
+    </span>
+  );
+}
+
+/** A notice above a list: amber, one line of text and its action. */
+function Notice({ children, action, title }: { children: React.ReactNode; action?: React.ReactNode; title?: string }) {
+  return (
+    <div
+      title={title}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-[13px] text-amber-700 dark:text-amber-400"
+    >
+      <AlertTriangleIcon className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 basis-56">{children}</span>
+      {action}
+    </div>
   );
 }

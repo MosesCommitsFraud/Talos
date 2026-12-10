@@ -17,7 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useRagConsole } from '@/state/ragConsole';
 import { useUi } from '@/state/ui';
-import { Page, Section, Segmented } from '../SettingsDialog';
+import { Row, Section, Segmented } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { toastSaved } from '../ui/toast';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
@@ -153,8 +153,8 @@ function ServiceBlock({
   children: ReactNode;
 }) {
   return (
-    <div className="border-t border-border/60 py-4 first:border-t-0 first:pt-2">
-      <div className="mb-3 flex items-start justify-between gap-4">
+    <div className="border-t border-border/60 py-4 first:border-t-0">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground">{title}</h3>
           <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{use}</p>
@@ -282,9 +282,7 @@ export function RagSettingsForm({
 
   if (!draft) {
     return (
-      <Page className="p-0 sm:px-0">
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      </Page>
+      <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
     );
   }
 
@@ -733,7 +731,7 @@ export function RagSettingsForm({
       </Section>
 
       <Section title={t('settings.rag.group.chunking')}>
-        <div className="grid gap-3 pt-2 @lg:grid-cols-2">
+        <div className="grid gap-3 py-4 @lg:grid-cols-2">
           {field('chunk_max_chars', t('settings.rag.chunkMaxChars'), { type: 'number', hint: t('settings.rag.hint.chunkMaxChars'), def: 4000 })}
           {field('chunk_overlap_chars', t('settings.rag.chunkOverlapChars'), { type: 'number', hint: t('settings.rag.hint.chunkOverlapChars'), def: 200 })}
           {field('embedding_tokenizer', t('settings.rag.embeddingTokenizer'), { hint: t('settings.rag.hint.embeddingTokenizer') })}
@@ -743,7 +741,7 @@ export function RagSettingsForm({
 
       <Section title={t('settings.rag.group.enrichment')}>
         {toggle('contextual_retrieval_enabled', t('settings.rag.contextualEnabled'), t('settings.rag.note.contextual'), t('settings.rag.hint.contextualEnabled'))}
-        <div className="grid gap-3 border-t border-border/60 pt-3 @lg:grid-cols-2">
+        <div className="grid gap-3 border-t border-border/60 py-4 @lg:grid-cols-2">
           {field('auto_keywords_n', t('settings.rag.autoKeywords'), { type: 'number', hint: t('settings.rag.hint.autoKeywords'), def: 0 })}
           {field('auto_questions_n', t('settings.rag.autoQuestions'), { type: 'number', hint: t('settings.rag.hint.autoQuestions'), def: 0 })}
         </div>
@@ -751,7 +749,7 @@ export function RagSettingsForm({
           <button
             type="button"
             onClick={() => setTab('services')}
-            className="mt-2 text-left text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+            className="-mt-1 pb-3 text-left text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
           >
             {t('settings.rag.note.needsLlm')}
           </button>
@@ -767,7 +765,7 @@ export function RagSettingsForm({
   const searchTab = (
     <>
       <Section title={t('settings.rag.group.results')}>
-        <div className="grid grid-cols-2 gap-3 pt-2 @lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 py-4 @lg:grid-cols-3">
           {field('chat_top_k', t('settings.rag.chatTopK'), { type: 'number', hint: t('settings.rag.hint.chatTopK'), def: 5 })}
           {field('search_top_k', t('settings.rag.searchTopK'), { type: 'number', hint: t('settings.rag.hint.searchTopK'), def: 5 })}
           {field('candidate_top_k', t('settings.rag.candidateTopK'), { type: 'number', hint: t('settings.rag.hint.candidateTopK'), def: 20 })}
@@ -794,7 +792,7 @@ export function RagSettingsForm({
       </Section>
 
       <Section title={t('settings.rag.group.prompts')}>
-        <div className="grid gap-3 pt-2">
+        <div className="grid gap-3 py-4">
           {field('query_prefix', t('settings.rag.queryPrefix'), { type: 'textarea', hint: t('settings.rag.hint.queryPrefix') })}
           {field('context_prompt', t('settings.rag.contextPrompt'), { type: 'textarea', hint: t('settings.rag.hint.contextPrompt') })}
         </div>
@@ -813,16 +811,12 @@ export function RagSettingsForm({
           {(save.error as Error).message}
         </span>
       )}
-      {save.isSuccess && !dirty && (
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          <CheckIcon className="size-3.5" /> {t('settings.rag.saved')}
-        </span>
-      )}
-      {dirty && (
-        <Button size="sm" variant="ghost" disabled={save.isPending} onClick={discard}>
-          {t('settings.rag.discard')}
-        </Button>
-      )}
+      {/* Always there, disabled while there is nothing to save, so the
+          header doesn't shift as soon as a field is touched. */}
+      <Button size="sm" variant="ghost" disabled={!dirty || save.isPending} onClick={discard}>
+        <RotateCcwIcon />
+        <span className="max-sm:hidden">{t('settings.rag.discard')}</span>
+      </Button>
       <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate(draft)}>
         {save.isPending ? t('common.saving') : t('common.save')}
       </Button>
@@ -830,7 +824,7 @@ export function RagSettingsForm({
   );
 
   return (
-    <Page className="@container gap-6 p-0 sm:px-0">
+    <div className="@container flex flex-col gap-8">
       {actionsEl && createPortal(actions, actionsEl)}
 
       <Dialog
@@ -891,23 +885,17 @@ export function RagSettingsForm({
       </Dialog>
 
       {perBase ? (
-        <p className="text-[13px] leading-snug text-muted-foreground">{t('rag.settings.baseIntro')}</p>
+        <p className="-mb-4 text-[13px] text-muted-foreground">{t('rag.settings.baseIntro')}</p>
       ) : (
-        <div className="flex flex-col gap-3 rounded-lg border border-border/60 px-4 py-3 @xl:flex-row @xl:items-center @xl:justify-between">
-          <div className="flex items-center gap-2.5 text-sm text-foreground">
+        <Section title={t('settings.rag.group.general', { defaultValue: 'General' })}>
+          <Row label={<span className="inline-flex items-center gap-1.5">{t('settings.rag.ragEnabled')}<InfoHint text={t('settings.rag.hint.enabled')} /></span>}>
             <Switch
               aria-label={t('settings.rag.ragEnabled')}
               checked={draft.enabled}
               onCheckedChange={(v) => set('enabled', v)}
             />
-            {t('settings.rag.ragEnabled')}
-            <InfoHint text={t('settings.rag.hint.enabled')} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5 text-sm text-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              {t('settings.rag.provider')}
-              <InfoHint text={t('settings.rag.hint.provider')} />
-            </span>
+          </Row>
+          <Row label={<span className="inline-flex items-center gap-1.5">{t('settings.rag.provider')}<InfoHint text={t('settings.rag.hint.provider')} /></span>}>
             <Segmented
               label={t('settings.rag.provider')}
               value={draft.provider || 'internal'}
@@ -917,43 +905,42 @@ export function RagSettingsForm({
                 { value: 'external', label: t('settings.rag.providerExternal') },
               ]}
             />
-          </div>
-        </div>
+          </Row>
+        </Section>
       )}
 
       {tabs.length > 1 && (
-        <div role="tablist" className="flex gap-5 border-b border-border/60">
-          {tabs.map((k) => {
-            const count = perBase ? TAB_KEYS[k].filter(isOverride).length : 0;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={shownTab === k}
-                onClick={() => setTab(k)}
-                className={cn(
-                  '-mb-px flex items-center gap-1.5 border-b-2 px-0.5 pb-2 text-sm transition-colors',
-                  shownTab === k
-                    ? 'border-primary font-medium text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(`settings.rag.tabs.${k}`)}
-                {count > 0 && (
-                  <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-primary">
-                    {count}
+        <div className="-mx-1 -mb-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+          <Segmented<Tab>
+            label={t('rag.tab.settings')}
+            value={shownTab}
+            onChange={setTab}
+            options={tabs.map((k) => {
+              const count = perBase ? TAB_KEYS[k].filter(isOverride).length : 0;
+              return {
+                value: k,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    {t(`settings.rag.tabs.${k}`)}
+                    {count > 0 && (
+                      <span
+                        className="rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-primary"
+                        title={t('rag.settings.overridden')}
+                      >
+                        {count}
+                      </span>
+                    )}
                   </span>
-                )}
-              </button>
-            );
-          })}
+                ),
+              };
+            })}
+          />
         </div>
       )}
 
       {shownTab === 'services' && servicesTab}
       {shownTab === 'ingest' && ingestTab}
       {shownTab === 'search' && searchTab}
-    </Page>
+    </div>
   );
 }
