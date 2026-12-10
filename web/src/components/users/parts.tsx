@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { BarChart, ChartLegend, CHART_ERROR, CHART_PRIMARY, CHART_SECONDARY } from './charts';
 
 /** Shared visual vocabulary for every place the app reports usage: the home
- *  screen's activity block (components/Welcome.tsx), the admin Users page and
- *  Settings → Usage. Flat and dense, in the manner of the settings dialog: a
- *  ruled ledger of numbers, headed sections straight on the page, thin bars.
- *  No cards. */
+ *  screen's activity block (components/Welcome.tsx), the admin Users page,
+ *  Settings → Usage, the monitoring tabs. The flat pieces (StatGrid, BarList,
+ *  Section) sit straight on a page; the card pieces (StatTiles,
+ *  BreakdownRows, CardFoot) go inside the settings-style card Section
+ *  (SettingsDialog.tsx). Charts come from ./charts. */
 
 export function useNum() {
   const { i18n } = useTranslation();
@@ -74,22 +76,6 @@ export function useHoverTip() {
   ) : null;
 
   return { show, clear, node };
-}
-
-/** Wrapper every chart shares: relative positioning for the tooltip, and a
- *  mouse-leave that resets it to cold. */
-function ChartFrame({ onLeave, children, tip, className }: {
-  onLeave: () => void;
-  children: React.ReactNode;
-  tip: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('relative', className)} onMouseLeave={onLeave}>
-      {children}
-      {tip}
-    </div>
-  );
 }
 
 export interface Stat {
@@ -208,6 +194,124 @@ export function BarList({ rows, empty }: {
   );
 }
 
+/** Figures in a card (`rounded-xl border bg-card`, as Section in
+ *  SettingsDialog.tsx draws it): tiles ruled off by hairlines, a label over
+ *  a tabular value. Goes straight into such a card — it reaches out over the
+ *  card's `px-4` so the rules run edge to edge — or, with `framed`, brings its
+ *  own card (for places with no Section around it). */
+export function StatTiles({ stats, columns = 'auto', framed, className }: {
+  stats: Stat[];
+  /** `2`: always two columns (narrow rails); `auto`: 2 → 3 → 4 with the room. */
+  columns?: 2 | 'auto';
+  framed?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        '@container/tiles overflow-hidden rounded-xl',
+        framed ? 'border bg-card text-card-foreground' : '-mx-4',
+        className,
+      )}
+    >
+      <dl
+        className={cn(
+          '-mt-px -ml-px grid',
+          columns === 2 ? 'grid-cols-2' : 'grid-cols-2 @md/tiles:grid-cols-3 @2xl/tiles:grid-cols-4',
+        )}
+      >
+        {stats.map((s) => (
+          <div
+            key={s.label}
+            className={cn('min-w-0 border-t border-l border-border/60', columns === 2 ? 'px-3 py-2' : 'px-4 py-3')}
+          >
+            <dt className="truncate text-xs text-muted-foreground">{s.label}</dt>
+            <dd
+              className={cn(
+                'mt-0.5 truncate leading-tight font-semibold tracking-[-0.01em] tabular-nums',
+                columns === 2 ? 'text-[15px]' : 'text-lg',
+                s.tone === 'warn' ? 'text-destructive-foreground' : 'text-strong',
+              )}
+              title={s.value}
+            >
+              {s.value}
+            </dd>
+            {s.hint && <dd className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{s.hint}</dd>}
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** A full-width strip at the foot of a card (notes under the figures). */
+export function CardFoot({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('-mx-4 border-t border-border/60 px-4 py-2.5 text-xs text-muted-foreground', className)}>
+      {children}
+    </div>
+  );
+}
+
+/** A quiet line in a card standing in for a list that has nothing in it. */
+export function CardEmpty({ children }: { children: React.ReactNode }) {
+  return <p className="py-3 text-[13px] text-muted-foreground">{children}</p>;
+}
+
+export interface BreakdownRow {
+  key: string;
+  label: string;
+  value: number;
+  /** Failed share of `value`, drawn as the bar's tail and named after the label. */
+  errors?: number;
+  errorLabel?: string;
+}
+
+/** Top-N breakdown (tools, skills, modes, models) as card rows: the name,
+ *  a thin rounded bar, the count, hairlines between rows. Bars are
+ *  proportional to the largest entry, not the total, so a long tail stays
+ *  visible. Goes inside a card with `px-4`. */
+export function BreakdownRows({ rows, empty }: { rows: BreakdownRow[]; empty: string }) {
+  const { num } = useNum();
+  if (rows.length === 0) return <CardEmpty>{empty}</CardEmpty>;
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div>
+      {rows.map((r) => {
+        const pct = Math.max(2, (r.value / max) * 100);
+        const errPct = r.errors && r.value ? Math.min(1, r.errors / r.value) * pct : 0;
+        return (
+          <div key={r.key} className="flex h-9 items-center gap-3 border-t border-border/60 text-[13px] first:border-t-0">
+            <span className="flex min-w-0 flex-1 items-baseline gap-2">
+              <span className="truncate" title={r.label}>{r.label}</span>
+              {r.errorLabel && <span className="shrink-0 text-[11px] text-destructive-foreground">{r.errorLabel}</span>}
+            </span>
+            <span
+              className="relative h-1.5 w-[28%] max-w-40 min-w-10 shrink-0 overflow-hidden rounded-full"
+              style={{ background: 'color-mix(in srgb, var(--foreground) 7%, transparent)' }}
+              aria-hidden
+            >
+              <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: CHART_PRIMARY }} />
+              {errPct > 0 && (
+                <span
+                  className="absolute inset-y-0 rounded-r-full"
+                  style={{ left: `${pct - errPct}%`, width: `${errPct}%`, background: CHART_ERROR }}
+                />
+              )}
+            </span>
+            <span className="w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{num(r.value)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A caption between two blocks inside a card ("Day of week"). */
+export function CardLabel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('mb-1 text-xs font-medium text-muted-foreground', className)}>{children}</div>;
+}
+
 /** Avatar disc with the account's initial. */
 export function UserAvatar({ name, className }: { name: string; className?: string }) {
   return (
@@ -250,80 +354,48 @@ export interface DailyPoint {
  *  and output (upper, solid) tokens — output is the half that actually costs
  *  GPU time, so the stack shows where the load really is. */
 export function DailyChart({ daily, days }: { daily: DailyPoint[]; days: number }) {
-  const { t } = useTranslation();
-  const { num, date } = useNum();
-  const { show, clear, node } = useHoverTip();
+  const { t, i18n } = useTranslation();
+  const { num, compact, date } = useNum();
   // The API always returns a fixed-length series; the range selector trims it
   // so switching to 7d doesn't render 91 near-empty columns.
   const rows = days > 0 ? daily.slice(-days) : daily;
-  const max = Math.max(...rows.map((d) => d.tokens), 1);
-
+  const short = (iso: string) =>
+    new Date(iso).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' });
   return (
-    <ChartFrame onLeave={clear} tip={node}>
-      <div className="flex h-24 items-end gap-px" role="img" aria-label={t('users.chart.label')}>
-        {rows.map((d, i) => (
-          <div
-            key={d.date}
-            className="flex min-w-px flex-1 flex-col justify-end self-stretch"
-            onMouseEnter={(e) => show({
-              // Anchor to the bar's centre within the frame, not the pointer,
-              // so the bubble doesn't jitter as the mouse moves inside a bar.
-              x: e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2,
-              y: e.currentTarget.offsetTop,
-              label: `${date(d.date)} — ${t('users.chart.tooltip', {
-                tokens: num(d.tokens), turns: num(d.turns),
-              })}${d.tokens ? ` · ${t('users.chart.split', {
-                input: num(d.input), output: num(d.output),
-              })}` : ''}${d.tools ? ` · ${t('users.chart.tools', { count: d.tools })}` : ''}`,
-            })}
-            aria-hidden={i > 0 || undefined}
-          >
-            {d.tokens === 0 ? (
-              <div
-                className="h-px rounded-[1px]"
-                style={{ background: 'color-mix(in srgb, var(--foreground) 8%, transparent)' }}
-              />
-            ) : (
-              <>
-                <div
-                  className="rounded-t-[2px]"
-                  style={{
-                    height: `${(d.output / max) * 100}%`,
-                    minHeight: d.output ? 2 : 0,
-                    background: 'color-mix(in srgb, var(--primary) 85%, transparent)',
-                  }}
-                />
-                <div
-                  style={{
-                    height: `${(d.input / max) * 100}%`,
-                    minHeight: d.input ? 2 : 0,
-                    background: 'color-mix(in srgb, var(--primary) 35%, transparent)',
-                  }}
-                />
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-    </ChartFrame>
+    <BarChart
+      label={t('users.chart.label')}
+      empty={t('users.chart.empty', { defaultValue: 'No activity' })}
+      height={170}
+      format={compact}
+      tipFormat={num}
+      series={[
+        { key: 'input', label: t('users.chart.input'), color: CHART_SECONDARY },
+        { key: 'output', label: t('users.chart.output'), color: CHART_PRIMARY },
+      ]}
+      xLabel={(i) => (rows[i] ? short(rows[i].date) : '')}
+      data={rows.map((d) => ({
+        key: d.date,
+        title: date(d.date),
+        values: [d.input, d.output],
+        extra: [
+          { label: t('users.tiles.turns'), value: num(d.turns) },
+          ...(d.tools ? [{ label: t('users.tiles.toolCalls'), value: num(d.tools) }] : []),
+        ],
+      }))}
+    />
   );
 }
 
-/** Key for the daily chart's two shades. Sits in the heading of the section
- *  that holds the chart, so the chart itself is nothing but bars. */
+/** Key for the daily chart's two shades, for the heading of its section. */
 export function DailyLegend() {
   const { t } = useTranslation();
   return (
-    <span className="flex items-center gap-3 text-[11px] text-muted-foreground">
-      <span className="flex items-center gap-1">
-        <i className="size-2 rounded-[2px]" style={{ background: 'color-mix(in srgb, var(--primary) 85%, transparent)' }} />
-        {t('users.chart.output')}
-      </span>
-      <span className="flex items-center gap-1">
-        <i className="size-2 rounded-[2px]" style={{ background: 'color-mix(in srgb, var(--primary) 35%, transparent)' }} />
-        {t('users.chart.input')}
-      </span>
-    </span>
+    <ChartLegend
+      items={[
+        { label: t('users.chart.output'), color: CHART_PRIMARY },
+        { label: t('users.chart.input'), color: CHART_SECONDARY },
+      ]}
+    />
   );
 }
 
@@ -331,40 +403,17 @@ export function DailyLegend() {
  *  which is what tells you whose peaks overlap. */
 export function HourStrip({ hours }: { hours: number[] }) {
   const { t } = useTranslation();
-  const { hour } = useNum();
-  const { show, clear, node } = useHoverTip();
-  const max = Math.max(...hours, 1);
+  const { num, hour } = useNum();
   return (
-    <ChartFrame onLeave={clear} tip={node}>
-      <div className="flex h-12 items-end gap-0.5">
-        {hours.map((n, h) => (
-          <div
-            key={h}
-            className="flex-1 self-stretch"
-            onMouseEnter={(e) => show({
-              x: e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2,
-              y: e.currentTarget.offsetTop,
-              label: `${hour(h)} — ${t('users.hours.tooltip', { count: n })}`,
-            })}
-          >
-            <div className="flex h-full flex-col justify-end">
-              <div
-                className="rounded-t-[2px]"
-                style={{
-                  height: `${Math.max(n ? 4 : 2, (n / max) * 100)}%`,
-                  background: n
-                    ? 'color-mix(in srgb, var(--primary) 55%, transparent)'
-                    : 'color-mix(in srgb, var(--foreground) 8%, transparent)',
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-        <span>{hour(0)}</span><span>{hour(6)}</span><span>{hour(12)}</span><span>{hour(18)}</span><span>{hour(23)}</span>
-      </div>
-    </ChartFrame>
+    <BarChart
+      label={t('users.section.hours')}
+      height={96}
+      format={num}
+      series={[{ key: 'turns', label: t('users.tiles.turns'), color: CHART_PRIMARY }]}
+      xTicks={[0, 6, 12, 18, 23].filter((h) => h < hours.length)}
+      xLabel={(h) => hour(h)}
+      data={hours.map((n, h) => ({ key: String(h), title: hour(h), values: [n] }))}
+    />
   );
 }
 
@@ -372,43 +421,22 @@ export function HourStrip({ hours }: { hours: number[] }) {
  *  which the hour strip alone can't tell you. */
 export function WeekdayStrip({ weekday }: { weekday: number[] }) {
   const { t, i18n } = useTranslation();
-  const { show, clear, node } = useHoverTip();
-  const max = Math.max(...weekday, 1);
+  const { num } = useNum();
   // Locale weekday names, Monday first (2024-01-01 was a Monday).
   const names = weekday.map((_, i) =>
     new Date(2024, 0, 1 + i).toLocaleDateString(i18n.language, { weekday: 'short' }));
-
+  const long = weekday.map((_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(i18n.language, { weekday: 'long' }));
   return (
-    <ChartFrame onLeave={clear} tip={node}>
-      <div className="flex h-12 items-end gap-1">
-        {weekday.map((n, i) => (
-          <div
-            key={i}
-            className="flex-1 self-stretch"
-            onMouseEnter={(e) => show({
-              x: e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2,
-              y: e.currentTarget.offsetTop,
-              label: `${names[i]} — ${t('users.hours.tooltip', { count: n })}`,
-            })}
-          >
-            <div className="flex h-full flex-col justify-end">
-              <div
-                className="rounded-t-[2px]"
-                style={{
-                  height: `${Math.max(n ? 4 : 2, (n / max) * 100)}%`,
-                  background: n
-                    ? 'color-mix(in srgb, var(--primary) 55%, transparent)'
-                    : 'color-mix(in srgb, var(--foreground) 8%, transparent)',
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex gap-1 text-[10px] text-muted-foreground">
-        {names.map((n, i) => <span key={i} className="flex-1 truncate text-center">{n}</span>)}
-      </div>
-    </ChartFrame>
+    <BarChart
+      label={t('users.section.weekday')}
+      height={96}
+      format={num}
+      series={[{ key: 'turns', label: t('users.tiles.turns'), color: CHART_PRIMARY }]}
+      xTicks={weekday.map((_, i) => i)}
+      xLabel={(i) => names[i] ?? ''}
+      data={weekday.map((n, i) => ({ key: String(i), title: long[i] ?? '', values: [n] }))}
+    />
   );
 }
 

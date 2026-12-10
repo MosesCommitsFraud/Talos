@@ -10,7 +10,7 @@ import { UsersPanel } from '../settings/UsersPanel';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
-import { Badge, StatGrid, SubLabel, UserAvatar, useNum } from './parts';
+import { Badge, StatTiles, UserAvatar, useNum } from './parts';
 import { UserDetail } from './UserDetail';
 
 /** Windows the whole workspace is scoped to. `0` = all time, matching the
@@ -165,11 +165,11 @@ export function UsersWorkspace() {
         </div>
         {/* Deployment totals — the baseline every per-user number is read against. */}
         {overview && (
-          <div className="hidden pt-2 @3xl/users:block">
-            <SubLabel className="px-3 pb-1.5">{t('users.deployment')}</SubLabel>
-            <StatGrid
+          <div className="hidden px-2 pt-2 pb-3 @3xl/users:block">
+            <div className="px-1 pb-1.5 text-xs font-medium text-muted-foreground">{t('users.deployment')}</div>
+            <StatTiles
               columns={2}
-              className="border-b-0"
+              framed
               stats={[
                 { label: t('users.tiles.activeUsers'), value: num(overview.totals.active_users) },
                 { label: t('users.tiles.totalTokens'), value: compact(overview.totals.total_tokens) },

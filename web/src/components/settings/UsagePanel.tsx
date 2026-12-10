@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { fetchMyUsage } from '@/api/client';
 import { Button } from '../ui/button';
 import { Segmented } from '../ui/segmented';
-import { Page } from '../SettingsDialog';
-import { BarList, DailyChart, DailyLegend, Section, StatGrid, useNum } from '../users/parts';
+import { Page, Section } from '../SettingsDialog';
+import { BreakdownRows, DailyChart, DailyLegend, StatTiles, useNum } from '../users/parts';
 
 /** Settings → Usage: the signed-in user's own token/turn/tool consumption.
  *  The same numbers, and the same layout, as the admin Users page shows for
  *  them (components/users/UserDetail.tsx) minus the ranking against everyone
- *  else: the day's limit, a ledger of figures, the daily chart, then the
- *  breakdowns side by side. */
+ *  else: the day's limit, the figures, the daily chart, then the breakdowns
+ *  side by side — each in a settings card. */
 
 const PERIODS = ['7', '30', '90', '0'] as const;
 type Period = (typeof PERIODS)[number];
@@ -19,7 +19,11 @@ type Period = (typeof PERIODS)[number];
 function Meter({ pct }: { pct: number }) {
   const clamped = Math.max(0, Math.min(100, pct));
   return (
-    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+    <div
+      className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full"
+      style={{ background: 'color-mix(in srgb, var(--foreground) 7%, transparent)' }}
+      aria-hidden
+    >
       <div
         className="h-full rounded-full transition-[width] duration-300"
         style={{
@@ -50,7 +54,7 @@ export function UsagePanel() {
   if (isError) {
     return (
       <Page>
-        <Section title={t('settings.usage.title')}>
+        <Section title={t('settings.usage.title')} padded>
           <p className="text-[13px] text-destructive-foreground">{t('settings.usage.loadFailed')}</p>
           <p className="mt-1 text-xs break-words text-muted-foreground">{(error as Error)?.message}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
@@ -71,19 +75,14 @@ export function UsagePanel() {
     .sort((a, b) => b.value - a.value);
 
   return (
-    <Page className="gap-6">
+    <Page>
       {limit.max_messages_per_day > 0 && (
-        <Section
-          title={t('settings.usage.messagesToday')}
-          action={
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {t('settings.usage.used', { used: num(today), limit: num(limit.max_messages_per_day) })}
-            </span>
-          }
-        >
+        <Section title={t('settings.usage.messagesToday')} hint={t('settings.usage.resetsMidnight')} padded>
           <div className="flex items-center gap-3">
             <Meter pct={limitPct} />
-            <span className="shrink-0 text-[11px] text-muted-foreground">{t('settings.usage.resetsMidnight')}</span>
+            <span className="shrink-0 text-[13px] font-medium text-strong tabular-nums">
+              {t('settings.usage.used', { used: num(today), limit: num(limit.max_messages_per_day) })}
+            </span>
           </div>
         </Section>
       )}
@@ -100,7 +99,7 @@ export function UsagePanel() {
           />
         }
       >
-        <StatGrid
+        <StatTiles
           stats={[
             { label: t('users.tiles.totalTokens'), value: compact(tiles.total_tokens) },
             { label: t('users.tiles.turns'), value: num(tiles.turns) },
@@ -122,20 +121,20 @@ export function UsagePanel() {
         />
       </Section>
 
-      <Section title={t('users.chart.label')} action={<DailyLegend />}>
+      <Section title={t('users.chart.label')} action={<DailyLegend />} padded>
         <DailyChart daily={data.daily} days={days > 0 ? days : data.daily.length} />
       </Section>
 
-      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-8 @3xl/settings:grid-cols-2">
         <Section title={t('users.section.tools')}>
-          <BarList
+          <BreakdownRows
             empty={t('settings.usage.empty')}
             rows={data.tools.slice(0, 8).map((r) => ({ key: r.tool, label: r.tool, value: r.count }))}
           />
         </Section>
         {modelRows.length > 1 && (
           <Section title={t('settings.usage.models')}>
-            <BarList empty={t('settings.usage.empty')} rows={modelRows} />
+            <BreakdownRows empty={t('settings.usage.empty')} rows={modelRows} />
           </Section>
         )}
       </div>

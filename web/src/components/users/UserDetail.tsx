@@ -9,18 +9,19 @@ import {
   type AppUser,
   type StorageCategory,
 } from '@/api/client';
+import { Section } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { toast } from '../ui/toast';
 import {
   Badge,
-  BarList,
+  BreakdownRows,
+  CardEmpty,
+  CardFoot,
+  CardLabel,
   DailyChart,
   DailyLegend,
-  Empty,
   HourStrip,
-  Section,
-  StatGrid,
-  SubLabel,
+  StatTiles,
   UserAvatar,
   useNum,
   VersusMedian,
@@ -60,7 +61,7 @@ function UsageSection({ username, days }: { username: string; days: number }) {
   // leaves the panel spinning with no explanation of what went wrong.
   if (isError || fetchStatus === 'paused') {
     return (
-      <Section title={t('users.section.activity')}>
+      <Section title={t('users.section.activity')} padded>
         <p className="text-xs text-destructive-foreground">{t('users.loadFailed', { user: username })}</p>
         <p className="mt-1 text-[11px] break-words text-muted-foreground">
           {(error as Error)?.message ?? t('users.unreachable')}
@@ -95,7 +96,7 @@ function UsageSection({ username, days }: { username: string; days: number }) {
   ].filter(Boolean).join(' · ');
 
   return (
-    <div className="space-y-6">
+    <div className="@container/detail space-y-8">
       <Section
         title={t('users.section.activity')}
         action={comparison && (
@@ -105,7 +106,7 @@ function UsageSection({ username, days }: { username: string; days: number }) {
         )}
       >
         {/* Volume first, then the shape of the load: how long, how deep, when. */}
-        <StatGrid
+        <StatTiles
           stats={[
             { label: t('users.tiles.turns'), value: num(tiles.turns) },
             { label: t('users.tiles.totalTokens'), value: compact(tiles.total_tokens) },
@@ -141,24 +142,24 @@ function UsageSection({ username, days }: { username: string; days: number }) {
           ]}
         />
         {comparison && (
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-0.5 text-xs">
+          <CardFoot className="flex flex-wrap gap-x-5 gap-y-0.5">
             <VersusMedian mine={tiles.total_tokens} median={comparison.median_tokens} label={t('users.tiles.totalTokens')} />
             <VersusMedian mine={tiles.turns} median={comparison.median_turns} label={t('users.tiles.turns')} />
             <VersusMedian mine={tiles.tool_calls} median={comparison.median_tools} label={t('users.tiles.toolCalls')} />
-          </div>
+          </CardFoot>
         )}
         {data.limit.max_messages_per_day > 0 && (
-          <p className="mt-1 text-xs text-muted-foreground">
+          <CardFoot>
             {t('users.limitPressure', { limit: data.limit.max_messages_per_day, days: data.limit.hit_days })}
-          </p>
+          </CardFoot>
         )}
       </Section>
 
-      <Section title={t('users.chart.label')} action={<DailyLegend />}>
+      <Section title={t('users.chart.label')} action={<DailyLegend />} padded>
         <DailyChart daily={data.daily} days={days} />
       </Section>
 
-      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-8 @2xl/detail:grid-cols-2">
         <Section
           title={t('users.section.tools')}
           action={
@@ -167,53 +168,54 @@ function UsageSection({ username, days }: { username: string; days: number }) {
             </span>
           }
         >
-          <BarList
+          <BreakdownRows
             empty={t('users.empty.tools')}
             rows={data.tools.slice(0, 12).map((r) => ({
               key: r.tool,
               label: r.tool,
               value: r.count,
-              sub: r.errors ? t('users.errorsShort', { count: r.errors }) : undefined,
-              tone: r.errors ? 'warn' : undefined,
+              errors: r.errors,
+              errorLabel: r.errors ? t('users.errorsShort', { count: r.errors }) : undefined,
             }))}
           />
         </Section>
 
-        <Section title={t('users.section.skills')}>
-          <SubLabel>{t('users.skillsUsed')}</SubLabel>
-          <BarList
+        <Section title={t('users.section.skills')} hint={t('users.skillsUsed')}>
+          <BreakdownRows
             empty={t('users.empty.skills')}
             rows={data.skills.used.slice(0, 8).map((s) => ({ key: s.name, label: s.name, value: s.count }))}
           />
-          <SubLabel className="mt-3">{t('users.skillsAuthored')}</SubLabel>
-          {data.skills.authored.length === 0 ? (
-            <Empty>{t('users.empty.authored')}</Empty>
-          ) : (
-            <div className="flex flex-wrap gap-1 pt-1">
-              {data.skills.authored.map((name) => (
-                <Badge key={name}>{name}</Badge>
-              ))}
-            </div>
-          )}
+          <CardFoot>
+            <div className="mb-1">{t('users.skillsAuthored')}</div>
+            {data.skills.authored.length === 0 ? (
+              <span className="text-foreground/70">{t('users.empty.authored')}</span>
+            ) : (
+              <div className="flex flex-wrap gap-1">
+                {data.skills.authored.map((name) => (
+                  <Badge key={name}>{name}</Badge>
+                ))}
+              </div>
+            )}
+          </CardFoot>
         </Section>
 
         <Section title={t('users.section.modes')}>
-          {modesUnknown ? <Empty>{t('users.modesUnknown')}</Empty> : <BarList empty={t('users.empty.modes')} rows={modeRows} />}
-          {/* A single-model deployment gets no model chart — it would just be
-              one bar at 100%. It appears on its own once a second model runs. */}
-          {modelRows.length > 1 && (
-            <>
-              <SubLabel className="mt-3">{t('users.section.models')}</SubLabel>
-              <BarList empty="" rows={modelRows} />
-            </>
-          )}
+          {modesUnknown ? <CardEmpty>{t('users.modesUnknown')}</CardEmpty> : <BreakdownRows empty={t('users.empty.modes')} rows={modeRows} />}
         </Section>
 
-        <Section title={t('users.section.hours')}>
+        {/* A single-model deployment gets no model breakdown — it would just
+            be one bar at 100%. It appears once a second model runs. */}
+        {modelRows.length > 1 && (
+          <Section title={t('users.section.models')}>
+            <BreakdownRows empty="" rows={modelRows} />
+          </Section>
+        )}
+
+        <Section title={t('users.section.hours')} padded>
           <HourStrip hours={data.hours} />
-          <SubLabel className="mt-3 mb-1">{t('users.section.weekday')}</SubLabel>
+          <CardLabel className="mt-4">{t('users.section.weekday')}</CardLabel>
           <WeekdayStrip weekday={data.weekday} />
-          <p className="mt-2 text-xs text-muted-foreground">{seen}</p>
+          <CardFoot className="-mx-4 -mb-4 mt-3">{seen}</CardFoot>
         </Section>
       </div>
     </div>
@@ -270,11 +272,11 @@ function StorageSection({ username }: { username: string }) {
       action={<span className="text-xs text-muted-foreground tabular-nums">{bytes(data.total_bytes)}</span>}
     >
       {nonEmpty.length === 0 ? (
-        <Empty>{t('users.storage.empty')}</Empty>
+        <CardEmpty>{t('users.storage.empty')}</CardEmpty>
       ) : (
-        <div className="divide-y divide-border/60 border-y border-border/60">
+        <div>
           {nonEmpty.map((cat) => (
-            <div key={cat.kind} className="flex h-9 items-center gap-3 text-[13px]">
+            <div key={cat.kind} className="flex h-10 items-center gap-3 border-t border-border/60 text-[13px] first:border-t-0">
               <span className="min-w-0 flex-1 truncate">{t(`users.storage.kind.${cat.kind}`)}</span>
               <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
                 {t('users.storage.items', { count: cat.count })}
@@ -294,10 +296,10 @@ function StorageSection({ username }: { username: string }) {
           ))}
         </div>
       )}
-      <p className="mt-2 text-[11px] text-muted-foreground">
+      <CardFoot className="text-[11px]">
         {t('users.storage.note')}
         {!data.uploads_attributable && ` ${t('users.storage.uploadsNote')}`}
-      </p>
+      </CardFoot>
     </Section>
   );
 }
@@ -315,7 +317,7 @@ export function UserDetail({ user, days, onManage, toolbar }: {
   const name = user.display_name || user.username;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <UserAvatar name={name} className="size-8 text-sm" />
         <div className="min-w-0 flex-1">
