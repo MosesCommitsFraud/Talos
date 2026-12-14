@@ -115,11 +115,12 @@ def test_shared_embedder_passes_the_language_only_to_bm25(monkeypatch):
     import sys
     import types
 
-    made = []
+    made, dirs = [], []
 
     class FakeEmbedder:
-        def __init__(self, model, model_kwargs=None):
+        def __init__(self, model, cache_dir=None, model_kwargs=None):
             made.append((model, model_kwargs))
+            dirs.append(cache_dir)
 
         def warm_up(self):
             pass
@@ -129,12 +130,37 @@ def test_shared_embedder_passes_the_language_only_to_bm25(monkeypatch):
     )
     monkeypatch.setitem(sys.modules, "haystack_integrations.components.embedders.fastembed", module)
     monkeypatch.setattr(rv, "_SPARSE_EMBEDDERS", {})
+    monkeypatch.delenv("RAG_SPARSE_CACHE_DIR", raising=False)
     rv._shared_sparse_embedder("text", "Qdrant/bm25", "german")
     rv._shared_sparse_embedder("text", "prithivida/Splade_PP_en_v1", "german")
     assert made == [
         ("Qdrant/bm25", {"language": "german"}),
         ("prithivida/Splade_PP_en_v1", None),
     ]
+    assert dirs == [None, None]  # no RAG_SPARSE_CACHE_DIR: fastembed's default
+
+
+def test_shared_embedder_uses_the_models_shipped_in_the_image(monkeypatch):
+    import sys
+    import types
+
+    dirs = []
+
+    class FakeEmbedder:
+        def __init__(self, model, cache_dir=None, model_kwargs=None):
+            dirs.append(cache_dir)
+
+        def warm_up(self):
+            pass
+
+    module = types.SimpleNamespace(
+        FastembedSparseTextEmbedder=FakeEmbedder, FastembedSparseDocumentEmbedder=FakeEmbedder
+    )
+    monkeypatch.setitem(sys.modules, "haystack_integrations.components.embedders.fastembed", module)
+    monkeypatch.setattr(rv, "_SPARSE_EMBEDDERS", {})
+    monkeypatch.setenv("RAG_SPARSE_CACHE_DIR", "/opt/talos-sparse-models")
+    rv._shared_sparse_embedder("doc", "Qdrant/bm25", "german")
+    assert dirs == ["/opt/talos-sparse-models"]
 
 
 def test_base_language_reaches_the_engine_but_never_the_overrides(tmp_path, monkeypatch):

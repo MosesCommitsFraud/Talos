@@ -1418,7 +1418,15 @@ def _shared_sparse_embedder(kind: str, model: str, language: Optional[str] = Non
         )
 
         cls = FastembedSparseTextEmbedder if kind == "text" else FastembedSparseDocumentEmbedder
-        emb = cls(model=model, model_kwargs={"language": language} if language else None)
+        # The image ships Qdrant/bm25 in RAG_SPARSE_CACHE_DIR (see Dockerfile), so
+        # the first search after a start doesn't fetch it from the HF Hub. Other
+        # sparse models are fetched into that folder once and stay for the
+        # container's life; unset (local runs), fastembed's default applies.
+        emb = cls(
+            model=model,
+            cache_dir=os.getenv("RAG_SPARSE_CACHE_DIR") or None,
+            model_kwargs={"language": language} if language else None,
+        )
         emb.warm_up()
         _SPARSE_EMBEDDERS[key] = emb
         return emb

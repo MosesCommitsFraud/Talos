@@ -115,6 +115,18 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install -r requirements.txt \
     && if [ "$INSTALL_OPTIONAL" = "true" ]; then python -m pip install -r requirements-optional.txt; fi
 
+# The BM25 sparse model of the hybrid search (Qdrant/bm25: stopwords and
+# config, well under 1 MB) ships in the image. Otherwise fastembed fetches it
+# from the HF Hub into /tmp on the first search after every container start —
+# about a second added to that search, and a dependency on internet access at
+# runtime. fastembed looks in its cache first, so nothing is fetched then.
+# Own folder rather than FASTEMBED_CACHE_PATH, which also moves the local dense
+# embedding fallback (src/embeddings.py) out of the data volume. Readable and
+# writable for the PUID the entrypoint drops to.
+ENV RAG_SPARSE_CACHE_DIR=/opt/talos-sparse-models
+RUN python -c "from fastembed import SparseTextEmbedding; SparseTextEmbedding('Qdrant/bm25', cache_dir='/opt/talos-sparse-models')" \
+    && chmod -R a+rwX /opt/talos-sparse-models
+
 # LibreOffice (headless, no GUI) converts legacy .doc/.ppt/.rtf for RAG ingest
 # (src/rag_formats.py). Part of the optional extras: it adds several hundred MB.
 # Same CDN retry loop as the base packages above.
