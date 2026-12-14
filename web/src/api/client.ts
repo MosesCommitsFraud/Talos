@@ -478,6 +478,10 @@ export interface TurnMetricsDetail {
   context_breakdown: Record<string, number> | null;
   time: { context_build: number; prep: number; wait: number; thinking: number; writing: number; tools: number };
   tools: Record<string, { calls: number; errors: number }>;
+  /** The wait from the request reaching the server to the first streamed
+   *  token, by stage; the stages add up to `total`. Null for turns recorded
+   *  before it was measured. On the total row: the average over turns. */
+  first_token?: { request: number; context: number; prep: number; model: number; total: number } | null;
 }
 
 /** One row of the turn-metrics table (same column names as the CSV export). */

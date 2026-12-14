@@ -217,6 +217,19 @@ export function MetricsPane({ className }: { className?: string }) {
     return [tm.context_build + tm.prep, tm.wait, tm.thinking, tm.writing, tm.tools];
   };
   const single = (key: string, color: string): Series[] => [{ key, label: key, color }];
+  // The whole wait before the first token, by stage. The context build and the
+  // agent's prep are both preparation, so they share its hue.
+  const firstSeries: Series[] = [
+    { key: 'request', label: t('metrics.firstToken.request'), color: 'var(--viz-unsplit)' },
+    { key: 'context', label: t('metrics.firstToken.context'), color: 'color-mix(in srgb, var(--viz-prep) 55%, transparent)' },
+    { key: 'prep', label: t('metrics.firstToken.prep'), color: 'var(--viz-prep)' },
+    { key: 'model', label: t('metrics.firstToken.model'), color: 'var(--viz-wait)' },
+  ];
+  const firstValues = (r: TurnMetricsRow) => {
+    const f = r.detail.first_token;
+    return f ? [f.request, f.context, f.prep, f.model] : [0, 0, 0, 0];
+  };
+  const firstRows = turns.filter((r) => r.detail.first_token);
 
   const outTotals = total ? outValues(total) : [];
   const outSum = total?.['Ausgabe-Tokens'] ?? 0;
@@ -285,7 +298,11 @@ export function MetricsPane({ className }: { className?: string }) {
                   value: avgTps != null ? num(avgTps) : '—',
                   hint: td?.prefill_tps ? t('metrics.kpi.prefill', { tps: num(td.prefill_tps) }) : undefined,
                 },
-                { label: t('metrics.kpi.ttft'), value: avgTtft != null ? secs(avgTtft) : '—' },
+                {
+                  label: t('metrics.kpi.ttft'),
+                  value: avgTtft != null ? secs(avgTtft) : '—',
+                  hint: td?.first_token ? t('metrics.kpi.fromRequest', { secs: secs(td.first_token.total) }) : undefined,
+                },
                 { label: t('metrics.kpi.time'), value: secs(total['Antwortzeit [s]']), hint: t('metrics.kpi.rounds', { count: total.Runden }) },
                 {
                   label: t('metrics.kpi.toolCalls'),
@@ -335,6 +352,21 @@ export function MetricsPane({ className }: { className?: string }) {
                   format={(n) => `${num(n)} t/s`}
                   height="h-20"
                 />
+              </Card>
+            )}
+
+            {firstRows.length > 0 && (
+              <Card
+                title={t('metrics.firstTokenTitle')}
+                hint={`${t('metrics.firstTokenHint')} ${spread(firstRows.map((r) => r.detail.first_token?.total ?? 0), secs, t)}`}
+              >
+                <StackedBars
+                  bars={turns.map((r) => ({ label: label(r), title: title(r), values: firstValues(r) }))}
+                  series={firstSeries}
+                  format={secs}
+                  height="h-24"
+                />
+                {td?.first_token && <Legend series={firstSeries} totals={firstValues(total)} format={secs} />}
               </Card>
             )}
 

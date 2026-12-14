@@ -2887,6 +2887,13 @@ def _session_metrics(sid: str):
                     "output_split_source": "proportional",
                     "agent_prep_time": 0.18,
                     "context_build_s": 0.12,
+                    "first_token_path": {
+                        "request_s": 0.35 + 0.1 * i,
+                        "agent_prep_s": 0.18,
+                        "turn_prep_s": 0.05,
+                        "model_s": 1.4 + 0.3 * i,
+                        "total_s": 1.98 + 0.4 * i,
+                    },
                     "context_breakdown": {
                         "system": 3100,
                         "tools": 4200,
@@ -2983,12 +2990,30 @@ _MODEL_ENDPOINTS = [
 # the GPU server has dropped one model since the list was cached, and the old
 # laptop is gone.
 _ENDPOINT_CHECKS = {
-    "mock-qwen3": {"status": "online", "latency_ms": 12, "error": None, "server": "vllm", "version": "0.11.2",
-                   "models": [{"id": "qwen3-llm", "context_length": 131072}]},
-    "mock-gpu": {"status": "online", "latency_ms": 48, "error": None, "server": "vllm", "version": "0.12.0+cu130",
-                 "models": [{"id": "qwen4-35b-a3b", "context_length": 262144}]},
-    "mock-old": {"status": "offline", "latency_ms": None, "error": "Connection refused", "server": "unknown",
-                 "version": None, "models": []},
+    "mock-qwen3": {
+        "status": "online",
+        "latency_ms": 12,
+        "error": None,
+        "server": "vllm",
+        "version": "0.11.2",
+        "models": [{"id": "qwen3-llm", "context_length": 131072}],
+    },
+    "mock-gpu": {
+        "status": "online",
+        "latency_ms": 48,
+        "error": None,
+        "server": "vllm",
+        "version": "0.12.0+cu130",
+        "models": [{"id": "qwen4-35b-a3b", "context_length": 262144}],
+    },
+    "mock-old": {
+        "status": "offline",
+        "latency_ms": None,
+        "error": "Connection refused",
+        "server": "unknown",
+        "version": None,
+        "models": [],
+    },
 }
 
 
@@ -4233,7 +4258,22 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/model-endpoints/") and path.endswith("/check"):
             ep = _model_endpoint(path) or {}
             time.sleep(0.6)
-            self._send_json({"id": ep.get("id"), **_ENDPOINT_CHECKS.get(ep.get("id"), {"status": "offline", "latency_ms": None, "error": "unknown", "server": "unknown", "version": None, "models": []})})
+            self._send_json(
+                {
+                    "id": ep.get("id"),
+                    **_ENDPOINT_CHECKS.get(
+                        ep.get("id"),
+                        {
+                            "status": "offline",
+                            "latency_ms": None,
+                            "error": "unknown",
+                            "server": "unknown",
+                            "version": None,
+                            "models": [],
+                        },
+                    ),
+                }
+            )
             return
         if path.startswith("/api/model-endpoints/") and path.endswith("/capabilities/measure"):
             ep = _model_endpoint(path) or {}
@@ -4729,8 +4769,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 other = "weekly-summary" if "woche" in prompt.lower() else None
                 picked = slug if overlap >= 2 else other
                 results.append(
-                    {"prompt": prompt, "expected": expected, "picked": picked,
-                     "ok": (picked == slug) == expected}
+                    {
+                        "prompt": prompt,
+                        "expected": expected,
+                        "picked": picked,
+                        "ok": (picked == slug) == expected,
+                    }
                 )
             self._send_json({"results": results})
             return
