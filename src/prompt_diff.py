@@ -14,12 +14,22 @@ tools" really means the bytes right after the system prompt.
 
 Only lengths, positions and the names of the differing pieces are logged,
 never message text.
+
+The head (template kwargs, system prompt, tool definitions) of the last prompt
+per (endpoint, model) is also kept on disk. The first prompt after a restart is
+compared with it, so a head that a restart or a deploy changed shows up as
+"head differs from the last process" with the piece and a short excerpt of the
+head text around the change: the server's cache outlives Talos, and a changed
+head re-prefills every new chat. The head holds no user text (per-turn content
+goes into the turn context before the question).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from collections import deque
@@ -30,7 +40,11 @@ logger = logging.getLogger(__name__)
 _KEEP = 16  # prompts remembered per (endpoint, model)
 _CHARS_PER_TOKEN = 3.5  # rough; the log says "≈"
 
+_HEAD_LABELS = ("template kwargs", "system", "tools")
+_EXCERPT = 60  # chars of head text shown either side of a change
+
 _lock = threading.Lock()
+_saved_heads: Dict[str, str] = {}  # key -> sha1 of the head last written to disk
 _recent: Dict[Tuple[str, str], Deque[Tuple[float, List[Tuple[str, str]]]]] = {}
 
 
@@ -58,6 +72,70 @@ def _pieces(
         label = f"msg[{i + offset}] {m.get('role', '?')}"
         out.append((label, json.dumps(m, sort_keys=True, ensure_ascii=False)))
     return out
+
+
+def _head_file() -> str:
+    from src.constants import DATA_DIR
+
+    return os.environ.get("TALOS_PROMPT_HEAD_FILE") or os.path.join(DATA_DIR, "prompt_heads.json")
+
+
+def _head(pieces: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    return [p for p in pieces if p[0] in _HEAD_LABELS]
+
+
+def _load_heads() -> Dict[str, Any]:
+    try:
+        with open(_head_file(), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_head(key: str, head: List[Tuple[str, str]]) -> None:
+    """Write this key's head to disk when it changed since the last write."""
+    digest = hashlib.sha1(json.dumps(head).encode("utf-8")).hexdigest()
+    if _saved_heads.get(key) == digest:
+        return
+    data = _load_heads()
+    data[key] = {"at": time.time(), "pieces": head}
+    path = _head_file()
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, path)
+    _saved_heads[key] = digest
+
+
+def _compare_with_last_process(key: str, model: str, head: List[Tuple[str, str]]) -> None:
+    """Log how this process's first head compares with the one saved before."""
+    saved = _load_heads().get(key)
+    if not isinstance(saved, dict) or not isinstance(saved.get("pieces"), list):
+        return
+    old = [tuple(p) for p in saved["pieces"] if isinstance(p, list) and len(p) == 2]
+    age = time.time() - float(saved.get("at") or 0)
+    chars, label, into = _match(head, old)
+    if label is None and len(head) == len(old):
+        logger.info(
+            "[prompt-diff] %s: head identical to the last process's (saved %.0f min ago)",
+            model,
+            age / 60,
+        )
+        return
+    text = dict(head).get(label or "", "")
+    before = dict(old).get(label or "", "")
+    logger.info(
+        "[prompt-diff] %s: head differs from the last process's (saved %.0f min ago) "
+        "after ≈%d tok, in %s at char %d: now %r, before %r",
+        model,
+        age / 60,
+        chars / _CHARS_PER_TOKEN,
+        label,
+        into,
+        text[max(0, into - _EXCERPT) : into + _EXCERPT],
+        before[max(0, into - _EXCERPT) : into + _EXCERPT],
+    )
 
 
 def _common_prefix_len(a: str, b: str) -> int:
@@ -114,6 +192,8 @@ def record(
                 if best is None or chars > best[0]:
                     best = (chars, label, into, now - ts)
             hist.append((now, new))
+        head = _head(new)
+        head_key = f"{url} {model}"
         if best is None:
             logger.info(
                 "[prompt-diff] %s: first prompt since Talos start (%d pieces, ≈%d tok)",
@@ -121,6 +201,12 @@ def record(
                 len(new),
                 total / _CHARS_PER_TOKEN,
             )
+            _compare_with_last_process(head_key, model, head)
+        try:
+            _save_head(head_key, head)
+        except OSError:
+            logger.debug("prompt-diff: head not saved", exc_info=True)
+        if best is None:
             return
         chars, label, into, age = best
         where = (

@@ -8,10 +8,17 @@ from src import prompt_diff
 
 
 @pytest.fixture(autouse=True)
-def _fresh():
-    prompt_diff._recent.clear()
+def _fresh(tmp_path, monkeypatch):
+    monkeypatch.setenv("TALOS_PROMPT_HEAD_FILE", str(tmp_path / "prompt_heads.json"))
+    _restart()
     yield
+    _restart()
+
+
+def _restart():
+    """What a new Talos process starts with: no prompts in memory."""
     prompt_diff._recent.clear()
+    prompt_diff._saved_heads.clear()
 
 
 SYS = {"role": "system", "content": "You are Talos."}
@@ -73,3 +80,30 @@ def test_best_match_wins_and_models_are_separate(caplog):
     assert "no difference" in _last(caplog)
     prompt_diff.record("u", "other-model", chat_a, TOOLS)
     assert "first prompt since Talos start" in _last(caplog)
+
+
+def test_after_a_restart_an_unchanged_head_is_confirmed(caplog):
+    caplog.set_level(logging.INFO, logger="src.prompt_diff")
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "a"}], TOOLS)
+    _restart()
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "other chat"}], TOOLS)
+    assert "head identical to the last process's" in _last(caplog)
+
+
+def test_after_a_restart_a_changed_head_is_located(caplog):
+    caplog.set_level(logging.INFO, logger="src.prompt_diff")
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "a"}], TOOLS)
+    _restart()
+    tools = [{"type": "function", "function": {"name": "search_v2"}}]
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "a"}], tools)
+    line = _last(caplog)
+    assert "head differs from the last process's" in line
+    assert "in tools at char" in line
+    assert '"search_v2"' in line and '"search"' in line
+
+
+def test_the_head_on_disk_holds_no_user_text(tmp_path):
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "geheime Frage"}], TOOLS)
+    saved = (tmp_path / "prompt_heads.json").read_text(encoding="utf-8")
+    assert "You are Talos." in saved
+    assert "geheime Frage" not in saved
