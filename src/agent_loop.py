@@ -55,7 +55,7 @@ from src.llm_core import (
     stream_llm_with_fallback,
 )
 from src.model_context import estimate_tokens
-from src.prompt_security import UNTRUSTED_CONTEXT_HEADER, untrusted_context_message
+from src.prompt_security import untrusted_context_message
 from src.repeat_guard import call_signature
 from src.settings import get_setting, get_user_setting
 from src.tool_catalog import RUN_TOOL, unwrap_run_tool
@@ -65,8 +65,6 @@ from src.tool_security import (
     mcp_blocked_for_owner,
 )
 from src.turn_context import (
-    TURN_CONTEXT_SOURCE,
-    USER_QUESTION_MARKER,
     insert_before_last_user,
     turn_context_message,
 )
@@ -768,57 +766,6 @@ def _recent_context_for_retrieval(
         if len(collected) >= max_user:
             break
     return "\n".join(collected)[:max_chars]
-
-
-def _sql_kb_question(messages: List[Dict], max_questions: int = 2, max_chars: int = 400) -> str:
-    """The user's own words, as the basis of every SQL-knowledge search of a turn.
-
-    Only theirs: the database note, the clock and the system prompt are the same
-    on every turn, and retrieved knowledge merged into the message is about
-    something else, so any of them in the query blurs it towards the same chunks
-    whatever was asked. The question before the current one comes along because
-    a follow-up ("und im Vorjahr?") means nothing alone."""
-    questions: List[str] = []
-    for msg in reversed(messages):
-        if msg.get("role") != "user":
-            continue
-        if (msg.get("metadata") or {}).get("source") == TURN_CONTEXT_SOURCE:
-            continue
-        content = msg.get("content", "")
-        if isinstance(content, list):
-            content = " ".join(b.get("text", "") for b in content if isinstance(b, dict))
-        content = str(content or "")
-        # Supplied context (memory, attachments, documents) rides in user-role
-        # messages too. In the model test it stood in as the "question before"
-        # on every first turn, blurring the search and lengthening every
-        # reranker pair.
-        if content.startswith(TOOL_RESULT_PREFIX) or content.startswith(UNTRUSTED_CONTEXT_HEADER):
-            continue
-        text = content.rpartition(USER_QUESTION_MARKER)[2].strip()
-        if text:
-            questions.append(text[:max_chars])
-        if len(questions) >= max_questions:
-            break
-    return "\n".join(questions)
-
-
-_SQL_KB_SEPARATOR = "\n\n---\n\n"
-
-
-def _retrieve_sql_knowledge(query: str) -> str:
-    """Search the mini RAGs of the enabled databases for `query` and format the hits.
-
-    Top-k and size budget are each mini RAG's own settings (src/rag_mini.py).
-    Returns "" when nothing is configured/healthy or no query is given."""
-    if not query:
-        return ""
-    try:
-        from src.rag_mini import retrieve_sections
-
-        return _SQL_KB_SEPARATOR.join(retrieve_sections(query))
-    except Exception as _kb_err:
-        logger.debug("SQL knowledge retrieval skipped: %s", _kb_err)
-        return ""
 
 
 def _build_system_prompt(
@@ -1775,11 +1722,9 @@ def _compute_final_metrics(
     if prep_timings:
         prep_total = round(sum(prep_timings.values()), 3)
         metrics["agent_prep_time"] = prep_total
-        # time_to_first_token starts after the prep phase (total_start), so only
-        # the prep that runs inside that window (the DB-mode knowledge search
-        # before round 1) comes off it.
-        _in_window = prep_timings.get("sql_knowledge", 0.0)
-        metrics["agent_model_wait_time"] = round(max((time_to_first_token or 0) - _in_window, 0), 3)
+        # time_to_first_token starts after the prep phase (total_start), so the
+        # prep is not part of it and nothing comes off.
+        metrics["agent_model_wait_time"] = round(time_to_first_token or 0, 3)
         metrics["agent_prep_breakdown"] = {
             key: round(value, 3) for key, value in prep_timings.items()
         }
@@ -2744,8 +2689,10 @@ async def stream_agent_loop(
             "something public, answer from your knowledge or the web instead of "
             "searching further tables. Never use python/bash to reach the database. "
             "Uploaded notes on this database can be searched with `query_sql` action "
-            "`knowledge`; look there whenever you think they could help, for instance when "
-            "a result shows a table, column or value you can't place."
+            "`knowledge` (schema files, catalogues, join rules); nothing from them is in "
+            "this prompt unless you search. Look there whenever you think they could help, "
+            "for instance before finding your way around an unfamiliar schema, or when a "
+            "result shows a table, column or value you can't place."
             + _db_list_note
             + (" Dialect: " + " ".join(_dialect_notes) if _dialect_notes else "")
         )
@@ -2994,7 +2941,6 @@ async def stream_agent_loop(
     _empty_rounds = 0
     _MAX_EMPTY_ROUNDS = 2
     _awaiting_user = False  # set by ask_user → end the turn and wait for a choice
-    _sql_kb_seconds = 0.0  # the mini RAG search's duration, reported in the round profile
 
     # Document streaming state (persists across rounds)
     _doc_acc = ""  # accumulated tool-call JSON arguments
@@ -3114,27 +3060,10 @@ async def stream_agent_loop(
                     yield f"data: {json.dumps({'type': 'compacted', 'context_length': context_length})}\n\n"
                     yield _context_metrics_frame(estimate_tokens(messages), "estimated")
 
-        # DB mode: one search for the question, right before it (turn context).
-        # Everything after that is the model's call: query_sql's `knowledge` action
-        # looks in the same mini RAGs whenever a result leaves it unsure, and its
-        # answer lands at the end of the prompt like any tool result.
-        if force_db and round_num == 1:
-            # Embedding + vector search are blocking — keep the loop free.
-            _kb_t0 = time.time()
-            _kb = await asyncio.to_thread(_retrieve_sql_knowledge, _sql_kb_question(messages))
-            _sql_kb_seconds = time.time() - _kb_t0
-            # Before the first token, so it belongs to the prep time
-            # (and out of agent_model_wait_time, which is derived).
-            prep_timings["sql_knowledge"] = _sql_kb_seconds
-            if _kb:
-                insert_before_last_user(
-                    messages,
-                    turn_context_message(
-                        "Reference material for the user's database (uploaded SQL "
-                        "knowledge — use it to navigate the schema when the question "
-                        "is about their data; its presence doesn't mean it is):\n" + _kb
-                    ),
-                )
+        # DB mode searches nothing on its own: the uploaded notes are the model's
+        # call (query_sql action `knowledge`, announced in the database note).
+        # A search before round 1 cost every DB turn an embedding and a reranker
+        # pass (~2 s) before the first token, also for "hallo".
         # Reset doc streaming state per round
         _doc_acc = ""
         _doc_opened = False
@@ -3239,9 +3168,6 @@ async def stream_agent_loop(
             _prev = round_profile[-1]
             _prev["tools_s"] = round(_rp_t0 - _prev.pop("_ended"), 2)
         _rp = {"round": round_num, "prompt_tokens": 0, "cached_tokens": None, "output_tokens": 0}
-        if _sql_kb_seconds:
-            _rp["sql_knowledge_s"] = round(_sql_kb_seconds, 2)
-            _sql_kb_seconds = 0.0
         round_profile.append(_rp)
         _rp_first = None
         _rp_visible = None  # first answer text or tool call (thinking is hidden in the UI)

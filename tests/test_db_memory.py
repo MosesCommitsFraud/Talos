@@ -157,7 +157,6 @@ async def _turn(monkeypatch, text, calls, force_db=True, **kwargs):
         yield "data: [DONE]\n\n"
 
     monkeypatch.setattr(agent_loop, "stream_llm_with_fallback", fake_stream)
-    monkeypatch.setattr(agent_loop, "_retrieve_sql_knowledge", lambda q: "")
     monkeypatch.setattr(interactive_ui, "enabled", lambda: True)
     monkeypatch.setenv("TALOS_ASSUME_NATIVE_TOOLS", "1")
 

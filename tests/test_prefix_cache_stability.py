@@ -265,9 +265,10 @@ async def test_the_date_note_is_told_whether_the_turn_has_web_search(captured, m
     assert seen == [True, False]
 
 
-async def _run_sql_turn(monkeypatch, msgs, retrieve, sql_rounds=1):
-    """A DB turn calling query_sql for `sql_rounds` rounds. Returns each round's prompt."""
-    calls = []
+async def _run_sql_turn(monkeypatch, msgs, sql_rounds=1):
+    """A DB turn calling query_sql for `sql_rounds` rounds. Returns each round's
+    prompt and every search of the database notes."""
+    calls, searches = [], []
 
     async def fake_stream(candidates, messages, **_):
         calls.append(json.loads(json.dumps(messages, default=str)))
@@ -279,46 +280,29 @@ async def _run_sql_turn(monkeypatch, msgs, retrieve, sql_rounds=1):
             yield f"data: {json.dumps({'delta': 'Fertig.'})}\n\n"
         yield "data: [DONE]\n\n"
 
+    def retrieve_sections(query):
+        searches.append(query)
+        return ["[a.md]\nTabelle A"]
+
     monkeypatch.setattr(agent_loop, "stream_llm_with_fallback", fake_stream)
-    monkeypatch.setattr(agent_loop, "_retrieve_sql_knowledge", retrieve)
+    monkeypatch.setattr("src.rag_mini.retrieve_sections", retrieve_sections)
     monkeypatch.setenv("TALOS_ASSUME_NATIVE_TOOLS", "1")
     async for _ in agent_loop.stream_agent_loop(
         "http://vllm.test:8000/v1", "qwen3-llm", msgs, max_rounds=sql_rounds + 1, force_db=True
     ):
         pass
-    return calls
+    return calls, searches
 
 
-async def test_sql_knowledge_search_sees_only_the_users_words(monkeypatch):
-    queries = []
-
-    def retrieve(query):
-        queries.append(query)
-        return ""
-
-    msgs = [
-        {"role": "system", "content": "Talos policy."},
-        {"role": "user", "content": "Wie viele Kunden haben wir?"},
-        {"role": "assistant", "content": "Eine lange Antwort, die nicht gesucht werden soll."},
-        {"role": "user", "content": "[1] handbuch.pdf\nText.\n\nUSER QUESTION:\nUnd im Vorjahr?"},
-    ]
-    await _run_sql_turn(monkeypatch, msgs, retrieve, sql_rounds=0)
-    assert queries == ["Und im Vorjahr?\nWie viele Kunden haben wir?"]
-
-
-async def test_sql_knowledge_is_not_searched_again_on_its_own(monkeypatch):
-    queries = []
-
-    def retrieve(query):
-        queries.append(query)
-        return "[a.md]\nTabelle A"
-
+async def test_db_turn_searches_the_notes_only_when_the_model_asks(monkeypatch):
+    """No search before the first token: the notes are the model's call
+    (query_sql action `knowledge`), and the turn's prompts only grow."""
     msgs = [{"role": "system", "content": "p"}, {"role": "user", "content": "Umsatz 2025?"}]
-    calls = await _run_sql_turn(monkeypatch, msgs, retrieve, sql_rounds=2)
-    # query_sql ran twice and left it to the model to look further.
-    assert queries == ["Umsatz 2025?"]
+    calls, searches = await _run_sql_turn(monkeypatch, msgs, sql_rounds=2)
+    assert searches == []
     first, *later = (_consolidate_system_messages(c) for c in calls)
-    assert "Tabelle A" in json.dumps(first)
+    assert "Tabelle A" not in json.dumps(first)
+    assert "knowledge" in json.dumps(first)  # the database note points at the action
     for prompt in later:
         assert prompt[: len(first)] == first
 

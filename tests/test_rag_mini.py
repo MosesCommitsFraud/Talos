@@ -538,17 +538,6 @@ def test_nothing_configured_means_nothing_injected(conns, rags):
     assert rag_mini.retrieve_sections("q") == []
 
 
-def test_the_agent_loop_joins_the_sections(conns, rags):
-    from src.agent_loop import _SQL_KB_SEPARATOR, _retrieve_sql_knowledge
-
-    rag_mini.sync()
-    _filled(rags, results=[hit("a"), hit("b")])
-    assert _retrieve_sql_knowledge("q") == _SQL_KB_SEPARATOR.join(
-        ["[schema.md]\na", "[schema.md]\nb"]
-    )
-    assert _retrieve_sql_knowledge("") == ""
-
-
 # ---------------------------------------------------------------------------
 # Moving the old schema files out of the default base
 # ---------------------------------------------------------------------------
@@ -674,17 +663,3 @@ def test_the_default_base_leaves_the_named_bases_alone(uploads):
     assert not (uploads / "sql_knowledge" / "f.txt").exists()
     assert (uploads / "kb-db-abc123" / "f.txt").exists()
     assert (uploads / "kb-manuals" / "f.txt").exists()
-
-
-def test_sql_knowledge_query_is_the_users_words_only():
-    """K5 model test: memory/attachment context stood in as the "question
-    before" on first turns and went into every DB-knowledge search."""
-    from src.agent_loop import _sql_kb_question
-    from src.prompt_security import untrusted_context_message
-
-    messages = [
-        {"role": "system", "content": "sys"},
-        untrusted_context_message("memory", "Der Nutzer heißt Max."),
-        {"role": "user", "content": "Auf welchen Entitäten ist der Absatz gespeichert?"},
-    ]
-    assert _sql_kb_question(messages) == "Auf welchen Entitäten ist der Absatz gespeichert?"

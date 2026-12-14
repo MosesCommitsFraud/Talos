@@ -95,7 +95,6 @@ async def test_follow_up_prompt_extends_the_previous_turn(monkeypatch):
         yield "data: [DONE]\n\n"
 
     monkeypatch.setattr(agent_loop, "stream_llm_with_fallback", fake_stream)
-    monkeypatch.setattr(agent_loop, "_retrieve_sql_knowledge", lambda q: "")
     monkeypatch.setenv("TALOS_ASSUME_NATIVE_TOOLS", "1")
 
     async def run(messages):
