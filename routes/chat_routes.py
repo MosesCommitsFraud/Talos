@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import time
 from datetime import datetime
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
@@ -504,6 +505,9 @@ def setup_chat_routes(
     # ------------------------------------------------------------------ #
     @router.post("/api/chat_stream")
     async def chat_stream(request: Request) -> StreamingResponse:
+        # Start of the wait the user sees: the metrics' first_token_path counts
+        # from here (see agent_loop._first_token_path).
+        _request_t0 = time.time()
         body = None
         try:
             if request.headers.get("content-type", "").startswith("application/json"):
@@ -1251,6 +1255,7 @@ def setup_chat_routes(
                         wire_sink=_wire_sink,
                         deep_research=do_research,
                         inbox=lambda: agent_runs.take_queued(session),
+                        request_started_at=_request_t0,
                     ):
                         if chunk.startswith("data: ") and not chunk.startswith("data: [DONE]"):
                             try:

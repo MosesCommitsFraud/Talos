@@ -219,3 +219,43 @@ def test_detail_carries_what_the_loop_had_to_do_and_why_a_turn_stopped():
         "compactions": 1,
     }
     assert total["detail"]["stop_reason"] == "output_truncated"
+
+
+def test_detail_splits_the_wait_until_the_first_token():
+    messages = [
+        _user("Erste Frage"),
+        _assistant(
+            response_time=5.0,
+            output_tokens=10,
+            context_build_s=0.8,
+            first_token_path={
+                "request_s": 1.2,
+                "agent_prep_s": 0.3,
+                "turn_prep_s": 0.1,
+                "model_s": 2.0,
+                "total_s": 3.6,
+            },
+        ),
+        # A follow-up message of the same turn does not replace the first wait.
+        _assistant(
+            response_time=1.0,
+            output_tokens=5,
+            first_token_path={"request_s": 0, "model_s": 9.0, "total_s": 9.0},
+        ),
+        _user("Zweite Frage, alte Nachricht ohne Messung"),
+        _assistant(response_time=2.0, output_tokens=5),
+        _user("Dritte Frage"),
+        _assistant(
+            response_time=2.0,
+            output_tokens=5,
+            first_token_path={"request_s": 0.4, "model_s": 1.0, "total_s": 1.4},
+        ),
+    ]
+    rows = build_rows(messages, "chat-1")
+    first = rows[0]["detail"]["first_token"]
+    # The route's own work is the request minus the context build inside it.
+    assert first == {"request": 0.4, "context": 0.8, "prep": 0.4, "model": 2.0, "total": 3.6}
+    assert rows[1]["detail"]["first_token"] is None
+    assert rows[2]["detail"]["first_token"]["request"] == 0.4
+    # The total row averages the measured turns: (3.6 + 1.4) / 2.
+    assert rows[-1]["detail"]["first_token"]["total"] == 2.5

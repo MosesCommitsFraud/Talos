@@ -107,6 +107,9 @@ def _new_turn(index: int, question: str, timestamp: Any) -> Dict[str, Any]:
             # (metadata.loop, see agent_loop.loop_stats) and why it ended.
             "loop": {},
             "stop_reason": "",
+            # The wait until the turn's first token, by stage (first answering
+            # message only; None for turns recorded before it was measured).
+            "first_token": None,
         },
     }
 
@@ -131,6 +134,27 @@ def _add_timing(d: Dict[str, Any], md: Dict[str, Any]) -> None:
         d["thinking_s"] += visible - first
         d["writing_s"] += stream - visible
         d["tools_s"] += _num(r.get("tools_s"))
+
+
+FIRST_TOKEN_KEYS = ("request", "context", "prep", "model", "total")
+
+
+def _first_token_split(md: Dict[str, Any]) -> Optional[Dict[str, float]]:
+    """metadata.first_token_path as the panel's stages: the route's own work
+    (request minus the context build), the context build, the agent loop's prep
+    and the model's wait. They add up to ``total``."""
+    path = md.get("first_token_path")
+    if not isinstance(path, dict) or not _num(path.get("total_s")):
+        return None
+    context = _num(md.get("context_build_s"))
+    request = _num(path.get("request_s"))
+    return {
+        "request": round(max(request - context, 0.0), 2),
+        "context": round(min(context, request) if request else context, 2),
+        "prep": round(_num(path.get("agent_prep_s")) + _num(path.get("turn_prep_s")), 2),
+        "model": round(_num(path.get("model_s")), 2),
+        "total": round(_num(path.get("total_s")), 2),
+    }
 
 
 def _add_assistant(turn: Dict[str, Any], md: Dict[str, Any]) -> None:
@@ -168,6 +192,8 @@ def _add_assistant(turn: Dict[str, Any], md: Dict[str, Any]) -> None:
     if isinstance(md.get("context_breakdown"), dict) and md["context_breakdown"]:
         d["context_breakdown"] = md["context_breakdown"]
     _add_timing(d, md)
+    if d["first_token"] is None:
+        d["first_token"] = _first_token_split(md)
     for key, value in (md.get("loop") or {}).items() if isinstance(md.get("loop"), dict) else ():
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             d["loop"][key] = value  # a label, e.g. which guard forced the answer
@@ -227,6 +253,7 @@ def _detail(d: Dict[str, Any], output_tokens: int) -> Dict[str, Any]:
         "tools": d["tools"],
         "loop": d["loop"],
         "stop_reason": d["stop_reason"],
+        "first_token": d["first_token"],
     }
 
 
@@ -342,7 +369,16 @@ def _total_detail(details: List[Dict[str, Any]]) -> Dict[str, Any]:
         "loop": _sum_loop(d.get("loop") or {} for d in details),
         # Stop reasons of the turns that did not end by the model finishing.
         "stop_reason": ", ".join(d["stop_reason"] for d in details if d.get("stop_reason")),
+        # Average over the turns that measured it — a wait, not a sum.
+        "first_token": _mean_first_token([d.get("first_token") for d in details]),
     }
+
+
+def _mean_first_token(parts: List[Optional[Dict[str, float]]]) -> Optional[Dict[str, float]]:
+    measured = [p for p in parts if p]
+    if not measured:
+        return None
+    return {k: round(sum(p[k] for p in measured) / len(measured), 2) for k in FIRST_TOKEN_KEYS}
 
 
 def _sum_loop(parts: Iterable[Dict[str, Any]]) -> Dict[str, Any]:

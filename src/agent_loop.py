@@ -1662,6 +1662,37 @@ def _split_round_output(
     }
 
 
+def _first_token_path(
+    request_at: Optional[float],
+    entered_at: float,
+    ready_at: float,
+    sent_at: Optional[float],
+    first_at: float,
+) -> Dict[str, float]:
+    """Where the wait from the request to the first streamed token went.
+
+    `time_to_first_token` only starts once the loop has built its prompt, so it
+    hides everything before: the route (session, context build, document
+    lookups), the loop's own prep and the work before round 1 is sent. The
+    stages here are consecutive and add up to `total_s`:
+
+    - request_s: request received → agent loop entered (includes the route's
+      context build, also reported on its own as `context_build_s`)
+    - agent_prep_s: tool catalog, system prompt, trimming
+    - turn_prep_s: compaction check, DB-mode knowledge search, before round 1
+    - model_s: round 1 sent → first token (queue, prefill, connection)
+    """
+    start = request_at or entered_at
+    sent = sent_at or ready_at
+    return {
+        "request_s": round(max(entered_at - start, 0.0), 3),
+        "agent_prep_s": round(max(ready_at - entered_at, 0.0), 3),
+        "turn_prep_s": round(max(sent - ready_at, 0.0), 3),
+        "model_s": round(max(first_at - sent, 0.0), 3),
+        "total_s": round(max(first_at - start, 0.0), 3),
+    }
+
+
 def _compute_final_metrics(
     messages: List[Dict],
     full_response: str,
@@ -1744,7 +1775,11 @@ def _compute_final_metrics(
     if prep_timings:
         prep_total = round(sum(prep_timings.values()), 3)
         metrics["agent_prep_time"] = prep_total
-        metrics["agent_model_wait_time"] = round(max((time_to_first_token or 0) - prep_total, 0), 3)
+        # time_to_first_token starts after the prep phase (total_start), so only
+        # the prep that runs inside that window (the DB-mode knowledge search
+        # before round 1) comes off it.
+        _in_window = prep_timings.get("sql_knowledge", 0.0)
+        metrics["agent_model_wait_time"] = round(max((time_to_first_token or 0) - _in_window, 0), 3)
         metrics["agent_prep_breakdown"] = {
             key: round(value, 3) for key, value in prep_timings.items()
         }
@@ -2097,12 +2132,17 @@ async def stream_agent_loop(
     subagent: bool = False,
     deep_research: bool = False,
     inbox: Optional[Callable[[], List[Dict[str, Any]]]] = None,
+    request_started_at: Optional[float] = None,
 ) -> AsyncGenerator[str, None]:
     """Streaming agent loop generator.
 
     `inbox` returns the messages the user queued since it was last called. They
     join the conversation before the next round, so the model sees them at the
     next opportunity without the turn being interrupted.
+
+    `request_started_at` is when the chat request reached the server
+    (time.time()); with it the metrics' `first_token_path` covers the whole
+    wait from the request to the first token, not only the loop's part.
 
     `deep_research` runs the turn as a research project (src/deep_research.py):
     the protocol goes into the turn context and subagents started by this turn
@@ -2128,6 +2168,7 @@ async def stream_agent_loop(
       - data: [DONE]                                        (end)
     """
 
+    _entered_at = time.time()
     mcp_mgr = get_mcp_manager()
     prep_timings: Dict[str, float] = {}
     disabled_tools = set(disabled_tools or [])
@@ -2885,6 +2926,8 @@ async def stream_agent_loop(
     total_start = time.time()
     time_to_first_token = None
     first_token_received = False
+    _round1_sent_at: Optional[float] = None  # when the first round went to the model
+    _first_token_path_data: Optional[Dict[str, float]] = None
     tool_events = []  # Persist tool executions for history reload
     # Workspace files this turn's tools created, in order — for handing over a
     # deliverable the model forgot to present (_auto_present_files).
@@ -3190,6 +3233,8 @@ async def stream_agent_loop(
         # the server had cached, and how long the tools and our own overhead
         # took before the next round. Shows where a slow turn's time went.
         _rp_t0 = time.time()
+        if _round1_sent_at is None:
+            _round1_sent_at = _rp_t0
         if round_profile and "_ended" in round_profile[-1]:
             _prev = round_profile[-1]
             _prev["tools_s"] = round(_rp_t0 - _prev.pop("_ended"), 2)
@@ -3358,8 +3403,26 @@ async def stream_agent_loop(
                         yield chunk
                     elif "delta" in data:
                         if not first_token_received:
-                            time_to_first_token = time.time() - total_start
+                            _first_at = time.time()
+                            time_to_first_token = _first_at - total_start
                             first_token_received = True
+                            _first_token_path_data = _first_token_path(
+                                request_started_at,
+                                _entered_at,
+                                total_start,
+                                _round1_sent_at,
+                                _first_at,
+                            )
+                            logger.info(
+                                "[latency] first token after %.2fs (request %.2f, agent prep %.2f, "
+                                "turn prep %.2f, model %.2f, %s)",
+                                _first_token_path_data["total_s"],
+                                _first_token_path_data["request_s"],
+                                _first_token_path_data["agent_prep_s"],
+                                _first_token_path_data["turn_prep_s"],
+                                _first_token_path_data["model_s"],
+                                "thinking" if data.get("thinking") else "answer",
+                            )
                         # Keep reasoning deltas in a separate accumulator so
                         # we can echo them back via `reasoning_content` on the
                         # next request (DeepSeek requires this; harmless for
@@ -4591,6 +4654,8 @@ async def stream_agent_loop(
         tool_schemas=all_tool_schemas,
         system_segments=system_segments,
     )
+    if _first_token_path_data:
+        metrics["first_token_path"] = _first_token_path_data
     if queued_messages:
         metrics["queued_messages"] = queued_messages
     if _stop_reason:
