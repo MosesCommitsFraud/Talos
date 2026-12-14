@@ -186,11 +186,11 @@ def record(
         now = time.time()
         with _lock:
             hist = _recent.setdefault(key, deque(maxlen=_KEEP))
-            best = None  # (chars, label, into, age_s)
+            best = None  # (chars, label, into, age_s, old pieces)
             for ts, old in hist:
                 chars, label, into = _match(new, old)
                 if best is None or chars > best[0]:
-                    best = (chars, label, into, now - ts)
+                    best = (chars, label, into, now - ts, old)
             hist.append((now, new))
         head = _head(new)
         head_key = f"{url} {model}"
@@ -208,12 +208,19 @@ def record(
             logger.debug("prompt-diff: head not saved", exc_info=True)
         if best is None:
             return
-        chars, label, into, age = best
+        chars, label, into, age, old = best
         where = (
             "no difference before the shorter one ends"
             if label is None
             else f"first difference in {label} at char {into}"
         )
+        if label in _HEAD_LABELS:
+            # A changed head re-prefills every chat: show what changed. Head
+            # text only — messages are never quoted.
+            where += ": now %r, before %r" % (
+                dict(new)[label][max(0, into - _EXCERPT) : into + _EXCERPT],
+                dict(old).get(label, "")[max(0, into - _EXCERPT) : into + _EXCERPT],
+            )
         logger.info(
             "[prompt-diff] %s: matches ≈%d of ≈%d tok of a prompt sent %.0fs ago — %s",
             model,

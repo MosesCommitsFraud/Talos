@@ -107,3 +107,21 @@ def test_the_head_on_disk_holds_no_user_text(tmp_path):
     saved = (tmp_path / "prompt_heads.json").read_text(encoding="utf-8")
     assert "You are Talos." in saved
     assert "geheime Frage" not in saved
+
+
+def test_a_changed_head_within_a_process_is_quoted(caplog):
+    caplog.set_level(logging.INFO, logger="src.prompt_diff")
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "a"}], TOOLS)
+    tools = [{"type": "function", "function": {"name": "search_v2"}}]
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "geheim"}], tools)
+    line = _last(caplog)
+    assert "first difference in tools" in line and '"search_v2"' in line
+
+
+def test_a_difference_in_the_messages_is_never_quoted(caplog):
+    caplog.set_level(logging.INFO, logger="src.prompt_diff")
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "erste Frage"}], TOOLS)
+    prompt_diff.record("u", "m", [SYS, {"role": "user", "content": "zweite Frage"}], TOOLS)
+    line = _last(caplog)
+    assert "first difference in msg[1] user" in line
+    assert "Frage" not in line
