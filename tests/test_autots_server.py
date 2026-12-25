@@ -172,3 +172,91 @@ def test_forecast_and_plot_through_a_real_client():
         assert plot.content[0].type == "image"
 
     asyncio.run(_in_client(body))
+
+
+def test_calendar_and_regional_holidays():
+    index = server.pd.date_range("2025-01-01", periods=5)
+    history = server.pd.DataFrame({"sales": range(5)}, index=index)
+    args = {"holiday_country": "DE", "holiday_subdiv": "BW", "calendar": True}
+    features = server._drivers(args, history, 2)
+    assert features.loc["2025-01-06", "cal_holiday"] == 1
+    assert features.loc["2025-01-05", "cal_weekend"] == 1
+    assert features.loc["2025-01-01", "cal_month_start"] == 1
+    args["holiday_subdiv"] = "BE"
+    assert server._drivers(args, history, 2).loc["2025-01-06", "cal_holiday"] == 0
+    with pytest.raises(ValueError, match="requires"):
+        server._drivers({"holiday_subdiv": "BW"}, history, 2)
+    with pytest.raises(ValueError, match="regular"):
+        server._drivers(args, history.drop(index[1]), 2)
+
+
+@pytest.mark.parametrize(
+    "raw, message",
+    [
+        ("date,x\n2025-01-01,3", "Missing regressor"),
+        ("date,x\n2025-01-01,3\n2025-01-01,2", "duplicate"),
+        ("date,x\n2025-01-01,3\n2025-01-02,inf", "finite"),
+        ("date,x\n2025-01-01,\n2025-01-02,2", "finite"),
+        ("date,x,x", "uniquely"),
+        ("date,sales", "targets"),
+        ("date,cal_holiday", "reserved"),
+    ],
+)
+def test_invalid_drivers(raw, message):
+    with pytest.raises(ValueError, match=message):
+        server._read_drivers(raw, server.pd.date_range("2025-01-01", periods=2), ["sales"])
+
+
+def test_driver_alignment_and_scenario_validation():
+    index = server.pd.date_range("2025-01-01", periods=2)
+    raw = "date\tx\n2025-01-02\t2\n2025-01-01\t1"
+    drivers = server._read_drivers(raw, index, [])
+    assert drivers.x.tolist() == [1, 2]
+    args = {"scenario_text": "date,y\n2025-01-02,5"}
+    with pytest.raises(ValueError, match="requires"):
+        server._scenario(args, None, 1)
+    with pytest.raises(ValueError, match="columns"):
+        server._scenario(dict(args, regressor_text=raw), drivers, 1)
+
+
+def test_real_driver_forecast_backtest_and_scenario():
+    index = server.pd.date_range("2025-01-01", periods=127)
+    promo = server.pd.DataFrame({"promo": [int(i % 5 == 0) for i in range(127)]}, index=index)
+    sales = (100 + 30 * promo.iloc[:-7]).rename(columns={"promo": "sales"})
+
+    async def body(session):
+        res = await session.call_tool(
+            "forecast",
+            {
+                "text": sales.to_csv(index_label="date"),
+                "forecast_length": 7,
+                "regressor_text": promo.to_csv(index_label="date"),
+                "scenario_text": (promo.iloc[-7:] * 0).to_csv(index_label="date"),
+                "holiday_country": "DE",
+                "holiday_subdiv": "BW",
+                "calendar": True,
+                "backtest": True,
+                "no_negatives": True,
+            },
+        )
+        assert not res.isError, _text(res)
+        result = json.loads(_text(res))
+        assert "promo" in result["drivers"]
+        assert "cal_holiday" in result["drivers"]
+        scores = result["backtest"]
+        assert scores["with_drivers"]["mae"] < scores["without_drivers"]["mae"]
+        assert scores["with_drivers"]["mae"] < scores["last_value"]["mae"]
+        assert result["forecast"]["sales"][0] == pytest.approx(130, abs=1)
+        plan = result["scenario"]
+        assert plan["forecast"]["sales"][0] == pytest.approx(100, abs=1)
+        assert plan["prediction_id"] != result["prediction_id"]
+        calendar = await session.call_tool(
+            "forecast", {"data_id": result["data_id"], "calendar": True, "forecast_length": 7}
+        )
+        assert not calendar.isError, _text(calendar)
+        drivers = json.loads(_text(calendar))["drivers"]
+        assert "cal_weekend" in drivers and "promo" not in drivers
+        plot = await session.call_tool("plot_forecast", {"prediction_id": plan["prediction_id"]})
+        assert not plot.isError and plot.content[0].type == "image"
+
+    asyncio.run(_in_client(body))

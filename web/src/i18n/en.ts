@@ -2570,7 +2570,7 @@ const en = {
       intro: 'External MCP servers whose tools the agent may use. stdio servers run in the app container – only add ones you trust.',
       empty: 'No MCP servers added yet.',
       presetsTitle: 'Included',
-      preset: { autots: 'Time series forecasts with an automatic model search. Runs in the app container; the model passes the data as text.' },
+      preset: { autots: 'Time series forecasts with automatic model selection, external regressors, regional holidays, scenarios and backtesting. Runs in the app container and receives data as text.' },
       presetUnavailable: 'Not installed in the running image.',
       addTitle: 'Add server',
       addMode: 'Input mode',

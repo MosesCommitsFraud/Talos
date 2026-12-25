@@ -313,13 +313,13 @@ def _drivers(arguments, history, length):
         features = _read_drivers(arguments["regressor_text"], index, history.columns)
     if arguments.get("calendar"):
         for name, period, numbers in [
-            ("weekday", 7, index.weekday),
+            ("weekday", 7, index.day_of_week),
             ("month", 12, index.month - 1),
         ]:
             angle = 2 * np.pi * numbers / period
             features[f"cal_{name}_sin"] = np.sin(angle)
             features[f"cal_{name}_cos"] = np.cos(angle)
-        features["cal_weekend"] = index.weekday >= 5
+        features["cal_weekend"] = index.day_of_week >= 5
         features["cal_month_start"] = index.is_month_start
         features["cal_month_end"] = index.is_month_end
     if country:

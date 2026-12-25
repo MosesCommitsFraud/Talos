@@ -2577,7 +2577,7 @@ const de: typeof en = {
       intro: 'Externe MCP-Server, deren Werkzeuge der Agent nutzen darf. stdio-Server laufen im App-Container – nur vertrauenswürdige eintragen.',
       empty: 'Noch keine MCP-Server eingetragen.',
       presetsTitle: 'Mitgeliefert',
-      preset: { autots: 'Zeitreihen-Prognosen mit automatischer Modellsuche. Läuft im App-Container, die Daten gibt das Modell als Text mit.' },
+      preset: { autots: 'Zeitreihenprognosen mit automatischer Modellsuche, externen Einflussfaktoren, regionalen Feiertagen, Szenarien und Rücktests. Läuft im App-Container und erhält die Daten als Text.' },
       presetUnavailable: 'Im laufenden Image nicht installiert.',
       addTitle: 'Server hinzufügen',
       addMode: 'Eingabeart',
