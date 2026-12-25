@@ -18,7 +18,7 @@ export type AppView = 'chat' | 'models' | 'ai' | 'mcp' | 'rag' | 'users' | 'tick
 
 /** Admin pages that used to be panels of the settings dialog. They live under
  *  `#/admin/<panel>` in the admin area. */
-export const ADMIN_PANELS = ['assistants', 'integrations', 'web', 'mcpServers', 'tools', 'skills', 'sandboxes', 'system'] as const;
+export const ADMIN_PANELS = ['assistants', 'integrations', 'web', 'mcpServers', 'tools', 'skills', 'sandboxes', 'device', 'system'] as const;
 export type AdminPanel = (typeof ADMIN_PANELS)[number];
 
 /** Views that make up the admin area. While one is open the app swaps its chat

@@ -1,0 +1,51 @@
+# Geräteverwaltung am Spark
+
+Unter **Administration → Betrieb → Geräteverwaltung** (`#/admin/device`) verwalten angemeldete Talos-Admins die freigegebenen Unix-Verzeichnisse. Die Ansicht zeigt den freien Platz des aktuellen Dateisystems. Die Suche filtert den geöffneten Ordner. Sortieren nach Größe zeigt große Dateien zuerst. Uploads ersetzen keine vorhandenen Dateien. Löschen ist endgültig und auf einzelne Dateien und leere Ordner beschränkt. Spezialdateien und symbolische Links sind in der Liste inaktiv.
+
+Die Geräteverwaltung ist ohne Konfiguration deaktiviert. Sie benötigt Talos mit Anmeldung und HTTPS. Das Gerät muss vom Talos-Backend aus per SSH erreichbar sein. Eine Einbindung des gesamten Host-Dateisystems ist nicht erforderlich.
+
+## Zugriff auf dem Gerät vorbereiten
+
+1. Für die Dateien ein eigenes Unix-Konto wie `talos-files` mit einem eigenen Ed25519-Schlüsselpaar einrichten. Nur der öffentliche Schlüssel kommt in die vom SSH-Server verwendete Schlüsseldatei. Das Konto darf ausschließlich SFTP innerhalb einer Chroot-Umgebung verwenden. Den privaten Schlüssel außerhalb des Projekts unter `/etc/talos/device/id_ed25519` auf dem Docker-Host ablegen, nur für den Talos-Dienst lesbar.
+2. Den Server-Schlüssel am Gerät verifizieren. Unter `/etc/talos/device/known_hosts` den Hostnamen aus `DEVICE_HOST` und den öffentlichen Server-Schlüssel eintragen, etwa `host.docker.internal ssh-ed25519 <Base64-Schlüssel>`. Für abweichende Ports lautet das erste Feld `[host.docker.internal]:2222`.
+3. Dem Dateikonto nur die vorgesehenen Datenordner freigeben. Ein Beispiel für OpenSSH folgt unten. Die Chroot und alle übergeordneten Verzeichnisse gehören root und sind nur für root beschreibbar. Unterordner wie `/srv/talos-files/exports` können freigegebene Daten per Bind-Mount enthalten. Die Unix-Rechte bestimmen die möglichen Aktionen. Konfiguration, Schlüssel, ausführbare Programme, laufende Datenbanken und die Home-Verzeichnisse von Administratoren außerhalb der Freigabe halten. Vor dem Neuladen die SSH-Konfiguration mit `sshd -t` prüfen und einen bestehenden Verwaltungszugang offenhalten.
+4. Für das optionale Terminal ein separates Unix-Konto mit interaktiver Shell und SSH-Passwortanmeldung festlegen. Es bestimmt die Rechte im Terminal. Ein eigenes Passwort verwenden und keine automatische Anmeldung zulassen. Das Passwort wird bei jedem Verbindungsaufbau abgefragt. Für reinen Dateizugriff `DEVICE_SHELL_USER` leer lassen.
+
+```text
+Match User talos-files
+    ChrootDirectory /srv/talos-files
+    ForceCommand internal-sftp -d /
+    AuthenticationMethods publickey
+    DisableForwarding yes
+    PermitTTY no
+Match all
+```
+
+## Talos konfigurieren
+
+Beispiel für die Umgebungsvariablen im Compose-Betrieb mit dem HTTPS-Overlay
+
+```dotenv
+AUTH_ENABLED=true
+SECURE_COOKIES=true
+TALOS_HTTPS_HOST=talos.example.org
+TALOS_ADMIN_USER=admin
+DEVICE_ORIGIN=https://talos.example.org
+DEVICE_HOST=host.docker.internal
+DEVICE_PORT=22
+DEVICE_CONFIG_DIR=/etc/talos/device
+DEVICE_FILE_USER=talos-files
+DEVICE_SHELL_USER=operator
+```
+
+`DEVICE_ORIGIN` muss exakt der Browser-Origin entsprechen, inklusive eines abweichenden Ports und ohne abschließenden Schrägstrich. `TALOS_ADMIN_USER` auf den tatsächlichen Benutzernamen des Hauptadmins setzen. Nach einer Umbenennung die Einstellung aktualisieren. Nur dieses Konto kann mit einer aktiven Talos-Admin-Sitzung und dem zusätzlichen SSH-Passwort das Terminal öffnen.
+
+Ein Image mit der Geräteverwaltung verwenden und die bisherigen Compose-Optionen um das Geräte-Overlay ergänzen.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.https.yml -f docker-compose.device.yml up -d
+```
+
+Bei einer nativen Installation `DEVICE_HOST=127.0.0.1` und die passenden absoluten Pfade in `DEVICE_FILE_KEY` und `DEVICE_KNOWN_HOSTS` setzen. Den Eintrag in der Hostschlüsseldatei anpassen. Ein vorgeschalteter Proxy muss WebSockets unter `/api/admin/device/terminal` unterstützen.
+
+Zum Prüfen eine Testdatei hochladen, herunterladen und wieder löschen. Als weiterer Admin darf nur die Dateiansicht erscheinen. Das Terminal trennt beim Seitenwechsel, nach zehn Minuten ohne Eingabe oder bei Verlust der Admin-Sitzung. Pro Prozess sind fünf Verbindungsversuche pro Minute erlaubt. Talos protokolliert Dateiänderungen, Downloads und Terminalöffnungen ohne Terminalinhalt.

@@ -7,6 +7,7 @@ import {
   FileTextIcon,
   FlaskConicalIcon,
   GlobeIcon,
+  FolderCogIcon,
   HardDriveIcon,
   Link2Icon,
   NetworkIcon,
@@ -36,6 +37,7 @@ import { McpServersPanel } from '../settings/McpServersPanel';
 import { SandboxesPanel } from '../settings/SandboxesPanel';
 import { SkillsAdminPage } from '../pages/CustomizeWorkspace';
 import { Segmented } from '../ui/segmented';
+import { DevicePanel } from './DevicePanel';
 import { AdminSearch } from './AdminSearch';
 
 /* The admin area: every instance-wide setting on full pages, with one
@@ -48,7 +50,7 @@ const GROUPS: Array<{ id: string; pages: AdminPageId[] }> = [
   { id: 'tools', pages: ['tools', 'skills', 'web', 'integrations', 'mcpServers', 'sandboxes'] },
   { id: 'knowledge', pages: ['rag', 'memories'] },
   { id: 'access', pages: ['assistants', 'mcp'] },
-  { id: 'operations', pages: ['users', 'tickets', 'system'] },
+  { id: 'operations', pages: ['users', 'tickets', 'device', 'system'] },
 ];
 
 const ICONS: Record<AdminPageId, React.ReactNode> = {
@@ -68,6 +70,7 @@ const ICONS: Record<AdminPageId, React.ReactNode> = {
   mcp: <NetworkIcon />,
   users: <UsersIcon />,
   tickets: <TicketIcon />,
+  device: <FolderCogIcon />,
   system: <SettingsIcon />,
 };
 
@@ -228,6 +231,7 @@ export function AdminPanelPage({ panel }: { panel: AdminPanel }) {
           {panel === 'mcpServers' && <McpServersPanel />}
           {panel === 'tools' && <ToolsPanel />}
           {panel === 'sandboxes' && <SandboxesPanel />}
+          {panel === 'device' && <DevicePanel />}
           {panel === 'system' && <SystemPanel />}
         </div>
       </PanelTitleContext.Provider>

@@ -1,4 +1,5 @@
-fastapi
+fastapi>=0.118
+asyncssh>=2.25,<3
 # Pulled in by other packages (chromadb). 1.46.0 (2026-12-04) changed
 # opentelemetry._logs.get_logger, which FastAPI's request telemetry calls with
 # positional arguments: every request raised a TypeError once OpenTelemetry

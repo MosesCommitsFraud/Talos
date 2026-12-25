@@ -138,6 +138,7 @@ _TIMEOUT_EXEMPT_PREFIXES = (
     "/api/model/probe",  # SSE; iterates models with up to 8s timeout each
     "/api/model-endpoints",  # /probe sub-route also iterates models
     "/api/upload",  # large files
+    "/api/admin/device/files",  # streaming SFTP uploads
     "/api/personal/upload",  # RAG knowledge-base uploads (multi-GB videos for ASR)
 )
 
@@ -690,6 +691,10 @@ app.include_router(setup_goal_routes(session_manager))
 from routes.admin_wipe_routes import setup_admin_wipe_routes
 
 app.include_router(setup_admin_wipe_routes(session_manager))
+
+from routes.device_routes import router as device_router
+
+app.include_router(device_router)
 
 # Per-user usage analytics + scoped storage management (Admin → Users workspace)
 from routes.admin_usage_routes import setup_admin_usage_routes

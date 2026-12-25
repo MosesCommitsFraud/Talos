@@ -1,0 +1,16 @@
+# Optional host maintenance. See docs/device-management.md.
+services:
+  talos-app:
+    environment:
+      - DEVICE_HOST=${DEVICE_HOST:-host.docker.internal}
+      - DEVICE_PORT=${DEVICE_PORT:-22}
+      - DEVICE_ORIGIN=${DEVICE_ORIGIN:?Set DEVICE_ORIGIN to the HTTPS origin of Talos}
+      - DEVICE_FILE_USER=${DEVICE_FILE_USER:-}
+      - DEVICE_SHELL_USER=${DEVICE_SHELL_USER:-}
+    volumes:
+      - type: bind
+        source: ${DEVICE_CONFIG_DIR:-/etc/talos/device}
+        target: /run/device
+        read_only: true
+        bind:
+          create_host_path: false
