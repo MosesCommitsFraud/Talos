@@ -531,6 +531,15 @@ def setup_chat_routes(
         compare_mode = str(form_data.get("compare_mode", "")).lower() == "true"
         incognito = str(form_data.get("incognito", "")).lower() == "true"
         use_db = str(form_data.get("use_db", "")).lower() == "true"
+        from src.sql_target import sql_target
+
+        sql_target_id = str(form_data.get("sql_target") or "").strip() or None
+        if sql_target_id:
+            from src.tool_implementations import _sql_connections
+
+            ids = [str(c.get("id") or c["name"]) for c in _sql_connections()]
+            if not use_db or ids.count(sql_target_id) != 1:
+                raise HTTPException(400, "Selected SQL database is unavailable.")
         # Web access for this turn. Default on so an older client (or any other
         # caller) keeps whatever the admin configured; only an explicit "false"
         # — the composer's web-search toggle — withholds the web tools below.
@@ -1595,10 +1604,12 @@ def setup_chat_routes(
         async def _safe_stream() -> AsyncGenerator[str, None]:
             """Wrapper that guarantees _active_streams cleanup even if stream_with_save
             raises before reaching a mode-specific finally block."""
+            token = sql_target.set(sql_target_id)
             try:
                 async for chunk in stream_with_save():
                     yield chunk
             finally:
+                sql_target.reset(token)
                 _active_streams.pop(session, None)
 
         # Run the stream as a DETACHED background task so it survives the client

@@ -45,6 +45,9 @@ class SkillDraftRequest(BaseModel):
     brief: dict = {}
     content: str = ""
     instruction: str = ""
+    endpoint_id: str = ""
+    model: str = ""
+    web_search: bool = False
     lang: str = "de"
 
 
@@ -97,7 +100,7 @@ def setup_shared_skills_routes() -> APIRouter:
     @router.post("/draft")
     async def draft_skill(request: Request, body: SkillDraftRequest):
         """Write out a SKILL.md from the skill editor's brief (and/or improve the
-        draft it holds) with the default model. Nothing is saved: the editor
+        draft it holds) with the selected or default model. Nothing is saved: the editor
         shows the result for the author to check, then saves it as usual."""
         user = _require_admin(request)
         from services.memory import skill_authoring
@@ -108,9 +111,17 @@ def setup_shared_skills_routes() -> APIRouter:
             if k in skill_authoring.BRIEF_FIELDS and v is not None
         }
         lang = "de" if (body.lang or "").lower().startswith("de") else "en"
+        research = {} if body.web_search else None
         try:
             content = await skill_authoring.draft_skill(
-                brief, body.content, body.instruction, lang, owner=user
+                brief,
+                body.content,
+                body.instruction,
+                lang,
+                owner=user,
+                endpoint_id=body.endpoint_id,
+                selected_model=body.model,
+                research=research,
             )
         except ValueError as e:
             raise HTTPException(400, str(e))
@@ -119,7 +130,7 @@ def setup_shared_skills_routes() -> APIRouter:
         except Exception as e:
             logger.warning("Skill draft failed: %s", e)
             raise HTTPException(502, f"The model could not write the draft: {e}")
-        return {"content": content}
+        return {"content": content, "research": research}
 
     @router.post("/trigger-test")
     async def trigger_test(request: Request, body: TriggerTestRequest):

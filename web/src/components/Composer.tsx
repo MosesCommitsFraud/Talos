@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  DatabaseIcon,
   CirclePauseIcon,
   CircleStopIcon,
   CornerDownLeftIcon,
@@ -238,7 +239,14 @@ export function Composer() {
   const [mentionIndex, setMentionIndex] = useState(0);
   const [mentionClosedFor, setMentionClosedFor] = useState<string | null>(null);
   const mentionText = mentionClosedFor === text ? null : mentionQuery(text);
-  const mentionItems = useMentionItems(mentionText, sessionId);
+  const databases = caps?.sql_databases ?? [];
+  const [sqlTarget, setSqlTarget] = useState<string>();
+  useEffect(() => { setSqlTarget(undefined); }, [sessionId, prefs.useDb]);
+  const selectDatabase = (id: string) => {
+    setSqlTarget(id || undefined);
+    textarea.current?.focus();
+  };
+  const mentionItems = useMentionItems(mentionText, sessionId, sqlTarget, selectDatabase);
   const mentionOpen = mentionText !== null;
   // References in the text get a tinted plate behind them (see the layer under
   // the textarea), so it shows that "@result.csv" is a pointer and not prose.
@@ -482,7 +490,8 @@ export function Composer() {
         setCommandError('Add a question after /btw.');
         return;
       }
-      enqueue(queuedText, { attachments: pending, artifactSelection: artifactSelection ?? undefined, later });
+      setSqlTarget(undefined);
+      enqueue(queuedText, { sqlTarget, attachments: pending, artifactSelection: artifactSelection ?? undefined, later });
       setText('');
       setPending([]);
       setArtifactSelection(null);
@@ -507,7 +516,8 @@ export function Composer() {
       if (command === 'goal') {
         if (!arg) { setCommandError('Add an objective after /goal.'); return; }
         setText(''); setPending([]); requestAnimationFrame(autoresize);
-        await startGoal(arg);
+        setSqlTarget(undefined);
+        await startGoal(arg, sqlTarget);
         return;
       }
       const prompts: Record<string, string> = {
@@ -526,7 +536,8 @@ export function Composer() {
         setText(''); setPending([]); requestAnimationFrame(autoresize);
         const selection = artifactSelection ?? undefined;
         setArtifactSelection(null);
-        await send(prompts[command], { attachments: pending, artifactSelection: selection });
+        setSqlTarget(undefined);
+        await send(prompts[command], { sqlTarget, attachments: pending, artifactSelection: selection });
         return;
       }
     }
@@ -536,7 +547,9 @@ export function Composer() {
     setPending([]);
     setArtifactSelection(null);
     requestAnimationFrame(autoresize);
+    setSqlTarget(undefined);
     await send(value, {
+      sqlTarget,
       attachments,
       artifactSelection: selection,
       onSessionCreated: () => {
@@ -625,6 +638,34 @@ export function Composer() {
         )}
         {mentionOpen && (
           <ComposerMentionMenu items={mentionItems} searching={!!mentionText} index={mentionIndex} onHover={setMentionIndex} onPick={pickMention} />
+        )}
+        {(sqlTarget || (caps?.sql && prefs.useDb && databases.length > 1)) && (
+          <div className="flex items-center px-3 pt-2">
+            <label className={cn(
+              'inline-flex max-w-full items-center gap-1 rounded-lg px-2 py-1 text-xs focus-within:ring-2 focus-within:ring-ring',
+              sqlTarget ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent',
+            )}>
+              <DatabaseIcon className="size-3.5 shrink-0" />
+              <select
+                aria-label={t('composer.sqlTarget')}
+                title={t('composer.sqlTarget')}
+                className="min-w-0 max-w-48 cursor-pointer truncate bg-transparent outline-none [&>option]:bg-background [&>option]:text-foreground"
+                value={sqlTarget ?? ''}
+                onChange={(e) => selectDatabase(e.target.value)}
+              >
+                <option value="">{t('composer.sqlAuto')}</option>
+                {sqlTarget && !databases.some((db) => db.id === sqlTarget) && (
+                  <option disabled value={sqlTarget}>{t('composer.sqlUnavailable')}</option>
+                )}
+                {databases.map((db) => <option key={db.id} value={db.id}>{db.name}</option>)}
+              </select>
+            </label>
+            {sqlTarget && (
+              <button type="button" aria-label={t('composer.sqlAuto')} onClick={() => selectDatabase('')} className="rounded p-1 text-muted-foreground hover:bg-accent">
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
         )}
         <ComposerAttachments
           files={pending}

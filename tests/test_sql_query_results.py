@@ -1,5 +1,6 @@
 """query_sql result handling against a throwaway SQLite database."""
 
+import asyncio
 import json
 import sqlite3
 
@@ -138,7 +139,12 @@ def two_dbs(tmp_path, monkeypatch):
         con.commit()
         con.close()
         conns.append({"name": name, "_url": f"sqlite:///{path.as_posix()}"})
-    monkeypatch.setattr(ti, "_sql_connections", lambda: list(conns))
+    for conn in conns:
+        conn.update(id=f"id-{conn['name']}", enabled=True)
+    monkeypatch.setattr(
+        "src.settings.get_setting",
+        lambda key, default=None: conns if key == "sql_databases" else default,
+    )
     monkeypatch.setattr(ti, "_LAST_SQL_DB", {})
 
 
@@ -163,6 +169,43 @@ async def test_without_database_the_chat_keeps_its_last_one(two_dbs):
 async def test_unknown_database_still_fails(two_dbs):
     out = await ti.do_query_sql(json.dumps({"query": "SELECT 1", "database": "nope"}))
     assert "Unknown database 'nope'" in out["error"]
+
+
+@pytest.mark.asyncio
+async def test_selected_database_is_isolated_across_turns(two_dbs):
+    from src import db_memory, rag_mini
+    from src.sql_target import sql_target
+
+    async def turn(name, other, expected):
+        token = sql_target.set(f"id-{name}")
+        try:
+            await asyncio.sleep(0)
+            listed = await ti.do_query_sql('{"action":"list_databases"}')
+            assert listed["output"].splitlines()[-1].startswith(name)
+            assert other not in listed["output"]
+            assert [c["name"] for c in db_memory._enabled_connections()] == [name]
+            assert [c["name"] for c in rag_mini.connections()] == ["main", "test"]
+            result = await ti.do_query_sql('{"query":"SELECT v FROM t"}')
+            assert result["exit_code"] == 0 and expected in result["output"]
+            denied = await ti.do_query_sql(json.dumps({"query": "SELECT 1", "database": other}))
+            assert denied["exit_code"] == 1
+        finally:
+            sql_target.reset(token)
+
+    await asyncio.gather(turn("test", "main", "B"), turn("main", "test", "A"))
+    assert len(ti._sql_connections()) == 2
+
+
+def test_removed_target_does_not_fall_back_to_env(two_dbs, monkeypatch):
+    from src.sql_target import sql_target
+
+    monkeypatch.setattr(ti, "_build_env_sql_url", lambda: ("sqlite://", None))
+    token = sql_target.set("removed")
+    try:
+        assert ti._sql_connections() == []
+        assert ti._build_external_sql_url()[0] is None
+    finally:
+        sql_target.reset(token)
 
 
 def test_sql_server_boilerplate_is_dropped_from_errors():

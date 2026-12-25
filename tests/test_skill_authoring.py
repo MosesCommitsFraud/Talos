@@ -174,3 +174,111 @@ def test_trigger_test_scores_each_request(monkeypatch):
 def test_trigger_test_needs_requests():
     with pytest.raises(ValueError):
         asyncio.run(skill_authoring.test_triggers("x", "desc", [], []))
+
+
+def test_idea_research_uses_selected_model_and_filtered_sources(monkeypatch):
+    from src import endpoint_resolver, llm_core, search_providers, web_search
+
+    calls = []
+
+    def resolve(endpoint_id, model, owner):
+        assert (endpoint_id, model, owner) == ("mine", "local", "anna")
+        return "http://local/v1", model, {}
+
+    async def call(url, model, messages, **kwargs):
+        assert model == "local" and url == "http://local/v1"
+        calls.append(messages)
+        return "Jira CSV documentation" if len(calls) == 1 else GOOD
+
+    async def search(**kwargs):
+        assert kwargs["query"] == "Jira CSV documentation"
+        return {
+            "max_results": 5,
+            "payload": {
+                "results": [
+                    {"url": "https://docs.example/page", "title": "CSV", "content": "Fields"},
+                    {"url": "https://blocked.example/", "content": "forbidden"},
+                    {"url": "javascript:alert(1)"},
+                ]
+            },
+        }
+
+    monkeypatch.setattr(endpoint_resolver, "resolve_endpoint_by_id", resolve)
+    monkeypatch.setattr(llm_core, "llm_call_async", call)
+    monkeypatch.setattr(search_providers, "configured_provider", lambda: None)
+    monkeypatch.setattr(web_search, "_searx_request", search)
+    monkeypatch.setattr(web_search, "check_domain", lambda host, policy: host == "blocked.example")
+    response = _client(monkeypatch).post(
+        "/api/shared-skills/draft",
+        json={
+            "instruction": "Analyse Jira CSV for our team",
+            "endpoint_id": "mine",
+            "model": "local",
+            "web_search": True,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["research"]["sources"] == [
+        {"url": "https://docs.example/page", "title": "CSV"}
+    ]
+    prompt = calls[1][1]["content"]
+    assert "SKILL IDEA" in prompt and "Fields" in prompt
+    assert "forbidden" not in prompt and "javascript:" not in prompt
+
+
+@pytest.mark.parametrize(
+    "enabled,query,status",
+    [
+        (False, "", None),
+        (True, "NONE", "skipped"),
+        (True, "a@b.com", "skipped"),
+        (True, "Jira docs", "failed"),
+    ],
+)
+def test_search_optional_and_failure_does_not_block_draft(monkeypatch, enabled, query, status):
+    from src import llm_core, web_search
+
+    _fake_model(monkeypatch, GOOD)
+    queries = []
+    replies = iter([query, GOOD] if enabled else [GOOD])
+
+    async def call(*args, **kwargs):
+        return next(replies)
+
+    async def search(**kwargs):
+        queries.append(kwargs["query"])
+        return {"error": "offline"}
+
+    monkeypatch.setattr(llm_core, "llm_call_async", call)
+    monkeypatch.setattr(web_search, "search", search)
+    result = (
+        _client(monkeypatch)
+        .post(
+            "/api/shared-skills/draft",
+            json={
+                "instruction": "Jira report",
+                "web_search": enabled,
+            },
+        )
+        .json()
+    )
+    assert result["content"].strip() == GOOD.strip()
+    assert (result["research"] or {}).get("status") == status
+    assert queries == ([query] if status == "failed" else [])
+
+
+def test_missing_selected_model_never_falls_back_to_default(monkeypatch):
+    from src import endpoint_resolver
+
+    seen = _fake_model(monkeypatch, GOOD)
+    monkeypatch.setattr(endpoint_resolver, "resolve_endpoint_by_id", lambda *a, **k: None)
+    response = _client(monkeypatch).post(
+        "/api/shared-skills/draft",
+        json={
+            "instruction": "Jira report",
+            "endpoint_id": "gone",
+            "model": "local",
+        },
+    )
+    assert response.status_code == 400
+    assert not seen

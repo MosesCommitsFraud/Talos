@@ -222,6 +222,7 @@ async def search(
     session_id: str = "",
     policy: Optional[Dict[str, Any]] = None,
     safesearch: int = 0,
+    structured: bool = False,
 ) -> Dict[str, Any]:
     """Query SearxNG. Returns {"results": <markdown>} or {"error": ..., "exit_code": 1}.
 
@@ -266,6 +267,10 @@ async def search(
         )
     if "error" in outcome:
         return outcome
+    if structured:
+        # Same provider and domain policy, without the chat citation markup.
+        items, _ = _pick_results(outcome["payload"], outcome["max_results"], policy)
+        return {"items": items}
     return {
         "results": _format_search_results(
             query, outcome["payload"], outcome["max_results"], policy, session_id=session_id

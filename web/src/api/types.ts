@@ -50,6 +50,7 @@ export interface MeasuredModelCapabilities {
 }
 
 export interface ModelEndpoint {
+  category?: string;
   id: string;
   name: string;
   base_url: string;

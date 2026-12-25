@@ -157,6 +157,7 @@ interface SessionRuntime {
 }
 
 export interface QueuedMessage {
+  sqlTarget?: string;
   id: string;
   text: string;
   attachments: Attachment[];
@@ -239,7 +240,7 @@ interface ChatState {
   /** The draft stays a draft but no longer goes anywhere in particular. */
   clearDraftPlacement: () => void;
   openSession: (id: string) => Promise<void>;
-  send: (text: string, opts?: { attachments?: Attachment[]; artifactSelection?: ArtifactSelection; askAnswers?: AskAnswer[]; onSessionCreated?: (id: string) => void; goalIteration?: boolean; goalObjective?: string; targetSessionId?: string; resume?: boolean; resumeElapsedMs?: number | null }) => Promise<void>;
+  send: (text: string, opts?: { sqlTarget?: string; attachments?: Attachment[]; artifactSelection?: ArtifactSelection; askAnswers?: AskAnswer[]; onSessionCreated?: (id: string) => void; goalIteration?: boolean; goalObjective?: string; targetSessionId?: string; resume?: boolean; resumeElapsedMs?: number | null }) => Promise<void>;
   /** Reattach to a turn that is still running server-side for `id` (after a
    *  page reload). Loads the session's history first when we have none.
    *  `elapsedMs` (how long the turn has already run) backdates the working
@@ -254,11 +255,11 @@ interface ChatState {
   stop: () => void;
   /** Queue a message typed during a turn. `later` keeps it for after this turn;
    *  otherwise the turn takes it in at its next round boundary. */
-  enqueue: (text: string, opts?: { attachments?: Attachment[]; artifactSelection?: ArtifactSelection; later?: boolean }) => void;
+  enqueue: (text: string, opts?: { sqlTarget?: string; attachments?: Attachment[]; artifactSelection?: ArtifactSelection; later?: boolean }) => void;
   /** Interrupt the turn and send this queued message right away. */
   sendQueuedNow: (id: string) => void;
   removeQueued: (id: string) => void;
-  startGoal: (objective: string) => Promise<void>;
+  startGoal: (objective: string, sqlTarget?: string) => Promise<void>;
   pauseGoal: () => void;
   resumeGoal: (sessionId?: string) => Promise<void>;
   continueGoal: (sessionId: string) => Promise<void>;
@@ -1037,7 +1038,8 @@ export const useChat = create<ChatState>((set, get) => {
               sessionId: sid,
               flags: {
                 useRag: prefs.useRag,
-                useDb: prefs.useDb,
+                useDb: !!opts?.sqlTarget || prefs.useDb,
+                sqlTarget: opts?.sqlTarget,
                 useWeb: prefs.useWeb,
                 reasoning: prefs.reasoning,
                 reasoningEffort: prefs.reasoningEffort,
@@ -1391,7 +1393,7 @@ export const useChat = create<ChatState>((set, get) => {
         if (next) {
           writeRuntime(sid, (current) => ({ queued: current.queued.filter((item) => item.id !== next.id) }));
           setTimeout(() => {
-            void get().send(next.text, { attachments: next.attachments, artifactSelection: next.artifactSelection, targetSessionId: sid });
+            void get().send(next.text, { sqlTarget: next.sqlTarget, attachments: next.attachments, artifactSelection: next.artifactSelection, targetSessionId: sid });
           }, 0);
         } else if (goal?.status === 'running' && !rt.awaitingInput) {
           setTimeout(() => { void get().followGoal(sid); }, 0);
@@ -1400,10 +1402,10 @@ export const useChat = create<ChatState>((set, get) => {
     }
   },
 
-  startGoal: async (objective) => {
+  startGoal: async (objective, sqlTarget) => {
     const clean = objective.trim();
     if (!clean) return;
-    await get().send(goalRoundLabel(clean, 1), { goalIteration: true, goalObjective: clean });
+    await get().send(goalRoundLabel(clean, 1), { goalIteration: true, goalObjective: clean, sqlTarget });
   },
 
   /** The server is about to start the goal's next round (or has). Wait for
@@ -1504,6 +1506,7 @@ export const useChat = create<ChatState>((set, get) => {
     const { sessionId } = get();
     if (!sessionId) return;
     const item: QueuedMessage = {
+      sqlTarget: opts?.sqlTarget,
       id: uid(),
       text,
       attachments: opts?.attachments ?? [],
@@ -1512,7 +1515,7 @@ export const useChat = create<ChatState>((set, get) => {
     writeRuntime(sessionId, (rt) => ({ queued: [...rt.queued, item] }));
     // Plain text can join the running turn. Attachments and selections need the
     // full preprocessing of a turn, so those wait for one of their own.
-    if (!opts?.later && !item.attachments.length && !item.artifactSelection && text.trim()) {
+    if (!opts?.later && !item.sqlTarget && !item.attachments.length && !item.artifactSelection && text.trim()) {
       void queueChatMessage(sessionId, item.id, text).catch(() => {});
     }
   },

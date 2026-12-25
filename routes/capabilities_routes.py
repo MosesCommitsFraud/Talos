@@ -52,9 +52,17 @@ def setup_capabilities_routes():
         from routes.voice_routes import voice_configured, voice_streaming_available
 
         get_current_user(request)  # ensures auth context; value unused
+        from src.tool_implementations import _sql_connections
+
+        sql = _sql_configured()
         return {
             "rag": _rag_configured(),
-            "sql": _sql_configured(),
+            "sql": sql,
+            "sql_databases": [
+                {"id": str(c.get("id") or c["name"]), "name": c["name"]} for c in _sql_connections()
+            ]
+            if sql
+            else [],
             # Live values, not just config: `voice` hides the mic entirely when
             # no working transport exists; `voice_streaming` falls back to the
             # batch path while the dictation sidecar is down or still loading.

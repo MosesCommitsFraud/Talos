@@ -90,8 +90,9 @@ def is_write_call(content: str) -> bool:
 
 def _enabled_connections() -> List[Dict[str, Any]]:
     from src.rag_mini import connections
+    from src.sql_target import scoped_connections
 
-    return [c for c in connections() if c.get("enabled")]
+    return scoped_connections([c for c in connections() if c.get("enabled")])
 
 
 def _path(connection_id: str) -> str:

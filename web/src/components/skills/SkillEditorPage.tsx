@@ -18,6 +18,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   draftSharedSkill,
+  fetchModels,
+  type SkillResearch,
   fetchSharedSkill,
   fetchSharedSkillFile,
   setSharedSkillEnabled,
@@ -52,7 +54,7 @@ import {
 } from './skillTemplate';
 import { startSkillChat } from './startSkillChat';
 
-type Tab = 'brief' | 'source' | 'files' | 'test';
+type Tab = 'idea' | 'brief' | 'source' | 'files' | 'test';
 
 /** The three folders a skill bundle knows, as Claude's skills use them. */
 const FOLDERS = [
@@ -136,11 +138,8 @@ function Readiness({ checks }: { checks: SkillCheck[] }) {
   );
 }
 
-/** The skill editor as a page of the skills area. A brief in plain words on
- *  the first tab builds the SKILL.md on the second; files beside it on the
- *  third; the fourth checks that the description makes the agent pick the
- *  skill for the right requests and leave it for the wrong ones. The side
- *  column keeps the checks and the AI help in view on every tab. */
+/** Start with a free-form idea or work directly on the brief and Markdown.
+ * Drafting returns to the preview so the author can check it before saving. */
 export function SkillEditorPage({
   target,
   existing,
@@ -156,7 +155,7 @@ export function SkillEditorPage({
   const setLeaveGuard = useUi((s) => s.setLeaveGuard);
   const editName = target.mode === 'edit' ? target.name : null;
 
-  const [tab, setTab] = useState<Tab>('brief');
+  const [tab, setTab] = useState<Tab>(editName ? 'source' : 'idea');
   const [lang, setLang] = useState<SkillLang>(uiLang === 'en' ? 'en' : 'de');
   const [brief, setBrief] = useState<SkillBrief>(emptyBrief);
   const [md, setMd] = useState(() => (editName ? '' : buildSkillMd(emptyBrief(), uiLang === 'en' ? 'en' : 'de')));
@@ -164,6 +163,23 @@ export function SkillEditorPage({
   const [dirty, setDirty] = useState(false);
   const [view, setView] = useState<'source' | 'preview'>('source');
   const [instruction, setInstruction] = useState('');
+  const [webSearch, setWebSearch] = useState(false);
+  const [research, setResearch] = useState<SkillResearch | null>(null);
+  const { data: endpoints, isPending: loadingModels } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
+  const choices = (endpoints ?? [])
+    .filter((e) => e.is_enabled && e.model_type !== 'embedding')
+    .flatMap((e) => e.models.map((model) => ({
+      key: JSON.stringify([e.id, model]), id: e.id, label: e.name, model, local: e.category === 'local',
+    })))
+    .sort((a, b) => Number(b.local) - Number(a.local));
+  const [modelKey, setModelKey] = useState<string | null>(null);
+  const activeKey = modelKey ?? choices.find((c) => c.local)?.key ?? '';
+  // Keep the initial local choice if the list refreshes. If it disappears,
+  // require an explicit new selection before sending the author's text.
+  useEffect(() => {
+    if (modelKey === null && activeKey) setModelKey(activeKey);
+  }, [modelKey, activeKey]);
+  const selected = choices.find((c) => c.key === activeKey);
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -252,6 +268,7 @@ export function SkillEditorPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [md, existing, editName, files]);
   const blocked = checks.some((c) => c.level === 'error');
+  const pendingEdit = tab === 'idea' && !!instruction.trim();
   const descLen = parsed?.description.length ?? 0;
 
   const close = () => {
@@ -260,11 +277,19 @@ export function SkillEditorPage({
     onClose();
   };
 
+  const hasDraft = !!editName || !linked || !briefIsEmpty(brief);
+  const canDraft = !drafting && !saving && !loadingModels && (!activeKey || !!selected)
+    && (!editName || !!loaded) && (hasDraft || !!instruction.trim());
+
   const draft = async (override?: string) => {
+    if (!canDraft) return;
     setError('');
     setDrafting(true);
     try {
-      const content = await draftSharedSkill({
+      const { content, research } = await draftSharedSkill({
+        endpoint_id: selected?.id,
+        model: selected?.model,
+        web_search: webSearch && !override,
         brief: { ...brief },
         // The hand-edited file is the better source; a linked one only repeats the brief.
         content: linked && !editName ? '' : md,
@@ -272,6 +297,11 @@ export function SkillEditorPage({
         lang,
       });
       setMd(content);
+      const updated = parseBrief(content);
+      if (updated) setBrief(updated.brief);
+      setResearch(research);
+      if (!override) setInstruction('');
+      setResults(null);
       setLinked(false);
       setDirty(true);
       setTab('source');
@@ -286,7 +316,6 @@ export function SkillEditorPage({
 
   const toChat = async () => {
     if (dirty && !window.confirm(t('skillEditor.toChatConfirm'))) return;
-    const hasDraft = !(linked && briefIsEmpty(brief));
     const message = skillChatMessage(lang, {
       idea: instruction,
       draft: hasDraft || editName ? md : '',
@@ -414,6 +443,7 @@ export function SkillEditorPage({
   };
 
   const changeTab = (next: Tab) => {
+    if (drafting) return;
     if (next === 'test') openTest();
     setTab(next);
   };
@@ -434,16 +464,16 @@ export function SkillEditorPage({
             size="sm"
             label={t('skillEditor.lang')}
             value={lang}
-            onChange={switchLang}
+            onChange={(value) => { if (!drafting) switchLang(value); }}
             options={[
               { value: 'de', label: 'DE', title: t('skillEditor.langDe') },
               { value: 'en', label: 'EN', title: t('skillEditor.langEn') },
             ]}
           />
-          <Button size="sm" variant="outline" onClick={() => void save(false)} disabled={blocked || saving || drafting}>
+          <Button size="sm" variant="outline" onClick={() => void save(false)} disabled={blocked || saving || drafting || pendingEdit}>
             {t('skillEditor.save')}
           </Button>
-          <Button size="sm" onClick={() => void save(true)} disabled={blocked || saving || drafting}>
+          <Button size="sm" onClick={() => void save(true)} disabled={blocked || saving || drafting || pendingEdit}>
             {saving && <Loader2Icon className="animate-spin" />}
             {t('skillEditor.saveOn')}
           </Button>
@@ -455,6 +485,7 @@ export function SkillEditorPage({
           value={tab}
           onChange={changeTab}
           options={[
+            { value: 'idea', label: t('skillEditor.aiTitle') },
             { value: 'brief', label: t('skillEditor.tab.brief') },
             { value: 'source', label: 'SKILL.md' },
             { value: 'files', label: filePaths.length ? `${t('skillEditor.tab.files')} · ${filePaths.length}` : t('skillEditor.tab.files') },
@@ -472,6 +503,69 @@ export function SkillEditorPage({
               </p>
             )}
             {editName && loadFailed && <p className="text-[13px] text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
+
+            {tab === 'idea' && (
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <label htmlFor="skill-idea" className="block text-lg font-semibold">
+                    {t(hasDraft ? 'skillEditor.revise' : 'skillEditor.question')}
+                  </label>
+                  <p className="text-sm text-muted-foreground">{t('skillEditor.guide')}</p>
+                  <Textarea
+                    id="skill-idea"
+                    autoFocus
+                    rows={10}
+                    className="min-h-56 resize-y p-4 text-base leading-relaxed"
+                    value={instruction}
+                    maxLength={8000}
+                    disabled={drafting}
+                    onChange={(e) => { setInstruction(e.target.value); setDirty(true); }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        void draft();
+                      }
+                    }}
+                    placeholder={t(hasDraft ? 'skillEditor.instructionPlaceholder' : 'skillEditor.exampleIdea')}
+                  />
+                </div>
+                <label className="block space-y-1.5 text-sm font-medium">
+                  <span>{t('skillEditor.writer')}</span>
+                  <select
+                    className="block w-full truncate rounded-lg border bg-background px-3 py-2"
+                    value={activeKey}
+                    disabled={drafting || loadingModels}
+                    onChange={(e) => setModelKey(e.target.value)}
+                  >
+                    {choices.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.local ? t('skillEditor.local') + ' · ' : ''}{c.model} · {c.label}
+                      </option>
+                    ))}
+                    {activeKey && !selected && <option value={activeKey} disabled>{t('modelPicker.selectModel')}</option>}
+                    <option value="">{t('skillEditor.defaultModel')}</option>
+                  </select>
+                </label>
+                <label className="flex items-start gap-3 rounded-xl border p-4">
+                  <input type="checkbox" className="mt-1 size-4 shrink-0" checked={webSearch}
+                    disabled={drafting} onChange={(e) => setWebSearch(e.target.checked)} />
+                  <span className="space-y-1">
+                    <span className="block text-sm font-medium">{t('skillEditor.search')}</span>
+                    <span className="block text-xs leading-relaxed text-muted-foreground">{t('skillEditor.searchHint')}</span>
+                  </span>
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={() => void draft()} disabled={!canDraft}>
+                    {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+                    {t(drafting ? (webSearch ? 'skillEditor.researching' : 'skillEditor.drafting') : 'skillEditor.draft')}
+                  </Button>
+                  <Button variant="ghost" onClick={() => void toChat()} disabled={drafting || saving}>
+                    <MessageSquareIcon /> {t('skillEditor.toChat')}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{t('skillEditor.draftHint')}</p>
+              </div>
+            )}
 
             {tab === 'brief' && (
               <>
@@ -727,7 +821,7 @@ export function SkillEditorPage({
                       </span>
                     )}
                     {results && !testing && passed < results.length && (
-                      <Button size="sm" variant="outline" className="ms-auto" onClick={() => void sharpen()} disabled={drafting}>
+                      <Button size="sm" variant="outline" className="ms-auto" onClick={() => void sharpen()} disabled={!canDraft}>
                         {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
                         {t('skillEditor.test.sharpen')}
                       </Button>
@@ -768,38 +862,45 @@ export function SkillEditorPage({
             )}
           </div>
 
-          {/* Always in view: how ready it is, and the AI help. */}
           <aside className="min-w-0 space-y-4 @3xl/editor:sticky @3xl/editor:top-0 @3xl/editor:self-start">
-            <Section title={t('skillEditor.checks')} padded>
-              <Readiness checks={checks} />
-              <div className="mt-3">
-                <CheckList checks={checks} />
-              </div>
-              {name && (
-                <p className="mt-3 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
-                  {t('skillEditor.savesAs', { name })}
-                </p>
-              )}
-            </Section>
-            <Section title={t('skillEditor.aiTitle')} padded>
-              <Textarea
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-                placeholder={t('skillEditor.instructionPlaceholder')}
-                rows={3}
-                className="min-h-0 text-[13px]"
-              />
-              <div className="mt-2 flex flex-col gap-1.5">
-                <Button size="sm" variant="outline" onClick={() => void draft()} disabled={drafting || saving}>
-                  {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-                  {drafting ? t('skillEditor.drafting') : t('skillEditor.draft')}
+            {tab === 'idea' && !hasDraft ? (
+              <Section title={t('skillEditor.sampleTitle')} padded>
+                <p className="text-sm leading-relaxed">{t('skillEditor.exampleIdea')}</p>
+                <Button className="mt-4" variant="outline" size="sm" disabled={drafting || !!instruction.trim()}
+                  onClick={() => { setInstruction(t('skillEditor.exampleIdea')); setDirty(true); }}>
+                  {t('skillEditor.useExample')}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => void toChat()} disabled={drafting || saving}>
-                  <MessageSquareIcon /> {t('skillEditor.toChat')}
-                </Button>
-              </div>
-              <p className="mt-2 text-xs leading-snug text-muted-foreground">{t('skillEditor.draftHint')}</p>
-            </Section>
+              </Section>
+            ) : (
+              <>
+                {tab !== 'idea' && (
+                  <Button className="w-full" variant="outline" disabled={drafting} onClick={() => changeTab('idea')}>
+                    <SparklesIcon /> {t('skillEditor.aiTitle')}
+                  </Button>
+                )}
+                {research && (
+                  <Section title={t('skillEditor.search')} padded>
+                    <p role="status" className="text-sm">{t('skillEditor.research.' + research.status)}</p>
+                    <p className="my-2 break-words text-xs text-muted-foreground">{research.query}</p>
+                    {research.sources?.map((source) => (
+                      <a key={source.url} className="mb-2 block break-words text-xs underline"
+                        href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                    ))}
+                  </Section>
+                )}
+                <Section title={t('skillEditor.checks')} padded>
+                  <Readiness checks={checks} />
+                  <div className="mt-3">
+                    <CheckList checks={checks} />
+                  </div>
+                  {name && (
+                    <p className="mt-3 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+                      {t('skillEditor.savesAs', { name })}
+                    </p>
+                  )}
+                </Section>
+              </>
+            )}
           </aside>
         </div>
       </div>

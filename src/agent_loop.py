@@ -2665,7 +2665,14 @@ async def stream_agent_loop(
                     _dialect_notes.append(f"{_c['name']}: {_dn}" if len(_conns) > 1 else _dn)
         except Exception:
             _db_names = []
-        if len(_db_names) > 1:
+        from src.sql_target import sql_target
+
+        if sql_target.get() and _db_names:
+            _db_list_note = (
+                f" The user selected only {_db_names[0]} for this message. "
+                "Use it directly without listing databases or asking which one to use."
+            )
+        elif len(_db_names) > 1:
             _db_list_note = (
                 f" Multiple databases are configured: {', '.join(_db_names)}. "
                 "Choose one with the `database` argument of `query_sql`; without it a "

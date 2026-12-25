@@ -934,6 +934,7 @@ function SqlDatabaseSection() {
   };
   const save = () => run(async () => {
     await saveSqlConfig(draft);
+    void queryClient.invalidateQueries({ queryKey: ['capabilities'] });
     setDraft(null); // re-seed from the refetched server state (resolves ids, password_set)
   }, t('settings.sql.saved'));
 

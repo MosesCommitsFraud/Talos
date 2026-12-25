@@ -509,6 +509,21 @@ def test_with_several_databases_each_passage_names_its_database(conns, rags):
     ]
 
 
+def test_sql_target_searches_only_the_selected_notes(conns, rags):
+    from src.sql_target import sql_target
+
+    conns.append({"id": "def456", "name": "CRM", "enabled": True})
+    rag_mini.sync()
+    erp = _filled(rags, results=[hit("orders")])
+    crm = _filled(rags, "def456", results=[hit("contacts", filename="crm.md")])
+    token = sql_target.set("def456")
+    try:
+        assert rag_mini.retrieve_sections("q") == ["[crm.md]\ncontacts"]
+        assert crm.search_calls and not erp.search_calls
+    finally:
+        sql_target.reset(token)
+
+
 def test_the_budget_is_shared_and_cuts_between_passages(conns, rags):
     conns.append({"id": "def456", "name": "CRM", "enabled": True})
     rag_mini.sync()

@@ -13,6 +13,8 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
+from src.sql_target import scoped_connections, sql_target
+
 MAX_OUTPUT_CHARS = 10_000
 MAX_READ_CHARS = 20_000
 
@@ -131,11 +133,11 @@ def _sql_connections() -> list[dict]:
         conns.append({**legacy, "name": name})
 
     if conns:
-        return conns
+        return scoped_connections(conns)
 
     url, _ = _build_env_sql_url()
     if url:
-        return [{"name": "default", "_url": url}]
+        return scoped_connections([{"id": "env", "name": "default", "_url": url}])
     return []
 
 
@@ -175,6 +177,8 @@ def _build_external_sql_url() -> tuple[Optional[str], Optional[str]]:
     conns = _sql_connections()
     if conns:
         return _resolve_conn_url(conns[0])
+    if sql_target.get() is not None:
+        return None, "Selected database is unavailable."
     return _build_env_sql_url()
 
 

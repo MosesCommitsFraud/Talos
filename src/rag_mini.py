@@ -230,11 +230,13 @@ def search_targets() -> List[Tuple[str, Optional[str], Optional[str]]]:
     """
     by_connection = {e.get("connection_id"): e for e in _mini_entries()}
     targets: List[Tuple[str, Optional[str], Optional[str]]] = []
-    for conn in connections():
+    from src.sql_target import scoped_connections, sql_target
+
+    for conn in scoped_connections([c for c in connections() if c["enabled"]]):
         entry = by_connection.get(conn["id"])
-        if conn["enabled"] and entry and describe(entry).get("content_count"):
+        if entry and describe(entry).get("content_count"):
             targets.append((conn["name"], entry["id"], None))
-    if describe(get_base(DEFAULT_ID)).get("legacy_sql_count"):
+    if sql_target.get() is None and describe(get_base(DEFAULT_ID)).get("legacy_sql_count"):
         targets.append(("", None, SQL_SCOPE))
     return targets
 

@@ -12,7 +12,7 @@ import { FileTypeIcon } from './FileTypeIcon';
  *  that follow, or a file of this chat to point the message at. */
 export interface MentionItem {
   key: string;
-  group: 'sources' | 'files';
+  group: 'sources' | 'databases' | 'files';
   icon: ReactNode;
   title: string;
   desc?: string;
@@ -75,7 +75,9 @@ export function mentionStartBefore(text: string, caret: number, names: string[])
 /** Everything "@" offers for this chat, narrowed to `query` (null = not
  *  mentioning, so nothing). Sources first — they are few and always the same —
  *  then the chat's files, newest outputs before uploads. */
-export function useMentionItems(query: string | null, sessionId: string | null): MentionItem[] {
+export function useMentionItems(query: string | null, sessionId: string | null,
+  sqlTarget: string | undefined, selectDatabase: (id: string) => void,
+): MentionItem[] {
   const { t } = useTranslation();
   const { data: caps } = useQuery({ queryKey: ['capabilities'], queryFn: fetchCapabilities, staleTime: 60_000 });
   const useWeb = usePrefs((s) => s.useWeb);
@@ -130,6 +132,20 @@ export function useMentionItems(query: string | null, sessionId: string | null):
     active: deepResearch,
     run: () => toggle('deepResearch'),
   });
+
+  if (caps?.sql && (caps.sql_databases?.length ?? 0) > 1) {
+    for (const db of caps.sql_databases ?? []) {
+      items.push({
+        key: `sql:${db.id}`,
+        group: 'databases',
+        icon: <DatabaseIcon />,
+        title: db.name,
+        desc: t('composer.sqlTarget'),
+        active: db.id === sqlTarget,
+        run: () => selectDatabase(db.id),
+      });
+    }
+  }
 
   const seen = new Set<string>();
   const file = (name: string, desc: string) => {

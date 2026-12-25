@@ -78,6 +78,7 @@ export async function fetchSession(id: string): Promise<SessionDetail> {
 }
 
 interface ApiModelItem {
+  category?: string;
   endpoint_id?: string;
   endpoint_name?: string;
   url?: string;
@@ -91,6 +92,7 @@ export async function fetchModels(): Promise<ModelEndpoint[]> {
   const data = await getJSON<ModelEndpoint[] | { items?: ApiModelItem[] }>('/api/models');
   if (Array.isArray(data)) return data;
   return (Array.isArray(data.items) ? data.items : []).map((item) => ({
+    category: item.category,
     id: String(item.endpoint_id ?? item.url ?? ''),
     name: String(item.endpoint_name ?? item.url ?? 'Model endpoint'),
     base_url: String(item.url ?? ''),
@@ -717,14 +719,21 @@ export async function uploadSharedSkill(
   }
 }
 
-/** Have the default model write out a SKILL.md from the skill editor's brief
- *  (and/or improve the draft it holds). Nothing is saved. */
+export interface SkillResearch {
+  status: 'ok' | 'empty' | 'failed' | 'skipped';
+  query?: string;
+  sources?: { title: string; url: string }[];
+}
+
 export async function draftSharedSkill(body: {
+  endpoint_id?: string;
+  model?: string;
+  web_search?: boolean;
   brief: Record<string, string>;
   content?: string;
   instruction?: string;
   lang: string;
-}): Promise<string> {
+}): Promise<{ content: string; research: SkillResearch | null }> {
   const res = await fetch('/api/shared-skills/draft', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -736,7 +745,7 @@ export async function draftSharedSkill(body: {
     try { detail = (await res.json()).detail ?? detail; } catch { /* keep default */ }
     throw new Error(detail);
   }
-  return ((await res.json()) as { content: string }).content;
+  return res.json();
 }
 
 export async function uploadSharedSkillBundle(file: File): Promise<void> {
@@ -1074,7 +1083,7 @@ export interface RagConfig {
 }
 /** Which knowledge sources are configured — drives the composer's mode control. */
 export const fetchCapabilities = () =>
-  getJSON<{ rag: boolean; sql: boolean; voice: boolean; voice_streaming: boolean }>(
+  getJSON<{ rag: boolean; sql: boolean; sql_databases?: { id: string; name: string }[]; voice: boolean; voice_streaming: boolean }>(
     '/api/capabilities',
   );
 
@@ -2308,6 +2317,7 @@ export const wipeData = (kind: string) => postJSON<{ ok?: boolean;[key: string]:
 export interface StreamFlags {
   useRag?: boolean;
   useDb?: boolean;
+  sqlTarget?: string;
   /** Whether the turn may reach the web. `false` makes the backend withhold
    *  the web tools (search, fetch, news, weather) for this turn; omitted/true leaves the
    *  admin-configured toolset alone. */
@@ -2355,6 +2365,7 @@ export async function streamChat(opts: {
   fd.set('session', opts.sessionId);
   const f = opts.flags ?? {};
   fd.set('use_rag', f.useRag === true ? 'true' : 'false');
+  if (f.sqlTarget) fd.set('sql_target', f.sqlTarget);
   fd.set('use_db', f.useDb === true ? 'true' : 'false');
   if (f.useWeb === false) fd.set('use_web', 'false');
   if (f.reasoning === false) fd.set('reasoning', 'false');
