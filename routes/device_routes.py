@@ -246,11 +246,7 @@ async def terminal(ws: WebSocket):
     except HTTPException:
         return await ws.close(1008)
     origin = os.getenv("DEVICE_ORIGIN", "")
-    if (
-        not shell_allowed(user)
-        or ws.headers.get("origin") != origin
-        or not attempts.check(user)
-    ):
+    if not shell_allowed(user) or ws.headers.get("origin") != origin or not attempts.check(user):
         return await ws.close(1008)
     await ws.accept()
     try:
