@@ -21,12 +21,14 @@ def client(tmp_path, monkeypatch):
     key = asyncssh.generate_private_key("ssh-ed25519")
     key.write_private_key(tmp_path / "key")
 
+    (tmp_path / "admin-key").write_bytes(key.export_private_key(passphrase="talos-test", rounds=64))
+
     class Server(asyncssh.SSHServer):
         def public_key_auth_supported(self):
             return True
 
         def validate_public_key(self, username, offered):
-            return username == "files" and offered == key.convert_to_public()
+            return username in ("files", "operator") and offered == key.convert_to_public()
 
         def password_auth_supported(self):
             return True
@@ -58,6 +60,7 @@ def client(tmp_path, monkeypatch):
     app.include_router(device.router)
     app.state.auth_manager = SimpleNamespace(
         get_username_for_token=lambda token: token,
+        verify_password=lambda user, password: user == "owner" and password == "talos-test",
         is_admin=lambda user: user in ("owner", "secondary"),
     )
     monkeypatch.setattr(device, "attempts", device.RateLimiter(5, 60))
@@ -141,5 +144,45 @@ def test_terminal(client):
         ws.send_text("test-only")
         assert ws.receive_text() == "ready"
         ws.send_json({"cols": 90, "rows": 24})
+        ws.send_json({"data": "ping"})
+        assert ws.receive_bytes() == b"ping"
+
+
+def test_personal_files(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("DEVICE_ADMIN_KEY", str(tmp_path / "admin-key"))
+    monkeypatch.delenv("DEVICE_FILE_USER")
+    assert client.get(BASE + "/files").status_code == 503
+    for route in ["/terminal", "/sftp"]:
+        with client.websocket_connect(BASE + route) as ws:
+            ws.send_text("test-only")
+            with pytest.raises(WebSocketDisconnect):
+                ws.receive_text()
+    with client.websocket_connect(BASE + "/sftp") as ws:
+        ws.send_text("talos-test")
+        session = ws.receive_json()
+        headers = {"x-device-session": session["token"]}
+        path = "?path=/sample.txt"
+        assert client.put(BASE + "/files" + path, content=b"original", headers=headers).is_success
+        assert client.get(BASE + "/files", headers=headers).is_success
+        text = client.get(BASE + "/text" + path, headers=headers).json()
+        assert text["content"] == "original"
+        save_headers = {**headers, "if-match": text["version"]}
+        assert client.put(BASE + "/text" + path, content=b"new", headers=save_headers).is_success
+        assert (
+            client.put(BASE + "/text" + path, content=b"lost", headers=save_headers).status_code
+            == 412
+        )
+        assert (
+            client.post(BASE + "/download" + path, data={"session": session["token"]}).content
+            == b"new"
+        )
+        client.cookies.set("session", "secondary")
+        assert client.get(BASE + "/files", headers=headers).status_code == 403
+        client.cookies.set("session", "owner")
+        assert client.delete(BASE + "/files" + path, headers=headers).is_success
+    assert client.get(BASE + "/files", headers=headers).status_code == 403
+    with client.websocket_connect(BASE + "/terminal") as ws:
+        ws.send_text("talos-test")
+        assert ws.receive_text() == "ready"
         ws.send_json({"data": "ping"})
         assert ws.receive_bytes() == b"ping"

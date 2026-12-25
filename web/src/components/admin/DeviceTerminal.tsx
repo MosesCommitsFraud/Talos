@@ -4,7 +4,7 @@ import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export default function DeviceTerminal() {
+export default function DeviceTerminal({ passwordLabel }: { passwordLabel: string }) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const cleanup = useRef<() => void>(() => {});
@@ -65,7 +65,7 @@ export default function DeviceTerminal() {
         login(field.value);
         field.value = '';
       }}>
-        <input required type="password" name="password" autoComplete="off" placeholder={t('admin.device.password')}
+        <input required type="password" name="password" autoComplete="off" placeholder={passwordLabel}
           className="w-72 rounded-lg border border-border bg-transparent px-3 py-2" />
         <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground">{t('admin.device.connect')}</button>
       </form>}

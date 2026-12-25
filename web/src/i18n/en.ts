@@ -1032,6 +1032,11 @@ const en = {
   },
   admin: {
     device: {
+      adminPassword: 'Talos primary admin password', personal: 'File system', account: 'Device account',
+      edit: 'Edit', save: 'Save', cancel: 'Cancel', share: 'Shared files',
+      changed: 'File changed since opening. Reopen it before editing.',
+      textOnly: 'The editor supports UTF-8 text files up to 1 MiB.',
+      locked: 'No device access configured for this account.',
       files: 'Files', shell: 'Terminal', upload: 'Upload', download: 'Download',
       remove: 'Delete', confirm: 'Permanently delete “{{path}}”?', refresh: 'Refresh',
       filter: 'Search this folder', name: 'Name', size: 'Size', modified: 'Modified',
@@ -1040,7 +1045,7 @@ const en = {
       failed: 'Access failed. Check your session, connection and permissions.',
       conflict: 'Operation rejected. Files cannot be overwritten and only empty folders can be deleted.',
       password: 'Device account SSH password', connect: 'Sign in', disconnect: 'Disconnect',
-      hint: 'The session ends when you leave the terminal or after 10 minutes without input.',
+      hint: 'The session ends when you leave this view or after 10 minutes of inactivity.',
       ended: 'Disconnected.', denied: 'Sign-in failed. Check HTTPS, credentials and device connectivity.',
     },
     title: 'Administration',

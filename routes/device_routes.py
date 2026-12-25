@@ -1,12 +1,14 @@
-"""Device maintenance. Use a jailed SFTP account separate from the interactive login."""
+"""Device maintenance with optional jailed shares and tab-scoped Unix sessions."""
 
 import asyncio
+import hashlib
 import logging
 import os
 import secrets
 import stat
 import time
 from contextlib import suppress
+from dataclasses import dataclass, field
 from urllib.parse import quote
 
 import asyncssh
@@ -29,11 +31,25 @@ attempts = RateLimiter(5, 60)
 router = APIRouter(prefix="/api/admin/device")
 
 
+@dataclass
+class PersonalSession:
+    cookie: str = field(repr=False)
+    ssh: asyncssh.SSHClientConnection
+    last_use: float = field(default_factory=time.monotonic)
+    active: int = 0
+
+
+# The owning browser tab keeps a WebSocket open for the life of each SFTP login.
+personal_sessions: dict[str, PersonalSession] = {}
+
+
+def cookie(conn):
+    return conn.cookies.get(os.getenv("TALOS_SESSION_COOKIE", "talos_session"))
+
+
 def admin(conn: HTTPConnection):
     auth = conn.app.state.auth_manager
-    user = auth.get_username_for_token(
-        conn.cookies.get(os.getenv("TALOS_SESSION_COOKIE", "talos_session"))
-    )
+    user = auth.get_username_for_token(cookie(conn))
     if os.getenv("AUTH_ENABLED", "true").lower() != "true" or not user or not auth.is_admin(user):
         raise HTTPException(403, "Admin session required")
     return user
@@ -67,16 +83,41 @@ def connect(**kwargs):
 @router.get("/status")
 def status(response: Response, user=Depends(admin)):
     response.headers["Cache-Control"] = "no-store"
-    return {
+    result = {
         "files": bool(configured() and os.getenv("DEVICE_FILE_USER")),
         "shell": shell_allowed(user),
     }
+    if shell_allowed(user):
+        result["account"] = os.environ["DEVICE_SHELL_USER"]
+        result["talosLogin"] = bool(os.getenv("DEVICE_ADMIN_KEY"))
+    return result
 
 
 async def files(request: Request, user=Depends(admin)):
     origin = request.headers.get("origin")
     if (origin or request.method != "GET") and origin != os.getenv("DEVICE_ORIGIN", ""):
         raise HTTPException(403, "Invalid origin")
+    token = request.headers.get("x-device-session")
+    if request.method == "POST" and request.url.path.endswith("/download"):
+        token = (await request.form()).get("session", "")
+    if token is not None:
+        session = personal_sessions.get(token) if isinstance(token, str) else None
+        if not session or not shell_allowed(user) or session.cookie != cookie(request):
+            raise HTTPException(403, "Device login required")
+        session.active += 1
+        try:
+            async with session.ssh.start_sftp_client() as sftp:
+                yield user, sftp
+        except asyncssh.SFTPPermissionDenied as exc:
+            raise HTTPException(403, "Permission denied") from exc
+        except asyncssh.SFTPError as exc:
+            raise HTTPException(409, "Device rejected operation") from exc
+        except (asyncssh.Error, OSError) as exc:
+            raise HTTPException(502, "Device connection failed") from exc
+        finally:
+            session.active -= 1
+            session.last_use = time.monotonic()
+        return
     if not configured() or not os.getenv("DEVICE_FILE_USER"):
         raise HTTPException(503, "Device not configured")
     try:
@@ -166,6 +207,7 @@ async def upload(request: Request, path: str, session=Depends(files)):
     return {"ok": True}
 
 
+@router.post("/download")
 @router.get("/download")
 async def download(path: str, session=Depends(files)):
     user, sftp = session
@@ -189,6 +231,52 @@ async def download(path: str, session=Depends(files)):
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+MAX_TEXT = 1024 * 1024
+
+
+@router.get("/text")
+@router.put("/text")
+async def text_file(request: Request, response: Response, path: str, session=Depends(files)):
+    user, sftp = session
+    if not request.headers.get("x-device-session"):
+        raise HTTPException(403, "Personal SFTP login required")
+    if await check_path(sftp, path) != "file":
+        raise HTTPException(400, "Regular file required")
+    response.headers["Cache-Control"] = "no-store"
+    save = request.method == "PUT"
+    if save:
+        data = bytearray()
+        async for part in request.stream():
+            if len(data) + len(part) > MAX_TEXT:
+                raise HTTPException(413, "File too large")
+            data.extend(part)
+        if b"\x00" in data:
+            raise HTTPException(415, "Binary file")
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(415, "UTF-8 required") from exc
+    # Open an existing file without truncation. Preserve its owner, ACLs and mode.
+    async with sftp.open(path, "r+b" if save else "rb") as stream:
+        original = await stream.read(MAX_TEXT + 1)
+        if len(original) > MAX_TEXT or b"\x00" in original:
+            raise HTTPException(415, "Only small text files supported")
+        try:
+            content = original.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(415, "UTF-8 required") from exc
+        version = hashlib.sha256(original).hexdigest()
+        if not save:
+            return {"content": content, "version": version}
+        if request.headers.get("if-match") != version:
+            raise HTTPException(412, "File changed")
+        if data:
+            await stream.write(bytes(data), 0)
+        await stream.truncate(len(data))
+    log.info("Device edit by %r: %r", user, path)
+    return {"ok": True}
 
 
 @router.delete("/files")
@@ -239,6 +327,28 @@ async def bridge(ws, process, user):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+async def personal_login(ws, ssh, user):
+    token = secrets.token_urlsafe(32)
+    async with ssh.start_sftp_client() as sftp:
+        home = await sftp.realpath(".")
+    session = PersonalSession(cookie(ws), ssh)
+    personal_sessions[token] = session
+    try:
+        log.info("Device SFTP login by %r", user)
+        await ws.send_json({"token": token, "home": home})
+        while not ssh.is_closed() and shell_allowed(user) and admin(ws) == user:
+            if not session.active and time.monotonic() - session.last_use >= 600:
+                break
+            try:
+                await asyncio.wait_for(ws.receive_text(), 5)
+                break
+            except asyncio.TimeoutError:
+                continue
+    finally:
+        personal_sessions.pop(token, None)
+
+
+@router.websocket("/sftp")
 @router.websocket("/terminal")
 async def terminal(ws: WebSocket):
     try:
@@ -253,14 +363,24 @@ async def terminal(ws: WebSocket):
         password = await asyncio.wait_for(ws.receive_text(), 20)
         if not password or len(password) > 1024 or admin(ws) != user:
             return await ws.close(1008)
+        if key_path := os.getenv("DEVICE_ADMIN_KEY"):
+            auth = ws.app.state.auth_manager
+            if not await asyncio.to_thread(auth.verify_password, user, password):
+                return await ws.close(1008)
+            # A Talos password reset alone must never grant Unix access.
+            key = await asyncio.to_thread(asyncssh.read_private_key, key_path, passphrase=password)
+            options = {"client_keys": [key], "preferred_auth": "publickey"}
+        else:
+            options = {"password": password, "client_keys": None, "preferred_auth": "password"}
+        del password
         async with connect(
-            username=os.environ["DEVICE_SHELL_USER"],
-            password=password,
-            client_keys=None,
-            preferred_auth="password",
-            kbdint_auth=False,
+            username=os.environ["DEVICE_SHELL_USER"], kbdint_auth=False, **options
         ) as ssh:
-            del password
+            if admin(ws) != user:
+                return await ws.close(1008)
+            if ws.url.path.endswith("/sftp"):
+                await personal_login(ws, ssh, user)
+                return await ws.close()
             async with ssh.create_process(
                 term_type="xterm-256color", encoding=None, stderr=asyncssh.STDOUT
             ) as process:

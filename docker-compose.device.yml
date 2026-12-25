@@ -6,6 +6,7 @@ services:
       - DEVICE_PORT=${DEVICE_PORT:-22}
       - DEVICE_ORIGIN=${DEVICE_ORIGIN:?Set DEVICE_ORIGIN to the HTTPS origin of Talos}
       - DEVICE_FILE_USER=${DEVICE_FILE_USER:-}
+      - DEVICE_ADMIN_KEY=${DEVICE_ADMIN_KEY:-}
       - DEVICE_SHELL_USER=${DEVICE_SHELL_USER:-}
     volumes:
       - type: bind

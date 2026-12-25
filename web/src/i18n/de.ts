@@ -1038,6 +1038,11 @@ const de: typeof en = {
   },
   admin: {
     device: {
+      adminPassword: 'Talos-Passwort des Hauptadmins', personal: 'Dateisystem', account: 'Gerätekonto',
+      edit: 'Bearbeiten', save: 'Speichern', cancel: 'Abbrechen', share: 'Austausch',
+      changed: 'Die Datei wurde zwischenzeitlich geändert. Öffne sie erneut.',
+      textOnly: 'Der Editor unterstützt UTF-8-Textdateien bis 1 MiB.',
+      locked: 'Kein Gerätezugriff für dieses Konto eingerichtet.',
       files: 'Dateien', shell: 'Terminal', upload: 'Hochladen', download: 'Herunterladen',
       remove: 'Löschen', confirm: '„{{path}}“ endgültig löschen?', refresh: 'Aktualisieren',
       filter: 'In diesem Ordner suchen', name: 'Name', size: 'Größe', modified: 'Geändert',
@@ -1046,7 +1051,7 @@ const de: typeof en = {
       failed: 'Zugriff fehlgeschlagen. Anmeldung, Verbindung und Berechtigungen prüfen.',
       conflict: 'Vorgang abgelehnt. Dateien werden nicht überschrieben und nur leere Ordner lassen sich löschen.',
       password: 'SSH-Passwort des Gerätekontos', connect: 'Anmelden', disconnect: 'Trennen',
-      hint: 'Die Sitzung endet beim Verlassen des Terminals oder nach 10 Minuten ohne Eingabe.',
+      hint: 'Die Sitzung endet beim Wechsel der Ansicht oder nach 10 Minuten ohne Aktivität.',
       ended: 'Verbindung beendet.', denied: 'Anmeldung fehlgeschlagen. HTTPS, Zugangsdaten und Geräteverbindung prüfen.',
     },
     title: 'Administration',
