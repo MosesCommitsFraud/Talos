@@ -1981,7 +1981,9 @@ def setup_model_routes(model_discovery):
             ping = None
             if not models:
                 ping = _ping_endpoint(base, api_key, timeout=min(float(timeout), 3.0))
-            status = "online" if models else ("empty" if (ping or {}).get("reachable") else "offline")
+            status = (
+                "online" if models else ("empty" if (ping or {}).get("reachable") else "offline")
+            )
 
             if models:
                 ep.cached_models = json.dumps(models)

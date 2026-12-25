@@ -18,6 +18,8 @@ quantile, which a model would get wrong. So only these two tools are offered.
 """
 
 import asyncio
+import csv
+import io
 import json
 import os
 import sys
@@ -31,7 +33,11 @@ import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
 
-from autots.mcp.cache import get_cached_object  # noqa: E402
+import holidays  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from autots import AutoTS  # noqa: E402
+from autots.mcp.cache import cache_object, get_cached_object  # noqa: E402
 from autots.mcp.core import run_tool  # noqa: E402
 from mcp.server import Server  # noqa: E402
 from mcp.server.stdio import stdio_server  # noqa: E402
@@ -53,7 +59,10 @@ TOOLS = [
             "Forecast time series with an automatic model search and return the values with "
             "upper and lower bounds. Pass the data as CSV text, or the data_id of an earlier "
             "forecast to run the same data again. Takes seconds on quality quick, about a "
-            "minute or more on thorough."
+            "minute or more on thorough. For external drivers use regressor_text, keeping "
+            "only targets in text. Calendar and holiday features can be generated locally. "
+            "Resend drivers and calendar options with data_id for each scenario. "
+            "Use backtest to compare accuracy on unseen history."
         ),
         inputSchema={
             "type": "object",
@@ -75,6 +84,53 @@ TOOLS = [
                     ),
                 },
                 "quality": {"type": "string", "enum": list(QUALITY), "default": "quick"},
+                "regressor_text": {
+                    "type": "string",
+                    "maxLength": MAX_TEXT_CHARS,
+                    "description": (
+                        "Wide CSV/TSV with ISO date first, then numeric drivers (e.g. price,promo). "
+                        "One row per historical AND forecast date. Use only values known at "
+                        "forecast time or explicit scenario assumptions. Never include targets."
+                    ),
+                },
+                "scenario_text": {
+                    "type": "string",
+                    "maxLength": MAX_TEXT_CHARS,
+                    "description": (
+                        "Optional second plan for the same fitted model. Same columns as "
+                        "regressor_text but ONLY forecast dates, with alternative driver values. "
+                        "Returns scenario forecast, bounds and a separate plot prediction_id."
+                    ),
+                },
+                "calendar": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Generate weekday, weekend, month and month boundary features.",
+                },
+                "holiday_country": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$",
+                    "description": "Generate a public holiday indicator, e.g. DE, AT or CH.",
+                },
+                "holiday_subdiv": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "description": "Optional subdivision, e.g. BW or BY for DE.",
+                },
+                "no_negatives": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Clip negative forecasts to zero, e.g. for demand.",
+                },
+                "backtest": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Hold out the last forecast_length periods, score against actuals "
+                        "and a last-value baseline. With drivers also refit the same candidate "
+                        "families without drivers. Slower. Supply only historically knowable drivers."
+                    ),
+                },
                 "prediction_interval": {
                     "type": "number",
                     "minimum": 0.5,
@@ -137,6 +193,7 @@ def search_params(arguments):
         **QUALITY[quality],
         "prediction_interval": arguments.get("prediction_interval", 0.9),
         "ensemble": None,
+        "no_negatives": arguments.get("no_negatives", False),
         "verbose": 0,
         "n_jobs": N_JOBS,
     }
@@ -192,6 +249,210 @@ def forecast_length(arguments, rows):
     return length
 
 
+def _read_drivers(raw, index, targets):
+    raw = raw.strip()
+    sep = "\t" if "\t" in raw.partition("\n")[0] else ","
+    rows = csv.reader(io.StringIO(raw), delimiter=sep)
+    header = [s.strip() for s in next(rows, [])]
+    if not 2 <= len(header) <= 65 or not all(header) or len(set(header)) != len(header):
+        raise ValueError("Expected a date and 1-64 uniquely named numeric drivers.")
+    if set(header[1:]).intersection(targets):
+        raise ValueError("Keep targets out of regressor_text.")
+    if any(s.startswith("cal_") for s in header[1:]):
+        raise ValueError("Driver prefix cal_ is reserved for calendar features.")
+    values = []
+    for row in rows:
+        if not row:
+            continue
+        if len(row) != len(header) or len(values) >= len(index):
+            raise ValueError("Expected one complete regressor row per required date.")
+        values.append(row)
+    frame = pd.DataFrame(values, columns=header)
+    frame.index = pd.DatetimeIndex(pd.to_datetime(frame.pop(header[0]), format="ISO8601"))
+    if frame.index.has_duplicates or frame.index.hasnans:
+        raise ValueError("Missing or duplicate regressor dates.")
+    missing = index.difference(frame.index)
+    if len(missing):
+        raise ValueError(f"Missing regressor values for {len(missing)} dates, first {missing[0]}.")
+    features = frame.reindex(index).apply(pd.to_numeric, errors="coerce").astype(float)
+    if not np.isfinite(features.to_numpy()).all():
+        raise ValueError("All regressor values must be finite numbers, without gaps.")
+    return features
+
+
+def _scenario(arguments, drivers, length):
+    if "scenario_text" not in arguments:
+        return None
+    if "regressor_text" not in arguments:
+        raise ValueError("scenario_text requires regressor_text.")
+    future = drivers.iloc[-length:].copy()
+    plan = _read_drivers(arguments["scenario_text"], future.index, [])
+    if set(plan.columns) != {c for c in future.columns if not c.startswith("cal_")}:
+        raise ValueError("Scenario columns must match regressor_text.")
+    future[plan.columns] = plan
+    return future
+
+
+def _drivers(arguments, history, length):
+    country = arguments.get("holiday_country")
+    subdiv = arguments.get("holiday_subdiv")
+    if subdiv is not None and not country:
+        raise ValueError("holiday_subdiv requires holiday_country.")
+    if not (country or arguments.get("calendar") or "regressor_text" in arguments):
+        return None
+    dates = history.index
+    if not isinstance(dates, pd.DatetimeIndex) or not dates.is_monotonic_increasing:
+        raise ValueError("Drivers require chronological dates.")
+    freq = pd.infer_freq(dates)
+    if not freq:
+        raise ValueError("Drivers require a regular history with no missing or duplicate dates.")
+    future = pd.date_range(dates[-1], periods=length + 1, freq=freq)[1:]
+    index = dates.append(future)
+    features = pd.DataFrame(index=index)
+    if "regressor_text" in arguments:
+        features = _read_drivers(arguments["regressor_text"], index, history.columns)
+    if arguments.get("calendar"):
+        for name, period, numbers in [
+            ("weekday", 7, index.weekday),
+            ("month", 12, index.month - 1),
+        ]:
+            angle = 2 * np.pi * numbers / period
+            features[f"cal_{name}_sin"] = np.sin(angle)
+            features[f"cal_{name}_cos"] = np.cos(angle)
+        features["cal_weekend"] = index.weekday >= 5
+        features["cal_month_start"] = index.is_month_start
+        features["cal_month_end"] = index.is_month_end
+    if country:
+        if country not in holidays.list_supported_countries():
+            raise ValueError(f"Unsupported holiday country {country}.")
+        try:
+            days = holidays.country_holidays(country, subdiv=subdiv, years=index.year.unique())
+        except NotImplementedError as exc:
+            raise ValueError(f"Unsupported holiday subdivision {country}/{subdiv}.") from exc
+        features["cal_holiday"] = [day in days for day in index.date]
+    return features.astype(float)
+
+
+def _candidates(quality, with_drivers):
+    # Use the same small, deterministic search space on both sides of the comparison.
+    models = [
+        (
+            "DatepartRegression",
+            {"regression_model": {"model": "LinearRegression", "model_params": {}}},
+        ),
+        ("BasicLinearModel", {"holiday_countries_used": False}),
+        ("GLM", {"family": "Gaussian"}),
+    ]
+    if quality == "thorough":
+        for name in ("ExtraTrees", "RandomForest"):
+            models.append(
+                (
+                    "DatepartRegression",
+                    {"regression_model": {"model": name, "model_params": {"n_estimators": 64}}},
+                )
+            )
+    transform = json.dumps({"fillna": "ffill", "transformations": {}, "transformation_params": {}})
+    return pd.DataFrame(
+        [
+            {
+                "Model": name,
+                "ModelParameters": json.dumps(
+                    {**options, "regression_type": "User" if with_drivers else None}
+                ),
+                "TransformationParameters": transform,
+                "Ensemble": 0,
+            }
+            for name, options in models
+        ]
+    )
+
+
+def _train(history, length, params, drivers, paired):
+    options = dict(params)
+    train = None
+    if paired:
+        template = _candidates(
+            "thorough" if params["model_list"] == "fast" else "quick", drivers is not None
+        )
+        options.update(
+            initial_template=template,
+            model_list=template.Model.unique().tolist(),
+            max_generations=0,
+            holiday_country=None,
+        )
+    if drivers is not None:
+        train = drivers.iloc[:-length].copy()
+    model = AutoTS(forecast_length=length, **options)
+    model.fit(history.copy(), future_regressor=train)
+    return model
+
+
+def _predict(model, future):
+    prediction = model.predict(future_regressor=future)
+    if future is not None and (
+        not model.regressor_used or not prediction.forecast.index.equals(future.index)
+    ):
+        raise ValueError("AutoTS did not apply the supplied drivers on the requested dates.")
+    return prediction
+
+
+def _score(actual, predicted):
+    if not actual.index.equals(predicted.index):
+        raise ValueError("Backtest prediction dates do not match the held-out dates.")
+    errors = predicted[actual.columns].to_numpy(dtype=float) - actual.to_numpy(dtype=float)
+    if not np.isfinite(errors).all():
+        raise ValueError("Backtest needs complete actuals and finite predictions.")
+    return {
+        "mae": float(np.abs(errors).mean()),
+        "rmse": float(np.sqrt(np.mean(errors**2))),
+        "bias": float(errors.mean()),
+    }
+
+
+def _backtest(history, length, params, drivers):
+    train, actual = history.iloc[:-length], history.iloc[-length:]
+    if len(train) < MIN_HISTORY or longest_forecast(len(train)) < length:
+        raise ValueError("Backtest requires more history or a shorter forecast_length.")
+    naive = pd.DataFrame([train.ffill().iloc[-1]] * length, index=actual.index)
+    scores = {
+        "start": str(actual.index[0]),
+        "end": str(actual.index[-1]),
+        "last_value": _score(actual, naive),
+    }
+    variants = {"without_drivers": None}
+    if drivers is not None:
+        variants["with_drivers"] = drivers.iloc[:-length]
+    for label, inputs in variants.items():
+        model = _train(train, length, params, inputs, paired=drivers is not None)
+        prediction = _predict(model, None if inputs is None else inputs.iloc[-length:])
+        scores[label] = {"model": prediction.model_name, **_score(actual, prediction.forecast)}
+    return scores
+
+
+def _advanced_fit(data_id, length, params, arguments):
+    history = get_cached_object(data_id, "data")["object"]
+    drivers = _drivers(arguments, history, length)
+    scenario = _scenario(arguments, drivers, length)
+    result = {}
+    if arguments.get("backtest"):
+        result["backtest"] = _backtest(history, length, params, drivers)
+    if drivers is not None:
+        result["drivers"] = list(drivers.columns)
+        result["constant_in_history"] = list(drivers.columns[drivers.iloc[:-length].nunique() <= 1])
+    model = _train(history, length, params, drivers, paired=drivers is not None)
+    metadata = {
+        "historical_data_id": data_id,
+        "forecast_length": length,
+        "series_count": len(history.columns),
+    }
+    prediction = _predict(model, None if drivers is None else drivers.iloc[-length:])
+    result["prediction_id"] = cache_object(prediction, "prediction", metadata)
+    if scenario is not None:
+        alternative = _predict(model, scenario)
+        result["scenario_id"] = cache_object(alternative, "prediction", metadata)
+    return result
+
+
 async def _forecast(arguments):
     if bool(arguments.get("text")) == bool(arguments.get("data_id")):
         raise ValueError("Pass the data either as text or as a data_id.")
@@ -206,23 +467,41 @@ async def _forecast(arguments):
         result["data_report"] = loaded.get("report")
     length = forecast_length(arguments, history_length(data_id))
     params = search_params(arguments)
+
+    async def fit():
+        if any(
+            key in arguments for key in ("regressor_text", "scenario_text", "holiday_subdiv")
+        ) or any(arguments.get(key) for key in ("calendar", "holiday_country", "backtest")):
+            return _advanced_fit(data_id, length, params, arguments)
+        return await _fit(data_id, length, params)
+
     try:
-        done = await _fit(data_id, length, params)
+        done = await fit()
     except ValueError as exc:
         if _SAMPLING_ERROR not in str(exc) or not params["max_generations"]:
             raise
         params["max_generations"] = 0
-        done = await _fit(data_id, length, params)
+        done = await fit()
         result["note"] = "The model search ran its first round only (an AutoTS limit)."
+    for key in ("drivers", "constant_in_history", "backtest"):
+        if key in done:
+            result[key] = done[key]
     prediction_id = done["prediction_id"]
     result.update(prediction_id=prediction_id, data_id=data_id, forecast_length=length)
-    for output in ("forecast", "upper_forecast", "lower_forecast"):
-        result[output] = await run_tool(
-            "get_forecast", {"prediction_id": prediction_id, "output": output}
-        )
+    result.update(await _outputs(prediction_id))
+    if "scenario_id" in done:
+        scenario_id = done["scenario_id"]
+        result["scenario"] = {"prediction_id": scenario_id, **await _outputs(scenario_id)}
     model = await run_tool("get_model_params", {"prediction_id": prediction_id})
     result["model"] = model.get("model_name") if isinstance(model, dict) else None
     return result
+
+
+async def _outputs(prediction_id):
+    return {
+        output: await run_tool("get_forecast", {"prediction_id": prediction_id, "output": output})
+        for output in ("forecast", "upper_forecast", "lower_forecast")
+    }
 
 
 async def _fit(data_id, length, params):
@@ -271,8 +550,6 @@ def _protocol_stdout():
     AutoTS and the libraries under it print while fitting, some from native code,
     and one stray line on stdout breaks the client's parsing.
     """
-    import io
-
     import anyio
 
     protocol = os.fdopen(os.dup(1), "wb")
