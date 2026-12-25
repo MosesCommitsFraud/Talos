@@ -546,17 +546,40 @@ class AuthManager:
             return False
         return _verify_password(password, self.users[username]["password_hash"])
 
+    def is_main_admin(self, username: Optional[str]) -> bool:
+        return bool(
+            username
+            and os.getenv("AUTH_ENABLED", "true").lower() == "true"
+            and username == os.getenv("TALOS_ADMIN_USER", "admin").strip().lower()
+            and self.is_admin(username)
+        )
+
+    def device_key(self, token: Optional[str]):
+        """Only the live primary administrator session can use its unlocked key."""
+        with self._sessions_lock:
+            if not self.is_main_admin(self.get_username_for_token(token)):
+                return None
+            return self._sessions[token].get("device_key")
+
     def create_session(self, username: str, password: str) -> Optional[str]:
         """Verify credentials and return a session token, or None."""
         username = username.strip().lower()
         if not self.verify_password(username, password):
             return None
+        session = {"username": username, "created": time.time()}
+        key_path = os.getenv("DEVICE_ADMIN_KEY")
+        if key_path and self.is_main_admin(username):
+            import asyncssh
+
+            try:
+                # The password is never retained or forwarded to the SSH server.
+                session["device_key"] = asyncssh.read_private_key(key_path, passphrase=password)
+            except (OSError, ValueError, asyncssh.Error) as exc:
+                # A misconfigured device must not prevent normal Talos login.
+                logger.warning("Device key could not be unlocked: %s", type(exc).__name__)
         token = secrets.token_hex(32)
         with self._sessions_lock:
-            self._sessions[token] = {
-                "username": username,
-                "created": time.time(),
-            }
+            self._sessions[token] = session
         return token
 
     def validate_token(self, token: Optional[str]) -> bool:
@@ -608,6 +631,7 @@ class AuthManager:
             "username": username,
             "display_name": self.get_display_name(username) if username else None,
             "is_admin": self.is_admin(username) if username else False,
+            "is_main_admin": self.is_main_admin(username),
         }
         if authenticated:
             result["privileges"] = self.get_privileges(username)

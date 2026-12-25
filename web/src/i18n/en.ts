@@ -1032,7 +1032,9 @@ const en = {
   },
   admin: {
     device: {
-      adminPassword: 'Talos primary admin password', personal: 'File system', account: 'Device account',
+      openSecure: 'Open device management over HTTPS',
+      keyError: 'The device key could not be loaded at Talos sign-in. Check the key and device configuration.',
+      personal: 'File system', account: 'Device account',
       edit: 'Edit', save: 'Save', cancel: 'Cancel', share: 'Shared files',
       changed: 'File changed since opening. Reopen it before editing.',
       textOnly: 'The editor supports UTF-8 text files up to 1 MiB.',
@@ -1044,9 +1046,9 @@ const en = {
       disabled: 'No device folders configured. Set up SFTP on the device to enable access.',
       failed: 'Access failed. Check your session, connection and permissions.',
       conflict: 'Operation rejected. Files cannot be overwritten and only empty folders can be deleted.',
-      password: 'Device account SSH password', connect: 'Sign in', disconnect: 'Disconnect',
+      connect: 'Connect', disconnect: 'Disconnect',
       hint: 'The session ends when you leave this view or after 10 minutes of inactivity.',
-      ended: 'Disconnected.', denied: 'Sign-in failed. Check HTTPS, credentials and device connectivity.',
+      ended: 'Disconnected.', denied: 'Could not connect to the device.',
     },
     title: 'Administration',
     open: 'Open administration',

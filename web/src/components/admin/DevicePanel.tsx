@@ -8,7 +8,7 @@ const button = 'inline-flex items-center gap-2 rounded-lg border border-border p
 const icon = 'rounded-md p-2 hover:bg-accent disabled:opacity-50';
 type Entry = { name: string; kind: 'file' | 'dir' | 'other'; size: number; modified: number };
 type Listing = { entries: Entry[]; free: number | null; total: number | null };
-type Status = { files: boolean; shell: boolean; account?: string; talosLogin?: boolean };
+type Status = { files: boolean; shell: boolean; account?: string; origin?: string; ready?: boolean };
 
 function bytes(n: number) {
   const scale = Math.min(4, Math.floor(Math.log2(Math.max(1, n)) / 10));
@@ -36,9 +36,12 @@ export function DevicePanel() {
   }, []);
 
   if (!status) return <p className="px-8">{error ? t('admin.device.failed') : '…'}</p>;
-  const passwordLabel = t(status.talosLogin ? 'admin.device.adminPassword' : 'admin.device.password');
+
   const tabs = [...(status.shell ? ['personal', 'shell'] : []), ...(status.files ? ['share'] : [])];
   const current = tabs.includes(tab) ? tab : tabs[0];
+  const personal = current === 'personal' || current === 'shell';
+  const wrongOrigin = personal && status.origin !== location.origin;
+  const ready = personal && !wrongOrigin && status.ready;
   return <section className="space-y-4 px-4 pb-8 text-sm sm:px-10">
     {!current && <p>{t('admin.device.locked')}</p>}
     {tabs.length > 1 && <div className="flex flex-wrap gap-2">
@@ -46,32 +49,37 @@ export function DevicePanel() {
         aria-pressed={current === key} onClick={() => setTab(key)}>{t('admin.device.' + key)}</button>)}
     </div>}
     {status.account && current !== 'share' && <p>{t('admin.device.account')} · <strong>{status.account}</strong></p>}
-    {current === 'shell' && <Suspense fallback="…"><Terminal passwordLabel={passwordLabel} /></Suspense>}
-    {current === 'personal' && <PersonalFiles passwordLabel={passwordLabel} />}
+    {wrongOrigin && status.origin?.startsWith('https://') &&
+      <a className="underline" href={status.origin + '/#/admin/device'}>{t('admin.device.openSecure')}</a>}
+    {personal && !wrongOrigin && !status.ready && <p role="alert">{t('admin.device.keyError')}</p>}
+    {ready && current === 'shell' && <Suspense fallback="…"><Terminal /></Suspense>}
+    {ready && current === 'personal' && <PersonalFiles />}
     {current === 'share' && <FileBrowser home="/" />}
   </section>;
 }
 
-function PersonalFiles({ passwordLabel }: { passwordLabel: string }) {
+function PersonalFiles() {
   const { t } = useTranslation();
   const socket = useRef<WebSocket | null>(null);
   const [session, setSession] = useState<{ token: string; home: string }>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => () => {
-    const ws = socket.current;
-    socket.current = null;
-    ws?.close();
+  useEffect(() => {
+    connect();
+    return () => {
+      const ws = socket.current;
+      socket.current = null;
+      ws?.close();
+    };
   }, []);
 
-  function login(password: string) {
+  function connect() {
     if (location.protocol !== 'https:') return setMessage('denied');
     setBusy(true);
     setMessage('');
     const ws = new WebSocket('wss://' + location.host + base + '/sftp');
     socket.current = ws;
     let ready = false;
-    ws.onopen = () => { ws.send(password); password = ''; };
     ws.onmessage = event => {
       if (socket.current !== ws) return;
       ready = true;
@@ -93,16 +101,9 @@ function PersonalFiles({ passwordLabel }: { passwordLabel: string }) {
     {session ? <>
       <button className={button} onClick={() => socket.current?.close()}>{t('admin.device.disconnect')}</button>
       <FileBrowser {...session} />
-    </> : <form className="flex flex-wrap gap-2" onSubmit={event => {
-      event.preventDefault();
-      const field = event.currentTarget.elements.namedItem('password') as HTMLInputElement;
-      login(field.value);
-      field.value = '';
-    }}>
-      <input type="password" autoComplete="off" name="password" placeholder={passwordLabel} required
-        className="w-72 rounded-lg border border-border bg-transparent px-3 py-2" />
-      <button className={button} disabled={busy}>{busy ? '…' : t('admin.device.connect')}</button>
-    </form>}
+    </> : <button className={button} disabled={busy} onClick={connect}>
+      {busy ? '…' : t('admin.device.connect')}
+    </button>}
   </>;
 }
 

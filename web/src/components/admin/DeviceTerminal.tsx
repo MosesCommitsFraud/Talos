@@ -4,15 +4,18 @@ import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export default function DeviceTerminal({ passwordLabel }: { passwordLabel: string }) {
+export default function DeviceTerminal() {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const cleanup = useRef<() => void>(() => {});
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState('');
-  useEffect(() => () => cleanup.current(), []);
+  useEffect(() => {
+    connect();
+    return () => cleanup.current();
+  }, []);
 
-  function login(password: string) {
+  function connect() {
     if (location.protocol !== 'https:') return setMessage('denied');
     const socket = new WebSocket('wss://' + location.host + '/api/admin/device/terminal');
     socket.binaryType = 'arraybuffer';
@@ -31,10 +34,6 @@ export default function DeviceTerminal({ passwordLabel }: { passwordLabel: strin
       cleanup.current = () => {};
     }
     cleanup.current = stop;
-    socket.onopen = () => {
-      socket.send(password);
-      password = '';
-    };
     socket.onmessage = ({ data }) => {
       if (data === 'ready' && host.current) {
         ready = true;
@@ -59,16 +58,9 @@ export default function DeviceTerminal({ passwordLabel }: { passwordLabel: strin
       cleanup.current();
       setActive(false);
     }}>{t('admin.device.disconnect')}</button> :
-      <form className="flex flex-wrap gap-2" onSubmit={e => {
-        e.preventDefault();
-        const field = e.currentTarget.elements.namedItem('password') as HTMLInputElement;
-        login(field.value);
-        field.value = '';
-      }}>
-        <input required type="password" name="password" autoComplete="off" placeholder={passwordLabel}
-          className="w-72 rounded-lg border border-border bg-transparent px-3 py-2" />
-        <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground">{t('admin.device.connect')}</button>
-      </form>}
+      <button className="rounded-lg border border-border px-3 py-2" onClick={connect}>
+        {t('admin.device.connect')}
+      </button>}
     <div ref={host} hidden={!active} className="h-[55vh] rounded-xl bg-black p-3" />
   </div>;
 }

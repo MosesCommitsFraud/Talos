@@ -79,6 +79,8 @@ const SEARCH_PAGES = GROUPS.flatMap((g) => g.pages);
 /** Left column of the admin area. Below `md` it keeps only its icons. */
 export function AdminNav() {
   const { t } = useTranslation();
+  const canManageDevice = useAuth()?.is_main_admin === true;
+  const pages = SEARCH_PAGES.filter(p => p !== 'device' || canManageDevice);
   const page = useUi(selectAdminPage);
   const openAdmin = useUi((s) => s.openAdmin);
   const setView = useUi((s) => s.setView);
@@ -95,7 +97,7 @@ export function AdminNav() {
         <ShieldIcon className="hidden size-5 text-primary max-[860px]:block" />
       </div>
       <div className="px-2">
-        <AdminSearch pages={SEARCH_PAGES} icons={ICONS} />
+        <AdminSearch pages={pages} icons={ICONS} />
         <button type="button" onClick={() => setView('chat')} title={t('admin.back')} className={cn(row, 'bg-sidebar-active')}>
           <span className="flex size-5 shrink-0 items-center justify-center"><ArrowLeftIcon /></span>
           <span className="min-w-0 flex-1 truncate text-left max-[860px]:hidden">{t('admin.back')}</span>
@@ -106,7 +108,7 @@ export function AdminNav() {
           <div key={g.id} className="mt-3 first:mt-1">
             <div className="px-2 pb-1 text-xs font-medium text-muted-foreground max-[860px]:hidden">{t(`admin.groups.${g.id}`)}</div>
             <div className="mx-1 mb-1 hidden h-px bg-border max-[860px]:block" />
-            {g.pages.map((p) => (
+            {g.pages.filter(p => pages.includes(p)).map((p) => (
               <button
                 key={p}
                 type="button"
@@ -212,7 +214,9 @@ export function AdminPanelPage({ panel }: { panel: AdminPanel }) {
   const { t } = useTranslation();
   const auth = useAuth();
   const setView = useUi((s) => s.setView);
-  const isAdmin = auth?.is_admin || auth?.auth_enabled === false;
+  const isAdmin = panel === 'device'
+    ? auth?.is_main_admin === true
+    : auth?.is_admin || auth?.auth_enabled === false;
   useEffect(() => {
     if (auth && !isAdmin) setView('chat');
   }, [auth, isAdmin, setView]);

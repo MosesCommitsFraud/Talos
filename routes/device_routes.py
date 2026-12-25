@@ -24,10 +24,7 @@ from fastapi import (
 from fastapi.responses import StreamingResponse
 from starlette.requests import HTTPConnection
 
-from src.rate_limiter import RateLimiter
-
 log = logging.getLogger(__name__)
-attempts = RateLimiter(5, 60)
 router = APIRouter(prefix="/api/admin/device")
 
 
@@ -50,7 +47,7 @@ def cookie(conn):
 def admin(conn: HTTPConnection):
     auth = conn.app.state.auth_manager
     user = auth.get_username_for_token(cookie(conn))
-    if os.getenv("AUTH_ENABLED", "true").lower() != "true" or not user or not auth.is_admin(user):
+    if not auth.is_main_admin(user):
         raise HTTPException(403, "Admin session required")
     return user
 
@@ -59,12 +56,8 @@ def configured():
     return bool(os.getenv("DEVICE_HOST") and os.getenv("DEVICE_ORIGIN", "").startswith("https://"))
 
 
-def shell_allowed(user):
-    return bool(
-        configured()
-        and os.getenv("DEVICE_SHELL_USER")
-        and user == os.getenv("TALOS_ADMIN_USER", "admin").strip().lower()
-    )
+def shell_allowed():
+    return bool(configured() and os.getenv("DEVICE_SHELL_USER") and os.getenv("DEVICE_ADMIN_KEY"))
 
 
 def connect(**kwargs):
@@ -81,15 +74,16 @@ def connect(**kwargs):
 
 
 @router.get("/status")
-def status(response: Response, user=Depends(admin)):
+def status(request: Request, response: Response, user=Depends(admin)):
     response.headers["Cache-Control"] = "no-store"
     result = {
         "files": bool(configured() and os.getenv("DEVICE_FILE_USER")),
-        "shell": shell_allowed(user),
+        "shell": shell_allowed(),
     }
-    if shell_allowed(user):
+    if shell_allowed():
         result["account"] = os.environ["DEVICE_SHELL_USER"]
-        result["talosLogin"] = bool(os.getenv("DEVICE_ADMIN_KEY"))
+        result["ready"] = request.app.state.auth_manager.device_key(cookie(request)) is not None
+        result["origin"] = os.environ["DEVICE_ORIGIN"]
     return result
 
 
@@ -102,7 +96,7 @@ async def files(request: Request, user=Depends(admin)):
         token = (await request.form()).get("session", "")
     if token is not None:
         session = personal_sessions.get(token) if isinstance(token, str) else None
-        if not session or not shell_allowed(user) or session.cookie != cookie(request):
+        if not session or not shell_allowed() or session.cookie != cookie(request):
             raise HTTPException(403, "Device login required")
         session.active += 1
         try:
@@ -313,7 +307,7 @@ async def bridge(ws, process, user):
             await ws.send_bytes(data)
 
     async def watch():
-        while time.monotonic() - last_input < 600 and admin(ws) == user and shell_allowed(user):
+        while time.monotonic() - last_input < 600 and admin(ws) == user and shell_allowed():
             await asyncio.sleep(5)
 
     tasks = [asyncio.create_task(fn()) for fn in (receive, send, watch)]
@@ -336,7 +330,7 @@ async def personal_login(ws, ssh, user):
     try:
         log.info("Device SFTP login by %r", user)
         await ws.send_json({"token": token, "home": home})
-        while not ssh.is_closed() and shell_allowed(user) and admin(ws) == user:
+        while not ssh.is_closed() and shell_allowed() and admin(ws) == user:
             if not session.active and time.monotonic() - session.last_use >= 600:
                 break
             try:
@@ -356,25 +350,18 @@ async def terminal(ws: WebSocket):
     except HTTPException:
         return await ws.close(1008)
     origin = os.getenv("DEVICE_ORIGIN", "")
-    if not shell_allowed(user) or ws.headers.get("origin") != origin or not attempts.check(user):
+    if not shell_allowed() or ws.headers.get("origin") != origin:
+        return await ws.close(1008)
+    key = ws.app.state.auth_manager.device_key(cookie(ws))
+    if key is None:
         return await ws.close(1008)
     await ws.accept()
     try:
-        password = await asyncio.wait_for(ws.receive_text(), 20)
-        if not password or len(password) > 1024 or admin(ws) != user:
-            return await ws.close(1008)
-        if key_path := os.getenv("DEVICE_ADMIN_KEY"):
-            auth = ws.app.state.auth_manager
-            if not await asyncio.to_thread(auth.verify_password, user, password):
-                return await ws.close(1008)
-            # A Talos password reset alone must never grant Unix access.
-            key = await asyncio.to_thread(asyncssh.read_private_key, key_path, passphrase=password)
-            options = {"client_keys": [key], "preferred_auth": "publickey"}
-        else:
-            options = {"password": password, "client_keys": None, "preferred_auth": "password"}
-        del password
         async with connect(
-            username=os.environ["DEVICE_SHELL_USER"], kbdint_auth=False, **options
+            username=os.environ["DEVICE_SHELL_USER"],
+            client_keys=[key],
+            preferred_auth="publickey",
+            kbdint_auth=False,
         ) as ssh:
             if admin(ws) != user:
                 return await ws.close(1008)

@@ -1282,6 +1282,7 @@ export const totpDisable = (password: string) => postJSON('/api/auth/2fa/disable
 
 /* ── Auth: status + login/setup/signup ── */
 export interface AuthStatus {
+  is_main_admin?: boolean;
   configured?: boolean;
   authenticated?: boolean;
   username?: string;

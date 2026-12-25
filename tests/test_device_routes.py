@@ -1,12 +1,11 @@
 """Exercise the browser endpoints against a loopback SSH server, never the host shell."""
 
-from types import SimpleNamespace
-
 import asyncssh
 import pytest
 from fastapi import FastAPI, WebSocketDisconnect
 from fastapi.testclient import TestClient
 
+from core.auth import AuthManager
 from routes import device_routes as device
 
 BASE = "/api/admin/device"
@@ -30,12 +29,6 @@ def client(tmp_path, monkeypatch):
         def validate_public_key(self, username, offered):
             return username in ("files", "operator") and offered == key.convert_to_public()
 
-        def password_auth_supported(self):
-            return True
-
-        def validate_password(self, username, password):
-            return username == "operator" and password == "test-only"
-
     async def echo(process):
         while True:
             try:
@@ -58,12 +51,9 @@ def client(tmp_path, monkeypatch):
 
     app = FastAPI()
     app.include_router(device.router)
-    app.state.auth_manager = SimpleNamespace(
-        get_username_for_token=lambda token: token,
-        verify_password=lambda user, password: user == "owner" and password == "talos-test",
-        is_admin=lambda user: user in ("owner", "secondary"),
-    )
-    monkeypatch.setattr(device, "attempts", device.RateLimiter(5, 60))
+    auth = app.state.auth_manager = AuthManager(str(tmp_path / "auth.json"))
+    assert auth.setup("owner", "talos-test")
+    assert auth.create_user("secondary", "other-admin", is_admin=True)
     with TestClient(app, headers={"origin": ORIGIN}) as browser:
         server = browser.portal.call(listen)
         port = server.get_port()
@@ -76,12 +66,14 @@ def client(tmp_path, monkeypatch):
             DEVICE_FILE_KEY=str(tmp_path / "key"),
             DEVICE_FILE_USER="files",
             DEVICE_SHELL_USER="operator",
+            DEVICE_ADMIN_KEY=str(tmp_path / "admin-key"),
             TALOS_ADMIN_USER="owner",
             AUTH_ENABLED="true",
             TALOS_SESSION_COOKIE="session",
         ).items():
             monkeypatch.setenv(name, value)
-        browser.cookies.set("session", "owner")
+        app.state.owner = auth.create_session("owner", "talos-test")
+        browser.cookies.set("session", app.state.owner)
         try:
             yield browser
         finally:
@@ -94,11 +86,20 @@ def test_permissions(client, monkeypatch):
     assert client.get(BASE + "/files").status_code == 403
     client.cookies.set("session", "member")
     assert client.get(BASE + "/status").status_code == 403
-    client.cookies.set("session", "secondary")
-    assert client.get(BASE + "/status").json() == {"files": True, "shell": False}
+    client.cookies.set(
+        "session", client.app.state.auth_manager.create_session("secondary", "other-admin")
+    )
+    auth = client.app.state.auth_manager
+    assert auth.status(client.app.state.owner)["is_main_admin"]
+    assert not auth.status(client.cookies["session"])["is_main_admin"]
+    assert client.get(BASE + "/status").status_code == 403
+    assert client.get(BASE + "/files").status_code == 403
+    assert client.put(BASE + "/files?path=/new", content=b"x").status_code == 403
+    with pytest.raises(WebSocketDisconnect), client.websocket_connect(BASE + "/sftp"):
+        pass
     with pytest.raises(WebSocketDisconnect), client.websocket_connect(BASE + "/terminal"):
         pass
-    client.cookies.set("session", "owner")
+    client.cookies.set("session", client.app.state.owner)
     client.headers["origin"] = "https://elsewhere.example"
     assert client.delete(BASE + "/files?path=/x").status_code == 403
     with pytest.raises(WebSocketDisconnect), client.websocket_connect(BASE + "/terminal"):
@@ -127,21 +128,28 @@ def test_transfer(client, tmp_path):
 
 def test_revocation(client):
     with client.websocket_connect(BASE + "/terminal") as ws:
-        ws.send_text("test-only")
         assert ws.receive_text() == "ready"
-        client.app.state.auth_manager.is_admin = lambda user: False
+        client.app.state.auth_manager.revoke_token(client.app.state.owner)
+        assert client.app.state.auth_manager.device_key(client.app.state.owner) is None
         ws.send_json({"data": "ping"})
         with pytest.raises(WebSocketDisconnect):
             ws.receive_bytes()
 
 
+def test_key_unavailable_after_reset(client):
+    auth = client.app.state.auth_manager
+    assert auth.admin_set_password("owner", "reset-password")
+    token = auth.create_session("owner", "reset-password")
+    assert token and auth.device_key(token) is None
+    client.cookies.set("session", token)
+    assert not client.get(BASE + "/status").json()["ready"]
+    with pytest.raises(WebSocketDisconnect), client.websocket_connect(BASE + "/terminal"):
+        pass
+
+
 def test_terminal(client):
+    assert client.get(BASE + "/status").json()["ready"]
     with client.websocket_connect(BASE + "/terminal") as ws:
-        ws.send_text("incorrect")
-        with pytest.raises(WebSocketDisconnect):
-            ws.receive_text()
-    with client.websocket_connect(BASE + "/terminal") as ws:
-        ws.send_text("test-only")
         assert ws.receive_text() == "ready"
         ws.send_json({"cols": 90, "rows": 24})
         ws.send_json({"data": "ping"})
@@ -152,13 +160,7 @@ def test_personal_files(client, monkeypatch, tmp_path):
     monkeypatch.setenv("DEVICE_ADMIN_KEY", str(tmp_path / "admin-key"))
     monkeypatch.delenv("DEVICE_FILE_USER")
     assert client.get(BASE + "/files").status_code == 503
-    for route in ["/terminal", "/sftp"]:
-        with client.websocket_connect(BASE + route) as ws:
-            ws.send_text("test-only")
-            with pytest.raises(WebSocketDisconnect):
-                ws.receive_text()
     with client.websocket_connect(BASE + "/sftp") as ws:
-        ws.send_text("talos-test")
         session = ws.receive_json()
         headers = {"x-device-session": session["token"]}
         path = "?path=/sample.txt"
@@ -176,13 +178,14 @@ def test_personal_files(client, monkeypatch, tmp_path):
             client.post(BASE + "/download" + path, data={"session": session["token"]}).content
             == b"new"
         )
-        client.cookies.set("session", "secondary")
+        client.cookies.set(
+            "session", client.app.state.auth_manager.create_session("secondary", "other-admin")
+        )
         assert client.get(BASE + "/files", headers=headers).status_code == 403
-        client.cookies.set("session", "owner")
+        client.cookies.set("session", client.app.state.owner)
         assert client.delete(BASE + "/files" + path, headers=headers).is_success
     assert client.get(BASE + "/files", headers=headers).status_code == 403
     with client.websocket_connect(BASE + "/terminal") as ws:
-        ws.send_text("talos-test")
         assert ws.receive_text() == "ready"
         ws.send_json({"data": "ping"})
         assert ws.receive_bytes() == b"ping"
