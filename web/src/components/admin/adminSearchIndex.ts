@@ -170,6 +170,12 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
     ],
   },
 
+  /* ── Plugins (settings/PluginsPanel.tsx) ── */
+  {
+    page: 'plugins',
+    cards: [{ title: 'settings.plugins.addTitle', hint: 'settings.plugins.addHint' }],
+  },
+
   /* ── Sandboxes (settings/SandboxesPanel.tsx) ── */
   {
     page: 'sandboxes',

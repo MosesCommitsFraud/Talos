@@ -1,6 +1,7 @@
 import {
   ActivityIcon,
   ArrowLeftIcon,
+  BlocksIcon,
   BotIcon,
   BrainIcon,
   DatabaseIcon,
@@ -34,6 +35,7 @@ import {
   WebPanel,
 } from '../SettingsDialog';
 import { McpServersPanel } from '../settings/McpServersPanel';
+import { PluginsPanel } from '../settings/PluginsPanel';
 import { SandboxesPanel } from '../settings/SandboxesPanel';
 import { SkillsAdminPage } from '../pages/CustomizeWorkspace';
 import { Segmented } from '../ui/segmented';
@@ -47,7 +49,7 @@ import { AdminSearch } from './AdminSearch';
 
 const GROUPS: Array<{ id: string; pages: AdminPageId[] }> = [
   { id: 'ai', pages: ['models', 'ai', 'modeltest', 'monitoring'] },
-  { id: 'tools', pages: ['tools', 'skills', 'web', 'integrations', 'mcpServers', 'sandboxes'] },
+  { id: 'tools', pages: ['tools', 'skills', 'web', 'integrations', 'mcpServers', 'plugins', 'sandboxes'] },
   { id: 'knowledge', pages: ['rag', 'memories'] },
   { id: 'access', pages: ['assistants', 'mcp'] },
   { id: 'operations', pages: ['users', 'tickets', 'device', 'system'] },
@@ -63,6 +65,7 @@ const ICONS: Record<AdminPageId, React.ReactNode> = {
   web: <GlobeIcon />,
   integrations: <Link2Icon />,
   mcpServers: <PlugZapIcon />,
+  plugins: <BlocksIcon />,
   sandboxes: <HardDriveIcon />,
   rag: <DatabaseIcon />,
   memories: <BrainIcon />,
@@ -76,11 +79,14 @@ const ICONS: Record<AdminPageId, React.ReactNode> = {
 
 const SEARCH_PAGES = GROUPS.flatMap((g) => g.pages);
 
+/** Pages for the primary admin only: they reach the machine Talos runs on. */
+const MAIN_ADMIN_PAGES: readonly AdminPageId[] = ['device', 'plugins'];
+
 /** Left column of the admin area. Below `md` it keeps only its icons. */
 export function AdminNav() {
   const { t } = useTranslation();
-  const canManageDevice = useAuth()?.is_main_admin === true;
-  const pages = SEARCH_PAGES.filter(p => p !== 'device' || canManageDevice);
+  const isMainAdmin = useAuth()?.is_main_admin === true;
+  const pages = SEARCH_PAGES.filter(p => isMainAdmin || !MAIN_ADMIN_PAGES.includes(p));
   const page = useUi(selectAdminPage);
   const openAdmin = useUi((s) => s.openAdmin);
   const setView = useUi((s) => s.setView);
@@ -214,7 +220,7 @@ export function AdminPanelPage({ panel }: { panel: AdminPanel }) {
   const { t } = useTranslation();
   const auth = useAuth();
   const setView = useUi((s) => s.setView);
-  const isAdmin = panel === 'device'
+  const isAdmin = MAIN_ADMIN_PAGES.includes(panel)
     ? auth?.is_main_admin === true
     : auth?.is_admin || auth?.auth_enabled === false;
   useEffect(() => {
@@ -233,6 +239,7 @@ export function AdminPanelPage({ panel }: { panel: AdminPanel }) {
           {panel === 'integrations' && <IntegrationsPanel onClose={() => undefined} />}
           {panel === 'web' && <WebPanel />}
           {panel === 'mcpServers' && <McpServersPanel />}
+          {panel === 'plugins' && <PluginsPanel />}
           {panel === 'tools' && <ToolsPanel />}
           {panel === 'sandboxes' && <SandboxesPanel />}
           {panel === 'device' && <DevicePanel />}

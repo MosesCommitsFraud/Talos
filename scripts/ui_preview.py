@@ -3417,6 +3417,56 @@ _RAG_JOBS = [
 ]
 
 
+# Administration → Plugins
+_PIXEL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+_PLUGIN = {
+    "added": False,
+    "name": "mindpalace-gateway",
+    "title": "Mindpalace Gateway",
+    "version": "0.1.0",
+    "description": "Encrypted sync and access to your own AI for Mindpalace devices",
+    "url": "https://github.com/MosesCommitsFraud/mindpalace",
+    "branch": "",
+    "commit": "0590010000000000000000000000000000000000",
+    "image": "ghcr.io/mosescommitsfraud/mindpalace-gateway:0.1.0",
+    "endpoint": "m1",
+    "takes_model_server": True,
+    "state": "running",
+    "log": "",
+    "variables": [
+        {"name": n, "secret": n.endswith("KEY"), "set": False, "value": "", "preset": ""}
+        for n in ("AI_BASE_URL", "AI_MODEL", "AI_API_KEY", "AI_SCHEMA_IN_PROMPT", "RELAY_URL")
+    ],
+}
+_PLUGIN_TOOLS = [
+    {
+        "name": name,
+        "title": "",
+        "description": text,
+        "read_only": name in ("gateway_status", "list_devices"),
+        "destructive": name == "revoke_device",
+        "inputs": [{"name": "device", "description": "Id", "required": True}]
+        if name == "revoke_device"
+        else [],
+    }
+    for name, text in (
+        ("gateway_status", "Shows whether the gateway is running."),
+        ("list_devices", "Lists the paired devices."),
+        ("create_invitation", "Creates a code for the first device of a person."),
+        ("revoke_device", "Removes a device from the gateway."),
+    )
+]
+
+
+def _plugins():
+    return {
+        "available": True,
+        "problem": "",
+        "plugins": [_PLUGIN] if _PLUGIN["added"] else [],
+        "model_servers": [{"id": "m1", "name": "Local vLLM"}],
+    }
+
+
 class PreviewHandler(BaseHTTPRequestHandler):
     server_version = "TalosUIPreview/0.1"
 
@@ -3531,6 +3581,23 @@ class PreviewHandler(BaseHTTPRequestHandler):
         status, payload = _mock_modeltest.handle(method, parsed.path, parse_qs(parsed.query), data)
         self._send_json(payload, status)
         return True
+
+    def _plugin_post(self, path):
+        tail = path[len("/api/admin/plugins") :]
+        if tail == "/look":
+            offer = {k: _PLUGIN[k] for k in ("name", "title", "version", "description", "image")}
+            found = {"url": _PLUGIN["url"], "branch": "", "commit": _PLUGIN["commit"]}
+            self._send_json({**found, "plugins": [{**offer, "problem": ""}]})
+            return
+        if "/tools/" in tail:
+            content = [{"type": "text", "text": "Scan or paste this code.\n\nMP1-PREVIEW-CODE"}]
+            if tail.endswith("create_invitation"):
+                content.append({"type": "image", "mime": "image/png", "data": _PIXEL_PNG})
+            self._send_json({"content": content, "error": False})
+            return
+        _PLUGIN["state"] = "exited" if tail.endswith("/stop") else "running"
+        _PLUGIN["added"] = True
+        self._send_json(_plugins())
 
     def do_OPTIONS(self):
         self._send(204, b"")
@@ -3662,6 +3729,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     "authenticated": True,
                     "username": "preview",
                     "is_admin": True,
+                    "is_main_admin": True,
                     "signup_enabled": False,
                     "auth_enabled": False,
                 }
@@ -4219,6 +4287,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if tail in ("download", "zip"):
                 self._send(200, b"preview file contents\n")
                 return
+        if path == "/api/admin/plugins":
+            self._send_json(_plugins())
+            return
+        if path == "/api/admin/plugins/mindpalace-gateway/tools":
+            self._send_json(_PLUGIN_TOOLS)
+            return
         if path == "/api/mcp/presets":
             added = any(s["id"] == "autots" for s in _MCP_SERVERS)
             self._send_json([{"id": "autots", "name": "AutoTS", "available": True, "added": added}])
@@ -4448,6 +4522,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
             _MCP_SERVERS.append(srv)
             st = _mcp_status(srv)
             self._send_json({**st, "connected": st["status"] == "connected"})
+            return
+        if path.startswith("/api/admin/plugins"):
+            self._plugin_post(path)
             return
         if path == "/api/mcp/presets/autots":
             srv = {

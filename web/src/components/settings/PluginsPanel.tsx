@@ -1,0 +1,296 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CopyIcon } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Page, Row, Section } from '../SettingsDialog';
+import { Button } from '../ui/button';
+import { Field, FormGrid, Input } from '../ui/misc';
+import { Select } from '../ui/select';
+
+type Variable = { name: string; secret: boolean; set: boolean; value: string; preset: string };
+type Plugin = {
+  name: string;
+  title: string;
+  version: string;
+  description: string;
+  url: string;
+  branch: string;
+  commit: string;
+  image: string;
+  endpoint: string;
+  takes_model_server: boolean;
+  variables: Variable[];
+  state: string;
+  log: string;
+};
+type Overview = { available: boolean; problem: string; plugins: Plugin[]; model_servers: Array<{ id: string; name: string }> };
+type Offer = { name: string; title: string; version: string; description: string; image: string; problem: string };
+type Found = { url: string; branch: string; commit: string; plugins: Offer[] };
+type Tool = {
+  name: string;
+  title: string;
+  description: string;
+  read_only: boolean;
+  destructive: boolean;
+  inputs: Array<{ name: string; description: string; required: boolean }>;
+};
+type Answer = { error: boolean; content: Array<{ type: 'text'; text: string } | { type: 'image'; mime: string; data: string }> };
+
+async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`/api/admin/plugins${path}`, {
+    method,
+    cache: 'no-store',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => null);
+    throw new Error(typeof e?.detail === 'string' ? e.detail : `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+const KEY = ['admin-plugins'];
+const at = (name: string) => `/${encodeURIComponent(name)}`;
+
+function Trouble({ error }: { error: unknown }) {
+  if (!error) return null;
+  return <p role="alert" className="py-2 text-xs break-words text-destructive-foreground">{(error as Error).message}</p>;
+}
+
+/** Administration → Plugins: services from a Git repository that run in a
+ *  container of their own, and the operator's tools they bring. */
+export function PluginsPanel() {
+  const { t } = useTranslation();
+  const { data, error, isLoading } = useQuery({
+    queryKey: KEY,
+    queryFn: () => request<Overview>(''),
+    refetchInterval: 10_000,
+  });
+  if (isLoading) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (!data) return <Page><Trouble error={error} /></Page>;
+  if (!data.available) return <Page><p className="text-sm text-muted-foreground">{t('settings.plugins.unavailable')}</p></Page>;
+  return (
+    <Page>
+      {data.problem && <Trouble error={new Error(data.problem)} />}
+      {data.plugins.map((p) => <Installed key={p.name} plugin={p} servers={data.model_servers} />)}
+      <Add installed={data.plugins} />
+    </Page>
+  );
+}
+
+function useChange(onDone?: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ path, method = 'POST', body }: { path: string; method?: string; body?: unknown }) =>
+      request<Overview>(path, method, body),
+    onSuccess: (d) => {
+      client.setQueryData(KEY, d);
+      onDone?.();
+    },
+    // An installation is saved even when the start fails: show it.
+    onError: () => void client.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+function Installed({ plugin: p, servers }: { plugin: Plugin; servers: Overview['model_servers'] }) {
+  const { t } = useTranslation();
+  const change = useChange();
+  const path = at(p.name);
+  const running = p.state === 'running';
+  return (
+    <Section title={`${p.title} ${p.version}`} hint={p.description}>
+      <Row
+        label={t(`settings.plugins.state_${p.state}`, { defaultValue: p.state })}
+        // a zero-width space per slash lets a long address wrap
+        hint={`${p.url.replace(/^https:\/\//, '').replaceAll('/', '/\u200b')}${p.branch ? ` · ${p.branch}` : ''} · ${p.commit.slice(0, 8)}`}
+      >
+        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ path: `${path}/${running ? 'stop' : 'start'}` })}>
+          {t(`settings.plugins.${running ? 'stop' : 'start'}`)}
+        </Button>
+        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ path: `${path}/update` })}>
+          {t('settings.plugins.update')}
+        </Button>
+        <Button
+          size="sm"
+          variant="destructive-outline"
+          disabled={change.isPending}
+          onClick={() => window.confirm(t('settings.plugins.confirmRemove', { name: p.title })) && change.mutate({ path, method: 'DELETE' })}
+        >
+          {t('settings.plugins.remove')}
+        </Button>
+      </Row>
+      {change.isPending && <p className="py-2 text-xs text-muted-foreground">{t('settings.plugins.working')}</p>}
+      <Trouble error={change.error} />
+      {!running && p.log && <pre className="mb-3 max-h-48 overflow-auto rounded-lg bg-muted p-2 text-xs whitespace-pre-wrap">{p.log}</pre>}
+      <PluginSettings key={p.commit} plugin={p} servers={servers} />
+      {running && <Tools name={p.name} />}
+    </Section>
+  );
+}
+
+function PluginSettings({ plugin: p, servers }: { plugin: Plugin; servers: Overview['model_servers'] }) {
+  const { t } = useTranslation();
+  // Only what was touched: a stored secret is never shown, so it can't be sent back.
+  const [env, setEnv] = useState<Record<string, string>>({});
+  const [endpoint, setEndpoint] = useState<string>();
+  const change = useChange(() => {
+    setEnv({});
+    setEndpoint(undefined);
+  });
+  const chosen = endpoint ?? p.endpoint;
+  const fromServer = (name: string) => !!chosen && (name === 'AI_BASE_URL' || name === 'AI_API_KEY');
+  const dirty = Object.keys(env).length > 0 || endpoint !== undefined;
+  if (p.variables.length === 0) return null;
+  return (
+    <div className="border-t border-border/60 py-3">
+      <FormGrid>
+        {p.takes_model_server && (
+          <Field label={t('settings.plugins.modelServer')} hint={t('settings.plugins.modelServerHint')} className="@lg/form:col-span-2">
+            <Select
+              aria-label={t('settings.plugins.modelServer')}
+              value={chosen}
+              onChange={setEndpoint}
+              options={[{ value: '', label: t('settings.plugins.noModelServer') }, ...servers.map((s) => ({ value: s.id, label: s.name }))]}
+            />
+          </Field>
+        )}
+        {p.variables.map((v) => (
+          <Field key={v.name} label={v.name}>
+            <Input
+              type={v.secret ? 'password' : 'text'}
+              autoComplete="off"
+              value={env[v.name] ?? v.value}
+              placeholder={v.set && v.secret ? t('settings.plugins.secretSet') : fromServer(v.name) ? t('settings.plugins.fromServer') : v.preset}
+              onChange={(e) => setEnv({ ...env, [v.name]: e.target.value })}
+            />
+          </Field>
+        ))}
+      </FormGrid>
+      <Trouble error={change.error} />
+      {dirty && (
+        <Button
+          size="sm"
+          className="mt-3"
+          disabled={change.isPending}
+          onClick={() => change.mutate({ path: at(p.name), method: 'PATCH', body: { env, endpoint: endpoint ?? null } })}
+        >
+          {t('settings.plugins.save')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Tools({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const { data, error } = useQuery({ queryKey: [...KEY, name, 'tools'], queryFn: () => request<Tool[]>(`${at(name)}/tools`), retry: 1 });
+  return (
+    <>
+      <Trouble error={error} />
+      {data?.map((tool) => <ToolRow key={tool.name} plugin={name} tool={tool} />)}
+      {data && <p className="border-t border-border/60 py-3 text-xs text-muted-foreground">{t('settings.plugins.toolsHint')}</p>}
+    </>
+  );
+}
+
+function ToolRow({ plugin, tool }: { plugin: string; tool: Tool }) {
+  const { t } = useTranslation();
+  const [args, setArgs] = useState<Record<string, string>>({});
+  const run = useMutation({
+    // The answer may be an invitation: it goes when the page is left.
+    gcTime: 0,
+    mutationFn: () => {
+      const given = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== ''));
+      return request<Answer>(`${at(plugin)}/tools/${encodeURIComponent(tool.name)}`, 'POST', { arguments: given });
+    },
+  });
+  const label = tool.title || tool.name;
+  return (
+    <div className="border-t border-border/60">
+      <Row label={label} hint={tool.description}>
+        {tool.inputs.map((i) => (
+          <Input
+            key={i.name}
+            className="w-40"
+            aria-label={i.name}
+            placeholder={i.name}
+            title={i.description}
+            value={args[i.name] ?? ''}
+            onChange={(e) => setArgs({ ...args, [i.name]: e.target.value })}
+          />
+        ))}
+        <Button
+          size="sm"
+          variant={tool.destructive ? 'destructive-outline' : 'outline'}
+          disabled={run.isPending || tool.inputs.some((i) => i.required && !args[i.name])}
+          onClick={() => (!tool.destructive || window.confirm(t('settings.plugins.confirmTool', { name: label }))) && run.mutate()}
+        >
+          {t('settings.plugins.run')}
+        </Button>
+      </Row>
+      <Trouble error={run.error} />
+      {run.data && (
+        <div className="mb-3 space-y-2 rounded-lg bg-muted p-3">
+          {run.data.content.map((c, n) => c.type === 'image'
+            ? <img key={n} src={`data:${c.mime};base64,${c.data}`} alt={label} className="w-full max-w-sm rounded bg-white [image-rendering:pixelated]" />
+            : (
+              <div key={n} className="flex items-start gap-2">
+                <pre className={`min-w-0 flex-1 text-xs break-all whitespace-pre-wrap ${run.data.error ? 'text-destructive-foreground' : ''}`}>{c.text}</pre>
+                <Button size="icon-sm" variant="ghost-muted" aria-label={t('settings.plugins.copy')} title={t('settings.plugins.copy')} onClick={() => void navigator.clipboard?.writeText(lastBlock(c.text))}>
+                  <CopyIcon />
+                </Button>
+              </div>
+            ))}
+          <Button size="sm" variant="ghost-muted" onClick={() => run.reset()}>{t('settings.plugins.hide')}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A code comes after its explanation, set off by a blank line: copy just that. */
+const lastBlock = (text: string) => text.trim().split(/\n\s*\n/).pop() ?? text;
+
+function Add({ installed }: { installed: Plugin[] }) {
+  const { t } = useTranslation();
+  const [url, setUrl] = useState('');
+  const [branch, setBranch] = useState('');
+  const look = useMutation({ mutationFn: () => request<Found>('/look', 'POST', { url, branch }) });
+  const install = useChange(() => look.reset());
+  const found = look.data;
+  return (
+    <Section title={t('settings.plugins.addTitle')} hint={t('settings.plugins.addHint')}>
+      <div className="py-3">
+        <FormGrid>
+          <Field label={t('settings.plugins.url')} hint={t('settings.plugins.urlHint')}>
+            <Input value={url} placeholder="https://github.com/…" onChange={(e) => setUrl(e.target.value)} />
+          </Field>
+          <Field label={t('settings.plugins.branch')} hint={t('settings.plugins.branchHint')}>
+            <Input value={branch} onChange={(e) => setBranch(e.target.value)} />
+          </Field>
+        </FormGrid>
+        <Button size="sm" className="mt-3" disabled={!url.trim() || look.isPending} onClick={() => look.mutate()}>
+          {look.isPending ? t('common.loading') : t('settings.plugins.look')}
+        </Button>
+        <Trouble error={look.error} />
+      </div>
+      {found?.plugins.length === 0 && <p className="border-t border-border/60 py-3 text-sm text-muted-foreground">{t('settings.plugins.none')}</p>}
+      {found?.plugins.map((p) => (
+        <Row key={p.name} label={`${p.title} ${p.version}`} hint={p.problem || `${p.description} · ${p.image}`}>
+          {!p.problem && (
+            <Button
+              size="sm"
+              disabled={install.isPending || installed.some((i) => i.name === p.name)}
+              onClick={() => install.mutate({ path: '', body: { url: found.url, branch: found.branch, name: p.name } })}
+            >
+              {t(installed.some((i) => i.name === p.name) ? 'settings.plugins.installed' : 'settings.plugins.install')}
+            </Button>
+          )}
+        </Row>
+      ))}
+      {install.isPending && <p className="py-2 text-xs text-muted-foreground">{t('settings.plugins.working')}</p>}
+      <Trouble error={install.error} />
+    </Section>
+  );
+}

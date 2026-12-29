@@ -1,0 +1,76 @@
+# Agent plugins
+
+Talos installs services from a Git repository and keeps them running, each in a
+container of its own: **Administration → Plugins** (`#/admin/plugins`), primary
+admin only (`TALOS_ADMIN_USER`).
+
+The packages follow the [Agent Plugins format](https://agent-plugins.org/specification)
+1.1. Talos uses the MCP server of a plugin if `mcp.json` starts it with
+`docker run`. Skills, hooks and other kinds of servers in a plugin are not used.
+
+## Setting it up
+
+1. Add `TALOS_PLUGIN_RUNNER_KEY=<openssl rand -hex 32>` to `.env`. With locally
+   built images also `TALOS_SANDBOX_IMAGE=talos-sandbox:dev`.
+2. Add the overlay to the compose files in use:
+
+    ```sh
+    docker compose -f docker-compose.yml -f docker-compose.plugins.yml up -d
+    ```
+
+3. On the page, enter the repository, choose the plugin and install it.
+4. Choose a model server if the plugin uses one, and enter its variables.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TALOS_PLUGIN_RUNNER_KEY` | required | shared by the app and the runner |
+| `TALOS_PLUGIN_IMAGES` | `ghcr.io/mosescommitsfraud/` | beginnings of the image names that may run, comma-separated |
+| `TALOS_PLUGIN_MEM`, `_CPUS`, `_PIDS` | `512m`, `1`, `256` | limits per container |
+| `TALOS_PLUGIN_PREFIX` | `<project>-plugin` | names of containers, volumes and the network |
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Admin page] --> T[talos-app]
+  T -->|key, own network| R[talos-plugin-runner]
+  R -->|Docker socket| P[Plugin container]
+  P -->|OpenAI-compatible| M[Model server]
+```
+
+- `src/agent_plugins.py` reads the repository and the `docker run` line. It is
+  not executed. Host folders, ports, `--network`, `--privileged` and every other
+  flag except `-i`, `--rm`, `--init`, `-e` and `-v` with a named volume are refused.
+- `sandbox/plugin_runner.py` holds the Docker socket, checks again and starts the
+  container: read-only, without capabilities, on a network apart from Qdrant,
+  Redis and the other services. It has a way out to the internet and the LAN.
+- The container runs all the time (`restart: unless-stopped`), also while Talos
+  restarts. Talos talks MCP to it over its standard input and output.
+- **Tools are only on the admin page, never in the chat.** One of them may hand
+  out access.
+- If the variables include `AI_BASE_URL` and `AI_API_KEY`, a model server from
+  Talos can be chosen for them. Values entered by hand win. A changed model
+  server reaches the plugin when it is stopped and started again.
+- Settings are in `data/agent_plugins.json`, entered values encrypted.
+- Removing a plugin keeps its volume `<prefix>-<plugin>-<volume>`. To delete the
+  data for good: `docker volume rm`.
+- An image that exists on the host is not downloaded, so one built there under
+  the plugin's image name works as well.
+
+## Mindpalace
+
+The gateway for the Mindpalace apps is such a plugin. It stores the encrypted
+notes, lets a person's devices sync, and passes AI requests to the model server.
+It needs outgoing connections only (UDP, and HTTPS to a relay).
+
+1. Repository `https://github.com/MosesCommitsFraud/mindpalace`, plus the branch
+   if the plugin is not on the default one yet. Install **Mindpalace Gateway**.
+2. Choose the model server. Empty `AI_MODEL` uses the first model it names, so a
+   model change needs nothing here.
+3. `RELAY_URL`: empty uses the public iroh relays, an `https://` address one's
+   own, `off` only devices in the same network.
+4. Run `gateway_status`, then `create_invitation`. The first device of a person
+   scans the QR code under *Mehr › Geräte*. It is valid once, for one hour.
+   Further devices are added from a paired one.
+
+To try it from another computer: `gateway try <code>`.
