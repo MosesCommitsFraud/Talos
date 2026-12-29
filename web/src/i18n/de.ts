@@ -300,8 +300,9 @@ const de: typeof en = {
     deepResearchDesc: 'Bericht mit Quellen, dauert Minuten',
     active: 'Aktiv',
     mention: {
-      label: 'Quellen und Dateien',
+      label: 'Quellen, Datenbanken und Dateien',
       sources: 'Quellen',
+      databases: 'Datenbanken',
       files: 'Dateien in diesem Chat',
       knowledge: 'Wissensdatenbank',
       database: 'Datenbank',

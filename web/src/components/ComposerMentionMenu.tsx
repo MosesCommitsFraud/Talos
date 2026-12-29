@@ -9,16 +9,16 @@ import { usePrefs } from '@/state/prefs';
 import { FileTypeIcon } from './FileTypeIcon';
 
 /** One thing "@" can reach: a source to switch on or off for the messages
- *  that follow, or a file of this chat to point the message at. */
+ *  that follow, or a database or file of this chat to point the message at. */
 export interface MentionItem {
   key: string;
-  group: 'sources' | 'files';
+  group: 'sources' | 'databases' | 'files';
   icon: ReactNode;
   title: string;
   desc?: string;
   /** Sources only: switched on right now. */
   active?: boolean;
-  /** Files: the text that replaces the "@…" being typed. */
+  /** Databases and files: the text that replaces the "@…" being typed. */
   insert?: string;
   /** Sources: flips the switch; the "@…" is then removed from the text. */
   run?: () => void;
@@ -34,7 +34,7 @@ export function mentionQuery(text: string): string | null {
 
 /** The text cut into plain runs and references, for the composer to tint the
  *  references. A reference is "@" plus the name of one of the chat's files
- *  (which may contain spaces), or the "@…" still being typed at the end. */
+ *  or databases (which may contain spaces), or the "@…" still being typed at the end. */
 export function mentionRuns(text: string, names: string[]): Array<{ text: string; mention: boolean }> {
   const escaped = [...names]
     .filter(Boolean)
@@ -74,7 +74,7 @@ export function mentionStartBefore(text: string, caret: number, names: string[])
 
 /** Everything "@" offers for this chat, narrowed to `query` (null = not
  *  mentioning, so nothing). Sources first — they are few and always the same —
- *  then the chat's files, newest outputs before uploads. */
+ *  then the databases, if there is a choice, then the chat's files, newest outputs before uploads. */
 export function useMentionItems(query: string | null, sessionId: string | null): MentionItem[] {
   const { t } = useTranslation();
   const { data: caps } = useQuery({ queryKey: ['capabilities'], queryFn: fetchCapabilities, staleTime: 60_000 });
@@ -130,6 +130,22 @@ export function useMentionItems(query: string | null, sessionId: string | null):
     active: deepResearch,
     run: () => toggle('deepResearch'),
   });
+
+  // Only the name goes into the text: the server reads from the message which
+  // database is meant (src/sql_target.py), typed by hand or picked here.
+  const databases = caps?.sql ? caps.sql_databases ?? [] : [];
+  if (databases.length > 1) {
+    for (const name of databases) {
+      items.push({
+        key: `sql:${name}`,
+        group: 'databases',
+        icon: <DatabaseIcon />,
+        title: name,
+        insert: `@${name} `,
+        run: () => { if (!useDb) setKnowledge(useRag, true); },
+      });
+    }
+  }
 
   const seen = new Set<string>();
   const file = (name: string, desc: string) => {

@@ -1084,7 +1084,7 @@ export interface RagConfig {
 }
 /** Which knowledge sources are configured — drives the composer's mode control. */
 export const fetchCapabilities = () =>
-  getJSON<{ rag: boolean; sql: boolean; voice: boolean; voice_streaming: boolean }>(
+  getJSON<{ rag: boolean; sql: boolean; sql_databases?: string[]; voice: boolean; voice_streaming: boolean }>(
     '/api/capabilities',
   );
 
@@ -1105,9 +1105,8 @@ export const fetchReasoningEfforts = (endpointId: string, model: string) =>
 
 /** Send a dictation clip to the backend ASR proxy; returns the transcript. */
 export async function transcribeVoice(blob: Blob, signal?: AbortSignal): Promise<string> {
-  const ext = blob.type.includes('ogg') ? 'ogg' : blob.type.includes('mp4') ? 'mp4' : 'webm';
   const fd = new FormData();
-  fd.append('file', blob, `dictation.${ext}`);
+  fd.append('file', blob, 'dictation.wav');
   const res = await fetch('/api/voice/transcribe', {
     method: 'POST',
     body: fd,

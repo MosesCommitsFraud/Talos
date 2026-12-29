@@ -297,8 +297,9 @@ const en = {
     deepResearchDesc: 'Cited report, takes minutes',
     active: 'Active',
     mention: {
-      label: 'Sources and files',
+      label: 'Sources, databases and files',
       sources: 'Sources',
+      databases: 'Databases',
       files: 'Files in this chat',
       knowledge: 'Knowledge base',
       database: 'Database',

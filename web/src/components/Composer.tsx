@@ -244,9 +244,13 @@ export function Composer() {
   // the textarea), so it shows that "@result.csv" is a pointer and not prose.
   const sessionFiles = useSessionFiles(sessionId);
   const mentionNames = useMemo(
-    () => [...sessionFiles.outputs.map((f) => f.name), ...sessionFiles.inputs.map((f) => f.name ?? '')],
+    () => [
+      ...(caps?.sql_databases ?? []),
+      ...sessionFiles.outputs.map((f) => f.name),
+      ...sessionFiles.inputs.map((f) => f.name ?? ''),
+    ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessionFiles.outputs.length, sessionFiles.inputs.length],
+    [caps?.sql_databases, sessionFiles.outputs.length, sessionFiles.inputs.length],
   );
   const runs = useMemo(
     () => (text.includes('@') ? mentionRuns(text, mentionNames) : []),

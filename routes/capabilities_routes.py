@@ -44,6 +44,16 @@ def _sql_configured() -> bool:
         return False
 
 
+def _sql_database_names() -> list[str]:
+    """What "@" suggests in the composer; the server reads the name from the message."""
+    try:
+        from src.tool_implementations import _sql_connections
+
+        return [c["name"] for c in _sql_connections()]
+    except Exception:
+        return []
+
+
 def setup_capabilities_routes():
     router = APIRouter(prefix="/api", tags=["capabilities"])
 
@@ -55,6 +65,7 @@ def setup_capabilities_routes():
         return {
             "rag": _rag_configured(),
             "sql": _sql_configured(),
+            "sql_databases": _sql_database_names(),
             # Live values, not just config: without a transport that works right
             # now the mic is hidden.
             **voice_capabilities(),

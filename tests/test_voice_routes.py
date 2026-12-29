@@ -35,3 +35,18 @@ def test_the_sidecar_steps_in_while_the_server_is_down(setup, monkeypatch):
     assert vr.voice_capabilities() == {"voice": True, "voice_streaming": True}
     setup["sidecar"] = False
     assert vr.voice_capabilities() == {"voice": False, "voice_streaming": False}
+
+
+def test_the_composer_learns_the_database_names(setup, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from routes import capabilities_routes as cr
+
+    conns = [{"name": "ERP", "password": "secret"}, {"name": "CRM"}]
+    monkeypatch.setattr("src.tool_implementations._sql_connections", lambda: conns)
+    monkeypatch.setattr(cr, "get_current_user", lambda request: None)
+    app = FastAPI()
+    app.include_router(cr.setup_capabilities_routes())
+    res = TestClient(app).get("/api/capabilities")
+    assert res.json()["sql_databases"] == ["ERP", "CRM"] and "secret" not in res.text

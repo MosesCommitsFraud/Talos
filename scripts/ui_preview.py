@@ -3892,7 +3892,15 @@ class PreviewHandler(BaseHTTPRequestHandler):
             # Pretend both knowledge sources are configured so the composer
             # renders the full RAG + SQL mode dropdown in the preview, and
             # voice so the mic button shows (streaming needs a real sidecar).
-            self._send_json({"rag": True, "sql": True, "voice": True, "voice_streaming": False})
+            self._send_json(
+                {
+                    "rag": True,
+                    "sql": True,
+                    "sql_databases": ["ERP_Prod", "CRM", "ERP Archiv"],
+                    "voice": True,
+                    "voice_streaming": False,
+                }
+            )
             return
         if path == "/api/admin/memories":
             self._send_json(_memories_overview())
