@@ -7,9 +7,9 @@ export type DictationStatus = 'idle' | 'recording' | 'finalizing';
  *
  *  Two transports behind one interface:
  *
- *  - **batch** (the speech model): the MediaRecorder clip goes to
- *    `/api/voice/transcribe` again and again while recording, and `interim`
- *    shows what it heard so far.
+ *  - **batch** (the speech model): while recording, what was said since the
+ *    last pause goes to `/api/voice/transcribe` again and again, and `interim`
+ *    runs along. The definitive transcript is made from the whole recording.
  *  - **streaming** (`voice_streaming` capability, while no speech server
  *    answers): raw PCM goes to the RealtimeSTT sidecar over
  *    `/api/voice/stream`; `interim` updates word by word.
@@ -20,18 +20,44 @@ export type DictationStatus = 'idle' | 'recording' | 'finalizing';
  */
 
 /** Batch: minimum gap between preview transcription requests. */
-const PREVIEW_INTERVAL_MS = 1500;
+const PREVIEW_INTERVAL_MS = 400;
+/** Batch: after this much speech the next pause closes a section, whose text
+ *  then stands; without a pause the longer limit does. Keeps every preview
+ *  short, so the text does not fall behind in a long dictation. */
+const SECTION_S = 6;
+const SECTION_MAX_S = 15;
+const PAUSE_S = 0.35;
+/** Batch: the new words of a preview appear one by one within this time. */
+const REVEAL_MS = 350;
 /** Streaming: hard cap on waiting for the sidecar's final pass. */
 const FINALIZE_TIMEOUT_MS = 25_000;
 /** Streaming: target sample rate the sidecar expects (PCM16 mono). */
 const TARGET_RATE = 16_000;
 
-function pickMimeType(): string {
-  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-  for (const c of candidates) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c)) return c;
-  }
-  return '';
+/** 16 kHz mono PCM16 as a WAV file. */
+function wavBlob(parts: Int16Array<ArrayBuffer>[]): Blob {
+  const bytes = parts.reduce((n, part) => n + part.byteLength, 0);
+  const head = new DataView(new ArrayBuffer(44));
+  const tag = (at: number, text: string) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  tag(0, 'RIFF');
+  head.setUint32(4, 36 + bytes, true);
+  tag(8, 'WAVEfmt ');
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, TARGET_RATE, true);
+  head.setUint32(28, TARGET_RATE * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  tag(36, 'data');
+  head.setUint32(40, bytes, true);
+  return new Blob([head.buffer, ...parts], { type: 'audio/wav' });
+}
+
+function loudness(part: Int16Array): number {
+  let sum = 0;
+  for (const v of part) sum += v * v;
+  return Math.sqrt(sum / Math.max(1, part.length));
 }
 
 /** AudioWorklet that batches mic samples (~2048 frames) to the main thread.
@@ -81,12 +107,18 @@ export function useDictation(
   const finalizeTimer = useRef<number | null>(null);
 
   // --- batch transport ---
-  const recorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
+  const recording = useRef(false);
+  const chunks = useRef<Int16Array<ArrayBuffer>[]>([]);
+  /** First chunk of the open section, and the text of the closed ones. */
+  const sectionStart = useRef(0);
+  const sections = useRef<string[]>([]);
+  const peak = useRef(0);
+  const quietSamples = useRef(0);
   const previewBusy = useRef(false);
   const lastPreviewAt = useRef(0);
   const previewAbort = useRef<AbortController | null>(null);
-  const finalizeOnStop = useRef(false);
+  const shown = useRef<string[]>([]);
+  const revealTimer = useRef<number | null>(null);
 
   const teardown = useCallback(() => {
     if (finalizeTimer.current) window.clearTimeout(finalizeTimer.current);
@@ -109,10 +141,17 @@ export function useDictation(
     lastInterim.current = '';
     previewAbort.current?.abort();
     previewAbort.current = null;
+    if (revealTimer.current) window.clearInterval(revealTimer.current);
+    revealTimer.current = null;
+    shown.current = [];
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
-    recorder.current = null;
+    recording.current = false;
     chunks.current = [];
+    sectionStart.current = 0;
+    sections.current = [];
+    peak.current = 0;
+    quietSamples.current = 0;
     previewBusy.current = false;
     lastPreviewAt.current = 0;
   }, []);
@@ -137,18 +176,30 @@ export function useDictation(
     [teardown],
   );
 
+  /** Hand the mic over as 16 kHz PCM, a few hundredths of a second at a time. */
+  const capture = useCallback(async (media: MediaStream, onPcm: (pcm: Int16Array<ArrayBuffer>) => void) => {
+    const ctx = new AudioContext();
+    audioCtx.current = ctx;
+    // Chrome can create the context 'suspended' when the user-gesture
+    // activation expired during the mic-permission prompt — a suspended
+    // context pulls no samples and dictation hears only silence.
+    if (ctx.state === 'suspended') await ctx.resume();
+    await ctx.audioWorklet.addModule(WORKLET_URL);
+    const source = ctx.createMediaStreamSource(media);
+    const node = new AudioWorkletNode(ctx, 'pcm-capture');
+    node.port.onmessage = (e: MessageEvent<Float32Array>) => onPcm(toPcm16k(e.data, ctx.sampleRate));
+    source.connect(node);
+    // Worklets need a destination to be pulled; route through zero gain so
+    // the mic is never audible.
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    node.connect(mute).connect(ctx.destination);
+  }, []);
+
   // ---------- streaming path ----------
 
   const startStreaming = useCallback(
     async (media: MediaStream) => {
-      const ctx = new AudioContext();
-      audioCtx.current = ctx;
-      // Chrome can create the context 'suspended' when the user-gesture
-      // activation expired during the mic-permission prompt — a suspended
-      // context pulls no samples and dictation hears only silence.
-      if (ctx.state === 'suspended') await ctx.resume();
-      await ctx.audioWorklet.addModule(WORKLET_URL);
-
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const sock = new WebSocket(`${proto}//${window.location.host}/api/voice/stream`);
       sock.binaryType = 'arraybuffer';
@@ -189,22 +240,12 @@ export function useDictation(
         /* onclose follows and handles it */
       };
 
-      const source = ctx.createMediaStreamSource(media);
-      const node = new AudioWorkletNode(ctx, 'pcm-capture');
-      node.port.onmessage = (e: MessageEvent<Float32Array>) => {
-        if (sock.readyState === WebSocket.OPEN && statusRef.current === 'recording') {
-          sock.send(toPcm16k(e.data, ctx.sampleRate).buffer);
-        }
-      };
-      source.connect(node);
-      // Worklets need a destination to be pulled; route through zero gain so
-      // the mic is never audible.
-      const mute = ctx.createGain();
-      mute.gain.value = 0;
-      node.connect(mute).connect(ctx.destination);
+      await capture(media, (pcm) => {
+        if (sock.readyState === WebSocket.OPEN && statusRef.current === 'recording') sock.send(pcm.buffer);
+      });
       setStatus('recording');
     },
-    [finish],
+    [finish, capture],
   );
 
   const confirmStreaming = useCallback(() => {
@@ -226,74 +267,106 @@ export function useDictation(
 
   // ---------- batch (HTTP polling) path ----------
 
-  const runPreview = useCallback(async (mime: string) => {
-    if (previewBusy.current || !chunks.current.length) return;
-    if (Date.now() - lastPreviewAt.current < PREVIEW_INTERVAL_MS) return;
+  /** Show what a preview heard. Words already on screen stay or are corrected in
+   *  place; the new ones follow one by one, so the text runs along with the
+   *  speech instead of jumping. */
+  const reveal = useCallback((text: string) => {
+    // Each preview closes with a full stop, though the sentence goes on.
+    const words = text.replace(/[.…\s]+$/, '').split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    if (revealTimer.current) window.clearInterval(revealTimer.current);
+    revealTimer.current = null;
+    let count = Math.min(Math.max(shown.current.length, 1), words.length);
+    const show = () => {
+      shown.current = words.slice(0, count);
+      setInterim(shown.current.join(' '));
+    };
+    show();
+    const missing = words.length - count;
+    if (!missing) return;
+    revealTimer.current = window.setInterval(() => {
+      count += 1;
+      show();
+      if (count >= words.length && revealTimer.current) {
+        window.clearInterval(revealTimer.current);
+        revealTimer.current = null;
+      }
+    }, Math.min(80, REVEAL_MS / missing));
+  }, []);
+
+  const runPreview = useCallback(async () => {
+    if (previewBusy.current || Date.now() - lastPreviewAt.current < PREVIEW_INTERVAL_MS) return;
+    const open = chunks.current.slice(sectionStart.current);
+    const seconds = open.reduce((n, part) => n + part.length, 0) / TARGET_RATE;
+    if (!seconds) return;
+    const end = chunks.current.length;
+    const paused = quietSamples.current >= PAUSE_S * TARGET_RATE;
+    const closes = seconds >= SECTION_MAX_S || (seconds >= SECTION_S && paused);
     previewBusy.current = true;
     lastPreviewAt.current = Date.now();
     const ctrl = new AbortController();
     previewAbort.current = ctrl;
     try {
-      // MediaRecorder chunks are only decodable as a whole (the container
-      // header lives in the first chunk), so previews always send everything.
-      const text = await transcribeVoice(new Blob(chunks.current, { type: mime }), ctrl.signal);
+      const text = await transcribeVoice(wavBlob(open), ctrl.signal);
       // A finalize/cancel may have landed while we were waiting — don't revive.
-      if (recorder.current && recorder.current.state === 'recording' && text) setInterim(text);
+      if (!recording.current || ctrl.signal.aborted) return;
+      reveal([...sections.current, text].join(' '));
+      if (closes) {
+        if (text) sections.current.push(text);
+        sectionStart.current = end;
+      }
     } catch {
       // Preview failures are cosmetic; the finalize pass is the one that counts.
     } finally {
-      previewBusy.current = false;
-      if (previewAbort.current === ctrl) previewAbort.current = null;
+      if (previewAbort.current === ctrl) {
+        previewAbort.current = null;
+        previewBusy.current = false;
+      }
     }
-  }, []);
+  }, [reveal]);
 
   const startBatch = useCallback(
-    (media: MediaStream) => {
-      const mime = pickMimeType();
-      const rec = new MediaRecorder(media, mime ? { mimeType: mime } : undefined);
-      recorder.current = rec;
-      chunks.current = [];
-      finalizeOnStop.current = false;
-
-      rec.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.current.push(e.data);
-        if (rec.state === 'recording') void runPreview(rec.mimeType || mime || 'audio/webm');
-      };
-      rec.onstop = () => {
-        const blob = new Blob(chunks.current, { type: rec.mimeType || mime || 'audio/webm' });
-        const finalize = finalizeOnStop.current;
-        teardown();
-        if (!finalize || blob.size === 0) {
-          setStatus('idle');
-          setInterim('');
-          return;
-        }
-        void (async () => {
-          try {
-            const text = await transcribeVoice(blob);
-            if (text) onFinalRef.current(text);
-          } catch {
-            setError('transcribe-failed');
-          } finally {
-            setStatus('idle');
-            setInterim('');
-          }
-        })();
-      };
-      rec.start(1000);
+    async (media: MediaStream) => {
+      await capture(media, (pcm) => {
+        if (!recording.current) return;
+        chunks.current.push(pcm);
+        // Quiet is relative: microphones differ, and so do rooms.
+        const level = loudness(pcm);
+        peak.current = Math.max(peak.current * 0.999, level);
+        quietSamples.current = level < peak.current * 0.1 ? quietSamples.current + pcm.length : 0;
+        void runPreview();
+      });
+      recording.current = true;
       setStatus('recording');
     },
-    [runPreview, teardown],
+    [capture, runPreview],
   );
 
   const confirmBatch = useCallback(() => {
-    const rec = recorder.current;
-    if (!rec || rec.state === 'inactive') return;
-    finalizeOnStop.current = true;
-    previewAbort.current?.abort();
+    if (!recording.current) return;
+    const clip = chunks.current;
+    const heard = shown.current.join(' ');
+    teardown();
+    if (!clip.length) {
+      setStatus('idle');
+      setInterim('');
+      return;
+    }
     setStatus('finalizing');
-    rec.stop();
-  }, []);
+    void (async () => {
+      try {
+        const text = await transcribeVoice(wavBlob(clip));
+        if (text) onFinalRef.current(text);
+      } catch {
+        // What is on screen beats losing the words.
+        if (heard) onFinalRef.current(heard);
+        else setError('transcribe-failed');
+      } finally {
+        setStatus('idle');
+        setInterim('');
+      }
+    })();
+  }, [teardown]);
 
   // ---------- public API ----------
 
@@ -330,7 +403,7 @@ export function useDictation(
     stream.current = media;
     try {
       if (streaming) await startStreaming(media);
-      else startBatch(media);
+      else await startBatch(media);
     } catch {
       teardown();
       setError('transcribe-failed');
@@ -347,12 +420,6 @@ export function useDictation(
   }, [confirmStreaming, confirmBatch]);
 
   const cancel = useCallback(() => {
-    const rec = recorder.current;
-    if (rec && rec.state !== 'inactive') {
-      finalizeOnStop.current = false;
-      rec.stop(); // onstop tears down
-      return;
-    }
     teardown();
     setStatus('idle');
     setInterim('');
