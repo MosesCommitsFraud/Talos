@@ -1,0 +1,48 @@
+# Agent plugins: services from a Git repository that Talos installs and keeps
+# running, each in a container of its own (Administration → Plugins).
+#
+#   docker compose -f docker-compose.yml [-f docker-compose.dev.yml ...] \
+#     -f docker-compose.plugins.yml up -d
+#
+# Needs TALOS_PLUGIN_RUNNER_KEY in .env (a long random string).
+#
+# The plugin runner (sandbox/plugin_runner.py) is the only service here with the
+# Docker socket. It starts only images from TALOS_PLUGIN_IMAGES, without host
+# folders, ports or privileges, and is reachable only from the app.
+# See docs/backend/agent-plugins.md.
+services:
+  talos-app:
+    environment:
+      - TALOS_PLUGIN_RUNNER_URL=http://talos-plugin-runner:7950
+      - TALOS_PLUGIN_RUNNER_KEY=${TALOS_PLUGIN_RUNNER_KEY:?Set TALOS_PLUGIN_RUNNER_KEY in .env}
+    networks:
+      - plugin-runner-net
+    depends_on:
+      talos-plugin-runner:
+        condition: service_started
+
+  talos-plugin-runner:
+    # Part of the sandbox image, which has Python and FastAPI already.
+    image: ${TALOS_SANDBOX_IMAGE:-ghcr.io/mosescommitsfraud/talos-sandbox:latest}
+    entrypoint: ["/usr/bin/tini", "--"]
+    command: ["/opt/talos-sandbox-venv/bin/uvicorn", "plugin_runner:app", "--host", "0.0.0.0", "--port", "7950", "--no-access-log"]
+    environment:
+      - TALOS_PLUGIN_RUNNER_KEY=${TALOS_PLUGIN_RUNNER_KEY:?Set TALOS_PLUGIN_RUNNER_KEY in .env}
+      - TALOS_PLUGIN_IMAGES=${TALOS_PLUGIN_IMAGES:-ghcr.io/mosescommitsfraud/}
+      - TALOS_PLUGIN_PREFIX=${TALOS_PLUGIN_PREFIX:-}
+      - TALOS_PLUGIN_MEM=${TALOS_PLUGIN_MEM:-512m}
+      - TALOS_PLUGIN_CPUS=${TALOS_PLUGIN_CPUS:-1}
+      - TALOS_PLUGIN_PIDS=${TALOS_PLUGIN_PIDS:-256}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+    networks:
+      - plugin-runner-net
+    restart: unless-stopped
+
+networks:
+  plugin-runner-net:
+    internal: true

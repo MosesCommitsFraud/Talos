@@ -164,7 +164,7 @@ jobs:
         # image; a missing file or import would only show when a user starts.
         run: >-
           docker run --rm --entrypoint /opt/talos-sandbox-venv/bin/python -w /srv/talos-sandbox
-          talos-sandbox:ci -c "import manager; print('sandbox manager OK', manager.container_name('anna', 'x'))"
+          talos-sandbox:ci -c "import manager, plugin_runner; print('sandbox manager OK', manager.container_name('anna', 'x'))"
 
       - name: Smoke-test that the dictation stack imports
         if: matrix.image.repo == 'talos-dictation'

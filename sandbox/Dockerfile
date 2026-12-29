@@ -217,6 +217,8 @@ COPY sandboxd.py ./sandboxd.py
 COPY sql_sandbox.py sql_worker.py ./
 # One sandbox container per account (docker-compose.sandbox-per-user.yml)
 COPY manager.py ./manager.py
+# Containers of installed agent plugins (docker-compose.plugins.yml)
+COPY plugin_runner.py ./plugin_runner.py
 COPY entrypoint.sh ./entrypoint.sh
 
 RUN mkdir -p /home/talos /var/lib/talos-sandbox

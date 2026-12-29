@@ -696,6 +696,10 @@ from routes.device_routes import router as device_router
 
 app.include_router(device_router)
 
+from routes.plugin_routes import router as plugin_router
+
+app.include_router(plugin_router)
+
 # Per-user usage analytics + scoped storage management (Admin → Users workspace)
 from routes.admin_usage_routes import setup_admin_usage_routes
 
