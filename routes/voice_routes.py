@@ -1,21 +1,22 @@
 # routes/voice_routes.py
-"""Voice dictation: streaming (preferred) and batch (fallback) paths.
+"""Voice dictation: the speech model first, the streaming sidecar as fallback.
 
-Streaming — ``WS /api/voice/stream`` bridges the browser to the
-``services/dictation`` sidecar (``DICTATION_WS_URL``), which runs RealtimeSTT
-for word-by-word partials. The bridge keeps the sidecar off the public
-surface and enforces Talos session auth during the handshake (the HTTP auth
-middleware does not run for WebSockets, so the cookie is checked here).
-
-Batch — ``POST /api/voice/transcribe`` proxies a MediaRecorder clip to
-``VIDEO_ASR_URL`` (the RAG video-lane endpoint), so voice input still works
-with zero extra services, just without live preview. Both endpoint styles are
-supported, mirroring ``src.rag_vector._transcribe_audio_file``:
+Speech model: ``POST /api/voice/transcribe`` hands a MediaRecorder clip to Talos'
+speech server, the same one that transcribes audio and video for the knowledge
+base (``video_asr_url`` in the RAG settings, or ``VIDEO_ASR_URL``). The client
+sends the clip again every moment while recording, for a preview. Both endpoint
+styles are supported, mirroring ``src.rag_vector._transcribe_audio_file``:
 
   * OpenAI-compatible ``/v1/audio/transcriptions`` (vLLM, whisper.cpp)
   * the Talos ``services/video_asr`` contract (``{"segments": [...]}``)
 
 Either way the client gets back a flat ``{"text": "..."}``.
+
+Sidecar: ``WS /api/voice/stream`` bridges the browser to ``services/dictation``
+(``DICTATION_WS_URL``), which runs RealtimeSTT with a Whisper model of its own.
+It is used while no speech server answers. The bridge keeps the sidecar off the
+public surface and enforces Talos session auth during the handshake (the HTTP
+auth middleware does not run for WebSockets, so the cookie is checked here).
 """
 
 import asyncio
@@ -61,8 +62,8 @@ _health_cache: tuple = (0.0, False)  # (monotonic timestamp, available)
 
 
 def voice_streaming_available() -> bool:
-    """Configured AND the sidecar is up with models loaded right now. This is
-    what gates the composer's mic icon — configuration alone isn't enough,
+    """Configured AND the sidecar is up with models loaded right now.
+    Configuration alone isn't enough,
     because a stopped sidecar would leave a dead mic in the UI."""
     global _health_cache
     url = _sidecar_health_url()
@@ -88,10 +89,46 @@ def voice_streaming_available() -> bool:
     return ok
 
 
-def voice_configured() -> bool:
-    """Voice input works with either path. The batch fallback is deliberately
-    independent of ``VIDEO_ASR_ENABLED``, which gates the RAG ingest lane."""
-    return voice_streaming_available() or bool(os.getenv("VIDEO_ASR_URL", "").strip())
+def _speech_setting(key: str, env_name: str) -> str:
+    from src.rag_config import _endpoint, global_config
+
+    return _endpoint(global_config(), key, env_name, os.environ)
+
+
+def _speech_url() -> str:
+    return _speech_setting("video_asr_url", "VIDEO_ASR_URL")
+
+
+_speech_cache: tuple = (0.0, "", False)  # (monotonic timestamp, url, available)
+
+
+def speech_server_available() -> bool:
+    """A speech server is set and answers right now. Independent of
+    ``VIDEO_ASR_ENABLED``, which gates the RAG ingest lane."""
+    global _speech_cache
+    from src.speech_model import base_url, served_models
+
+    url = _speech_url()
+    if not url:
+        return False
+    base = base_url(url)
+    if not base:
+        return True  # services/video_asr names no models; being set has to do
+    now = time.monotonic()
+    ts, cached_url, ok = _speech_cache
+    if cached_url == url and now - ts < _HEALTH_TTL_S:
+        return ok
+    ok = bool(served_models(base))
+    _speech_cache = (now, url, ok)
+    return ok
+
+
+def voice_capabilities() -> Dict[str, bool]:
+    """What the composer's mic can use: ``voice`` shows it, ``voice_streaming``
+    sends it to the sidecar instead of the speech server."""
+    speech = speech_server_available()
+    streaming = not speech and voice_streaming_available()
+    return {"voice": speech or streaming, "voice_streaming": streaming}
 
 
 def _extract_text(payload: Dict[str, Any]) -> str:
@@ -116,9 +153,9 @@ def setup_voice_routes():
         language: str = Form(""),
     ):
         get_current_user(request)  # auth context; anonymous is fine when auth is off
-        url = os.getenv("VIDEO_ASR_URL", "").strip()
+        url = await asyncio.to_thread(_speech_url)
         if not url:
-            raise HTTPException(503, "Voice input is not configured (VIDEO_ASR_URL)")
+            raise HTTPException(503, "Voice input is not configured (no speech server)")
         logger.info("voice: batch transcribe request (%s)", file.filename or "clip")
 
         import httpx
@@ -126,11 +163,13 @@ def setup_voice_routes():
         from src.rag_vector import _asr_language_code
         from src.speech_model import speech_model
 
-        lang = language.strip() or os.getenv("VIDEO_ASR_LANGUAGE", "")
+        lang = language.strip() or _speech_setting("video_asr_language", "VIDEO_ASR_LANGUAGE")
         code = _asr_language_code(lang)
         if "/v1/audio/transcriptions" in url:
             data: Dict[str, Any] = {
-                "model": await asyncio.to_thread(speech_model, url),
+                "model": await asyncio.to_thread(
+                    speech_model, url, _speech_setting("video_asr_model", "VIDEO_ASR_MODEL")
+                ),
                 "response_format": "json",
             }
             # Empty/auto omits the field so the model auto-detects (vLLM rejects

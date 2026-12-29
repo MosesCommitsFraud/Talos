@@ -7,20 +7,20 @@ export type DictationStatus = 'idle' | 'recording' | 'finalizing';
  *
  *  Two transports behind one interface:
  *
- *  - **streaming** (preferred, `voice_streaming` capability): raw PCM goes to
- *    the RealtimeSTT sidecar over `/api/voice/stream`; `interim` updates word
- *    by word (partials from the small model, sentences committed by the big
- *    one). Sub-second feedback.
- *  - **batch** (fallback, ASR endpoint only): MediaRecorder clip re-posted to
- *    `/api/voice/transcribe` every few seconds; `interim` updates in batches.
+ *  - **batch** (the speech model): the MediaRecorder clip goes to
+ *    `/api/voice/transcribe` again and again while recording, and `interim`
+ *    shows what it heard so far.
+ *  - **streaming** (`voice_streaming` capability, while no speech server
+ *    answers): raw PCM goes to the RealtimeSTT sidecar over
+ *    `/api/voice/stream`; `interim` updates word by word.
  *
  *  Lifecycle is identical either way: `start()` opens the mic; `confirm()`
  *  (the composer's first Enter) stops it, produces the definitive transcript
  *  and delivers it via `onFinal`; `cancel()` discards everything.
  */
 
-/** Batch fallback: minimum gap between preview transcription requests. */
-const PREVIEW_INTERVAL_MS = 3000;
+/** Batch: minimum gap between preview transcription requests. */
+const PREVIEW_INTERVAL_MS = 1500;
 /** Streaming: hard cap on waiting for the sidecar's final pass. */
 const FINALIZE_TIMEOUT_MS = 25_000;
 /** Streaming: target sample rate the sidecar expects (PCM16 mono). */
