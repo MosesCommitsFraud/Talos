@@ -5,6 +5,7 @@ import logging
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from routes.device_routes import admin
@@ -16,6 +17,15 @@ log = logging.getLogger(__name__)
 def _no_store(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"  # an invitation is not for a cache
 
+
+# The page comes from a foreign container. ``sandbox`` gives it an origin of its
+# own even when opened outside the frame: no cookies, no Talos API, no network.
+# All it can do is ask the page around it to run this plugin's tools.
+PAGE_CSP = (
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+    "style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; "
+    "frame-ancestors 'self'"
+)
 
 router = APIRouter(
     prefix="/api/admin/plugins", tags=["plugins"], dependencies=[Depends(admin), Depends(_no_store)]
@@ -107,6 +117,19 @@ def stop(name: str, user: str = Depends(admin)):
 @router.delete("/{name}")
 def remove(name: str, user: str = Depends(admin)):
     return _change(user, "remove", name, plugins.remove, name)
+
+
+@router.get("/{name}/newer")
+def newer(name: str):
+    return _do(plugins.newer, name)
+
+
+@router.get("/{name}/page")
+def page(name: str):
+    html = _do(plugins.page, name)
+    return HTMLResponse(
+        html, headers={"Content-Security-Policy": PAGE_CSP, "Cache-Control": "no-store"}
+    )
 
 
 @router.get("/{name}/tools")

@@ -160,6 +160,59 @@ def test_update_keeps_settings_and_another_repository_can_not_take_over(installe
         plugins.install("https://git.example/other", "", "gateway")
 
 
+def test_a_newer_version_is_found(installed, monkeypatch):
+    assert plugins.newer("gateway") == {"version": ""}
+    fetch = plugins.fetch
+
+    def later(url, branch=""):
+        found = fetch(url, branch)
+        for p in found["plugins"]:
+            p["version"], p["server"]["image"] = "0.2.0", IMAGE.replace("0.1.0", "0.2.0")
+        return found
+
+    monkeypatch.setattr(plugins, "fetch", later)
+    before = len(installed)
+    assert plugins.newer("gateway") == {"version": "0.2.0"}
+    assert len(installed) == before, "looking changes nothing"
+    plugins.update("gateway")
+    assert plugins.newer("gateway") == {"version": ""}
+    monkeypatch.setattr(plugins, "fetch", lambda *a: {**fetch(*a), "plugins": []})
+    with pytest.raises(plugins.PluginError, match="any more"):
+        plugins.newer("gateway")
+
+
+def test_a_plugin_can_bring_a_page(installed, monkeypatch):
+    uri, mime = "ui://gateway/admin", [plugins.PAGE_TYPE]
+    asked = []
+
+    def runner(method, path, body=None, timeout=0):
+        asked.append((body["method"], body["params"]))
+        if body["method"] == "tools/list":
+            meta = {"ui": {"resourceUri": uri}}
+            return {
+                "result": {
+                    "tools": [{"name": "status", "_meta": None}, {"name": "x", "_meta": meta}]
+                }
+            }
+        if body["method"] == "resources/read":
+            return {"result": {"contents": [{"uri": uri, "mimeType": mime[0], "text": "<p>Hi"}]}}
+        return {
+            "result": {"content": [{"type": "text", "text": "ok"}], "structuredContent": {"n": 1}}
+        }
+
+    monkeypatch.setattr(plugins, "_runner", runner)
+    assert [t["page"] for t in plugins.tools("gateway")] == [False, True]
+    assert plugins.page("gateway") == "<p>Hi"
+    assert asked[-1] == ("resources/read", {"uri": uri})
+    assert plugins.call("gateway", "x", {})["data"] == {"n": 1}
+    mime[0] = "text/html"
+    with pytest.raises(plugins.PluginError, match="can not be shown"):
+        plugins.page("gateway")
+    uri = "https://elsewhere.example/"
+    with pytest.raises(plugins.PluginError, match="no page"):
+        plugins.page("gateway")
+
+
 def test_unknown_variables_and_vanished_model_servers_are_named(installed, monkeypatch):
     with pytest.raises(plugins.PluginError, match="no variable"):
         plugins.configure("gateway", {"LD_PRELOAD": "x"}, None)
@@ -193,6 +246,27 @@ def test_only_the_primary_admin_gets_in(monkeypatch):
     r = c.post("/api/admin/plugins/gateway/tools/create_invitation", json={})
     assert r.status_code == 200
     assert r.headers["cache-control"] == "no-store"
+
+
+def test_the_page_of_a_plugin_is_locked_in(monkeypatch):
+    """Foreign HTML from Talos' own address: without this policy it would run as Talos."""
+    from core.middleware import SecurityHeadersMiddleware
+    from routes import plugin_routes
+
+    app = FastAPI()
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.include_router(plugin_routes.router)
+    app.dependency_overrides[plugin_routes.admin] = lambda: "root"
+    monkeypatch.setattr(plugins, "page", lambda name: "<script>1</script>")
+    r = TestClient(app).get("/api/admin/plugins/gateway/page")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    policy = [p.strip() for p in r.headers["content-security-policy"].split(";")]
+    assert "sandbox allow-scripts" in policy and "default-src 'none'" in policy
+    assert "frame-ancestors 'self'" in policy and "x-frame-options" not in r.headers
+    # an error under the same address is not a page
+    monkeypatch.setattr(plugins, "tools", lambda name: [])
+    r = TestClient(app).get("/api/admin/plugins/gateway/tools")
+    assert r.headers["x-frame-options"] == "DENY"
 
 
 # ── The runner ──────────────────────────────────────────────────────────────

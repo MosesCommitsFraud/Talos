@@ -57,6 +57,23 @@ flowchart LR
 - An image that exists on the host is not downloaded, so one built there under
   the plugin's image name works as well.
 
+## Pages and updates
+
+- A plugin can bring a page of its own ([MCP Apps](https://github.com/modelcontextprotocol/ext-apps)):
+  a tool names it in `_meta.ui.resourceUri` (`ui://…`), and Talos reads it with
+  `resources/read`. It appears in place of the single tools, which stay below it
+  together with the variables. What there is to manage is up to the plugin;
+  Talos knows nothing about it.
+- The page is foreign code. `GET /api/admin/plugins/{name}/page` serves it with
+  `Content-Security-Policy: sandbox allow-scripts; default-src 'none'; …`: an
+  origin of its own, no cookies, no Talos API, no network. It talks to
+  `PluginPage.tsx` over `postMessage` and can only call the tools of its own
+  plugin, plus colours and language. External domains a page asks for
+  (`_meta.ui.csp`) are not granted.
+- **Update** looks into the repository the plugin came from. If the version
+  there is another one, the button installs it; settings and data stay. If the
+  new image can not be downloaded, the running container stays as it is.
+
 ## Mindpalace
 
 The gateway for the Mindpalace apps is such a plugin. It stores the encrypted
@@ -71,8 +88,8 @@ It needs outgoing connections only (UDP, and HTTPS to a relay).
    own. `off` does not work here: without a relay an invitation only holds the
    container's internal address, which no device reaches. In a company network,
    clear the outgoing connection to the relay with IT first.
-4. Run `gateway_status`, then `create_invitation`. The first device of a person
-   scans the QR code under *Mehr › Geräte*. It is valid once, for one hour.
-   Further devices are added from a paired one.
+4. From version 0.4.0 the plugin shows its own page: storage, files, people,
+   team codes, settings. Create a team code there; everybody enters it under
+   *Mehr › Geräte*. Further devices of a person are added from a paired one.
 
 To try it from another computer: `gateway try <code>`.

@@ -3443,6 +3443,7 @@ _PLUGIN_TOOLS = [
         "name": name,
         "title": "",
         "description": text,
+        "page": False,
         "read_only": name in ("gateway_status", "list_devices"),
         "destructive": name == "revoke_device",
         "inputs": [{"name": "device", "description": "Id", "required": True}]
@@ -3593,8 +3594,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
             content = [{"type": "text", "text": "Scan or paste this code.\n\nMP1-PREVIEW-CODE"}]
             if tail.endswith("create_invitation"):
                 content.append({"type": "image", "mime": "image/png", "data": _PIXEL_PNG})
-            self._send_json({"content": content, "error": False})
+            self._send_json({"content": content, "data": None, "error": False})
             return
+        if tail.endswith("/update"):
+            _PLUGIN["version"] = "0.2.0"
         _PLUGIN["state"] = "exited" if tail.endswith("/stop") else "running"
         _PLUGIN["added"] = True
         self._send_json(_plugins())
@@ -4289,6 +4292,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
         if path == "/api/admin/plugins":
             self._send_json(_plugins())
+            return
+        if path == "/api/admin/plugins/mindpalace-gateway/newer":
+            self._send_json({"version": "0.2.0" if _PLUGIN["version"] != "0.2.0" else ""})
             return
         if path == "/api/admin/plugins/mindpalace-gateway/tools":
             self._send_json(_PLUGIN_TOOLS)

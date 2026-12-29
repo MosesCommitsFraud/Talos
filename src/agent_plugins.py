@@ -39,6 +39,8 @@ FILENAME = "agent_plugins.json"
 # Fetching an image on a slow line takes minutes.
 APPLY_TIMEOUT = 960.0
 CALL_TIMEOUT = 140.0
+# The one kind of page MCP Apps defines.
+PAGE_TYPE = "text/html;profile=mcp-app"
 MAX_FILE = 256 * 1024
 
 _NAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?")
@@ -382,6 +384,23 @@ def install(url: str, branch: str, name: str) -> None:
     _apply(plugin)
 
 
+def newer(name: str) -> Dict[str, str]:
+    """What an update would bring: the version in the repository, "" if it is
+    the installed one."""
+    plugin = _get(name)
+    found = fetch(plugin["url"], plugin["branch"])
+    there = next((p for p in found["plugins"] if p["name"] == name), None)
+    if there is None:
+        raise PluginError(f"There is no plugin {name} in this repository any more")
+    if there.get("problem"):
+        raise PluginError(there["problem"])
+    same = (there["version"], there["server"]["image"]) == (
+        plugin["version"],
+        plugin["server"]["image"],
+    )
+    return {"version": "" if same else there["version"]}
+
+
 def update(name: str) -> None:
     plugin = _get(name)
     install(plugin["url"], plugin["branch"], name)
@@ -430,15 +449,48 @@ def remove(name: str) -> None:
         _save(plugins)
 
 
-def tools(name: str) -> List[Dict[str, Any]]:
+def _ask(name: str, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
     _get(name)
-    body = {"method": "tools/list", "params": {}}
+    body = {"method": method, "params": params}
     result = _runner("POST", f"{_at(name)}/rpc", body, timeout=CALL_TIMEOUT)["result"]
-    listed = result.get("tools") if isinstance(result, dict) else None
+    return result if isinstance(result, dict) else {}
+
+
+def _listed(name: str) -> List[Dict[str, Any]]:
+    listed = _ask(name, "tools/list", {}).get("tools")
+    return [
+        t
+        for t in (listed if isinstance(listed, list) else [])
+        if isinstance(t, dict) and isinstance(t.get("name"), str)
+    ]
+
+
+def _page_uri(tool: Dict[str, Any]) -> str:
+    """The page that belongs to a tool (MCP Apps), or ""."""
+    meta = tool.get("_meta")
+    ui = meta.get("ui") if isinstance(meta, dict) else None
+    uri = ui.get("resourceUri") if isinstance(ui, dict) else None
+    return uri if isinstance(uri, str) and uri.startswith("ui://") else ""
+
+
+def page(name: str) -> str:
+    """The page a plugin brings for its operator. Foreign HTML: only ever served
+    into a sandboxed frame, see routes/plugin_routes.py."""
+    uri = next((u for u in map(_page_uri, _listed(name)) if u), "")
+    if not uri:
+        raise PluginError("This plugin has no page")
+    contents = _ask(name, "resources/read", {"uri": uri}).get("contents")
+    first = contents[0] if isinstance(contents, list) and contents else None
+    first = first if isinstance(first, dict) else {}
+    html = first.get("text")
+    if first.get("mimeType") != PAGE_TYPE or not isinstance(html, str):
+        raise PluginError("The page of this plugin can not be shown")
+    return html
+
+
+def tools(name: str) -> List[Dict[str, Any]]:
     out = []
-    for tool in listed if isinstance(listed, list) else []:
-        if not isinstance(tool, dict) or not isinstance(tool.get("name"), str):
-            continue
+    for tool in _listed(name):
         schema = tool.get("inputSchema")
         hints = tool.get("annotations")
         hints = hints if isinstance(hints, dict) else {}
@@ -450,6 +502,7 @@ def tools(name: str) -> List[Dict[str, Any]]:
                 "description": str(tool.get("description") or ""),
                 "read_only": hints.get("readOnlyHint") is True,
                 "destructive": hints.get("destructiveHint") is True,
+                "page": bool(_page_uri(tool)),
                 "inputs": [
                     {
                         "name": key,
@@ -466,11 +519,8 @@ def tools(name: str) -> List[Dict[str, Any]]:
 
 
 def call(name: str, tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
-    """Run one tool; text and images of its answer."""
-    _get(name)
-    body = {"method": "tools/call", "params": {"name": tool, "arguments": arguments}}
-    result = _runner("POST", f"{_at(name)}/rpc", body, timeout=CALL_TIMEOUT)["result"]
-    result = result if isinstance(result, dict) else {}
+    """Run one tool; text and images of its answer, and its data for the page."""
+    result = _ask(name, "tools/call", {"name": tool, "arguments": arguments})
     content = []
     for part in result.get("content") or []:
         if not isinstance(part, dict):
@@ -481,4 +531,9 @@ def call(name: str, tool: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
             content.append(
                 {"type": "image", "mime": part["mimeType"], "data": str(part.get("data") or "")}
             )
-    return {"content": content, "error": bool(result.get("isError"))}
+    data = result.get("structuredContent")
+    return {
+        "content": content,
+        "data": data if isinstance(data, dict) else None,
+        "error": bool(result.get("isError")),
+    }

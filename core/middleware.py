@@ -63,6 +63,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         is_artifact_render = (
             path.startswith("/api/artifacts/") and path.endswith("/render")
         ) or path in ("/api/html-preview-shell", "/api/ui-shell")
+        # Pages of agent plugins (routes/plugin_routes.py): the same.
+        is_plugin_page = path.startswith("/api/admin/plugins/") and path.endswith("/page")
         # Visual report pages are self-contained HTML — need inline scripts + external images
         is_report = path.startswith("/api/research/report/")
 
@@ -84,7 +86,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "connect-src 'self'; "
                 "frame-ancestors 'none'"
             )
-        elif is_tool_render or is_artifact_render:
+        elif is_tool_render or is_artifact_render or is_plugin_page:
             # Tool iframe content: skip all framing headers — the iframe's
             # sandbox="allow-scripts" attribute provides isolation.
             # Don't overwrite the route's own restrictive CSP either.

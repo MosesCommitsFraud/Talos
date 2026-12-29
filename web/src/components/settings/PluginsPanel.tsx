@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CopyIcon } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronRightIcon, CopyIcon } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Page, Row, Section } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { Field, FormGrid, Input } from '../ui/misc';
 import { Select } from '../ui/select';
+import { PluginPage, type ToolResult } from './PluginPage';
 
 type Variable = { name: string; secret: boolean; set: boolean; value: string; preset: string };
 type Plugin = {
@@ -32,9 +33,11 @@ type Tool = {
   description: string;
   read_only: boolean;
   destructive: boolean;
+  /** Opens a page the plugin brings. */
+  page: boolean;
   inputs: Array<{ name: string; description: string; required: boolean }>;
 };
-type Answer = { error: boolean; content: Array<{ type: 'text'; text: string } | { type: 'image'; mime: string; data: string }> };
+type Answer = { error: boolean; data: Record<string, unknown> | null; content: Array<{ type: 'text'; text: string } | { type: 'image'; mime: string; data: string }> };
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`/api/admin/plugins${path}`, {
@@ -108,9 +111,7 @@ function Installed({ plugin: p, servers }: { plugin: Plugin; servers: Overview['
         <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ path: `${path}/${running ? 'stop' : 'start'}` })}>
           {t(`settings.plugins.${running ? 'stop' : 'start'}`)}
         </Button>
-        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ path: `${path}/update` })}>
-          {t('settings.plugins.update')}
-        </Button>
+        <Update plugin={p} pending={change.isPending} onUpdate={() => change.mutate({ path: `${path}/update` })} />
         <Button
           size="sm"
           variant="destructive-outline"
@@ -123,9 +124,78 @@ function Installed({ plugin: p, servers }: { plugin: Plugin; servers: Overview['
       {change.isPending && <p className="py-2 text-xs text-muted-foreground">{t('settings.plugins.working')}</p>}
       <Trouble error={change.error} />
       {!running && p.log && <pre className="mb-3 max-h-48 overflow-auto rounded-lg bg-muted p-2 text-xs whitespace-pre-wrap">{p.log}</pre>}
-      <PluginSettings key={p.commit} plugin={p} servers={servers} />
-      {running && <Tools name={p.name} />}
+      <Inside key={p.commit} plugin={p} servers={servers} running={running} />
     </Section>
+  );
+}
+
+/** One button: it says which version it brings, or looks for one. */
+function Update({ plugin: p, pending, onUpdate }: { plugin: Plugin; pending: boolean; onUpdate: () => void }) {
+  const { t } = useTranslation();
+  const check = useQuery({
+    queryKey: [...KEY, p.name, 'newer', p.version, p.commit],
+    queryFn: () => request<{ version: string }>(`${at(p.name)}/newer`),
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const version = check.data?.version;
+  if (version) return <Button size="sm" disabled={pending} onClick={onUpdate}>{t('settings.plugins.updateTo', { version })}</Button>;
+  return (
+    <>
+      {check.data && !check.isFetching && <span className="text-xs text-muted-foreground">{t('settings.plugins.upToDate')}</span>}
+      <Button size="sm" variant="outline" disabled={pending || check.isFetching} title={check.error?.message} onClick={() => void check.refetch()}>
+        {t(`settings.plugins.${check.isFetching ? 'checking' : check.error ? 'checkFailed' : 'check'}`)}
+      </Button>
+    </>
+  );
+}
+
+/** A plugin with a page of its own is managed there; variables and single
+ *  tools are then out of the way below it. */
+function Inside({ plugin: p, servers, running }: { plugin: Plugin; servers: Overview['model_servers']; running: boolean }) {
+  const { t } = useTranslation();
+  const { data, error } = useQuery({ queryKey: [...KEY, p.name, 'tools', p.commit], queryFn: () => request<Tool[]>(`${at(p.name)}/tools`), enabled: running, retry: 2 });
+  const tools = running ? data : undefined;
+  const settings = <PluginSettings plugin={p} servers={servers} />;
+  if (!tools?.some((x) => x.page)) {
+    return (
+      <>
+        {settings}
+        {running && <Trouble error={error} />}
+        {tools && <Tools name={p.name} tools={tools} />}
+      </>
+    );
+  }
+  const call = async (tool: string, args: unknown): Promise<ToolResult> => {
+    const a = await request<Answer>(`${at(p.name)}/tools/${encodeURIComponent(tool)}`, 'POST', { arguments: args });
+    return {
+      content: a.content.map((c) => (c.type === 'image' ? { type: 'image', mimeType: c.mime, data: c.data } : c)),
+      ...(a.data && { structuredContent: a.data }),
+      isError: a.error,
+    };
+  };
+  return (
+    <>
+      <div className="border-t border-border/60 py-3">
+        <PluginPage src={`/api/admin/plugins${at(p.name)}/page`} title={p.title} onCall={call} />
+      </div>
+      {p.variables.length > 0 && <Fold label={t('settings.plugins.connection')}>{settings}</Fold>}
+      <Fold label={t('settings.plugins.tools')}><Tools name={p.name} tools={tools} /></Fold>
+    </>
+  );
+}
+
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-border/60">
+      <button type="button" aria-expanded={open} className="flex w-full items-center gap-1.5 py-3 text-left text-sm text-muted-foreground hover:text-foreground" onClick={() => setOpen(!open)}>
+        <ChevronRightIcon className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
+        {label}
+      </button>
+      {open && children}
+    </div>
   );
 }
 
@@ -182,14 +252,12 @@ function PluginSettings({ plugin: p, servers }: { plugin: Plugin; servers: Overv
   );
 }
 
-function Tools({ name }: { name: string }) {
+function Tools({ name, tools }: { name: string; tools: Tool[] }) {
   const { t } = useTranslation();
-  const { data, error } = useQuery({ queryKey: [...KEY, name, 'tools'], queryFn: () => request<Tool[]>(`${at(name)}/tools`), retry: 1 });
   return (
     <>
-      <Trouble error={error} />
-      {data?.map((tool) => <ToolRow key={tool.name} plugin={name} tool={tool} />)}
-      {data && <p className="border-t border-border/60 py-3 text-xs text-muted-foreground">{t('settings.plugins.toolsHint')}</p>}
+      {tools.map((tool) => <ToolRow key={tool.name} plugin={name} tool={tool} />)}
+      <p className="border-t border-border/60 py-3 text-xs text-muted-foreground">{t('settings.plugins.toolsHint')}</p>
     </>
   );
 }
