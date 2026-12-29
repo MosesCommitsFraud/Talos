@@ -68,7 +68,9 @@ It needs outgoing connections only (UDP, and HTTPS to a relay).
 2. Choose the model server. Empty `AI_MODEL` uses the first model it names, so a
    model change needs nothing here.
 3. `RELAY_URL`: empty uses the public iroh relays, an `https://` address one's
-   own, `off` only devices in the same network.
+   own. `off` does not work here: without a relay an invitation only holds the
+   container's internal address, which no device reaches. In a company network,
+   clear the outgoing connection to the relay with IT first.
 4. Run `gateway_status`, then `create_invitation`. The first device of a person
    scans the QR code under *Mehr › Geräte*. It is valid once, for one hour.
    Further devices are added from a paired one.
