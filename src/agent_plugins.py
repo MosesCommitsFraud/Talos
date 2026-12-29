@@ -49,6 +49,9 @@ _SECRET = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
 # The names under which a plugin asks for an OpenAI-compatible server. If it has
 # them, the admin can pick one of Talos' model servers instead of typing.
 AI_URL, AI_KEY = "AI_BASE_URL", "AI_API_KEY"
+# The same for speech. Talos has one speech server, so a plugin that wants one
+# gets it without asking; the admin can switch that off.
+SPEECH_URL, SPEECH_MODEL = "DICTATION_BASE_URL", "DICTATION_MODEL"
 
 _lock = threading.RLock()
 
@@ -253,11 +256,36 @@ def model_servers() -> List[Dict[str, str]]:
         db.close()
 
 
+def speech_server() -> Dict[str, str]:
+    """Talos' own speech server (RAG settings or VIDEO_ASR_URL) as base address and
+    model, {} without one. Only the OpenAI kind: services/video_asr answers in a
+    form of its own, which no plugin knows. The model is only a name set by hand;
+    otherwise the plugin asks the server, and so notices when it changes."""
+    from src.rag_config import _endpoint, global_config
+    from src.speech_model import base_url
+
+    cfg = global_config()
+    base = base_url(_endpoint(cfg, "video_asr_url", "VIDEO_ASR_URL", os.environ))
+    if not base:
+        return {}
+    return {"url": base, "model": _endpoint(cfg, "video_asr_model", "VIDEO_ASR_MODEL", os.environ)}
+
+
+def _uses_speech(plugin: Dict[str, Any]) -> bool:
+    return SPEECH_URL in plugin["server"]["variables"] and plugin.get("speech", True)
+
+
 def environment(plugin: Dict[str, Any]) -> Dict[str, str]:
     """The variables a plugin's container gets: presets, then the chosen model
-    server, then what the admin entered. Empty ones are left out."""
+    server and Talos' speech model, then what the admin entered. Empty ones are
+    left out."""
     variables = plugin["server"]["variables"]
     env = dict(variables)
+    # An address of its own is another server: Talos' model name does not fit it.
+    if _uses_speech(plugin) and SPEECH_URL not in plugin.get("env", {}):
+        speech = speech_server()
+        if speech:
+            env.update({SPEECH_URL: speech["url"], SPEECH_MODEL: speech["model"]})
     if plugin.get("endpoint"):
         chosen = next((m for m in model_servers() if m["id"] == plugin["endpoint"]), None)
         if chosen is None:
@@ -289,6 +317,8 @@ def _public(plugin: Dict[str, Any]) -> Dict[str, Any]:
         "image": plugin["server"]["image"],
         "endpoint": plugin.get("endpoint", ""),
         "takes_model_server": AI_URL in plugin["server"]["variables"],
+        "takes_speech": SPEECH_URL in plugin["server"]["variables"],
+        "speech": _uses_speech(plugin),
         "variables": variables,
     }
 
@@ -357,6 +387,7 @@ def overview() -> Dict[str, Any]:
         "problem": problem,
         "plugins": plugins,
         "model_servers": [{"id": m["id"], "name": m["name"]} for m in model_servers()],
+        "speech_server": bool(speech_server()),
     }
 
 
@@ -379,6 +410,7 @@ def install(url: str, branch: str, name: str) -> None:
         plugin.update({k: found[k] for k in ("url", "branch", "commit")})
         plugin["env"] = (old or {}).get("env", {})
         plugin["endpoint"] = (old or {}).get("endpoint", "")
+        plugin["speech"] = (old or {}).get("speech", True)
         plugins[name] = plugin
         _save(plugins)
     _apply(plugin)
@@ -406,7 +438,12 @@ def update(name: str) -> None:
     install(plugin["url"], plugin["branch"], name)
 
 
-def configure(name: str, env: Dict[str, Optional[str]], endpoint: Optional[str]) -> None:
+def configure(
+    name: str,
+    env: Dict[str, Optional[str]],
+    endpoint: Optional[str],
+    speech: Optional[bool] = None,
+) -> None:
     """Set variables (None or "" = back to the preset) and restart with them."""
     with _lock:
         plugins = load()
@@ -424,6 +461,8 @@ def configure(name: str, env: Dict[str, Optional[str]], endpoint: Optional[str])
             if endpoint and AI_URL not in plugin["server"]["variables"]:
                 raise PluginError("This plugin does not use a model server")
             plugin["endpoint"] = endpoint
+        if speech is not None:
+            plugin["speech"] = speech
         environment(plugin)  # names a model server that is gone before anything is saved
         _save(plugins)
     _apply(plugin)

@@ -12,7 +12,7 @@ Batch — ``POST /api/voice/transcribe`` proxies a MediaRecorder clip to
 with zero extra services, just without live preview. Both endpoint styles are
 supported, mirroring ``src.rag_vector._transcribe_audio_file``:
 
-  * OpenAI-compatible ``/v1/audio/transcriptions`` (vLLM Qwen3-ASR, whisper.cpp)
+  * OpenAI-compatible ``/v1/audio/transcriptions`` (vLLM, whisper.cpp)
   * the Talos ``services/video_asr`` contract (``{"segments": [...]}``)
 
 Either way the client gets back a flat ``{"text": "..."}``.
@@ -124,12 +124,13 @@ def setup_voice_routes():
         import httpx
 
         from src.rag_vector import _asr_language_code
+        from src.speech_model import speech_model
 
         lang = language.strip() or os.getenv("VIDEO_ASR_LANGUAGE", "")
         code = _asr_language_code(lang)
         if "/v1/audio/transcriptions" in url:
             data: Dict[str, Any] = {
-                "model": os.getenv("VIDEO_ASR_MODEL", "qwen3-asr"),
+                "model": await asyncio.to_thread(speech_model, url),
                 "response_format": "json",
             }
             # Empty/auto omits the field so the model auto-detects (vLLM rejects

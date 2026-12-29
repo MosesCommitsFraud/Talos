@@ -44,6 +44,7 @@ class Install(Repository):
 class Settings(BaseModel):
     env: Dict[str, Optional[str]] = {}
     endpoint: Optional[str] = None
+    speech: Optional[bool] = None
 
 
 class Call(BaseModel):
@@ -96,7 +97,8 @@ def install(body: Install, user: str = Depends(admin)):
 
 @router.patch("/{name}")
 def configure(name: str, body: Settings, user: str = Depends(admin)):
-    return _change(user, "configure", name, plugins.configure, name, body.env, body.endpoint)
+    settings = (body.env, body.endpoint, body.speech)
+    return _change(user, "configure", name, plugins.configure, name, *settings)
 
 
 @router.post("/{name}/update")

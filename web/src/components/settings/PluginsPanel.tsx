@@ -20,11 +20,14 @@ type Plugin = {
   image: string;
   endpoint: string;
   takes_model_server: boolean;
+  takes_speech: boolean;
+  /** Gets Talos' speech model, if there is one. */
+  speech: boolean;
   variables: Variable[];
   state: string;
   log: string;
 };
-type Overview = { available: boolean; problem: string; plugins: Plugin[]; model_servers: Array<{ id: string; name: string }> };
+type Overview = { available: boolean; problem: string; plugins: Plugin[]; model_servers: Array<{ id: string; name: string }>; speech_server: boolean };
 type Offer = { name: string; title: string; version: string; description: string; image: string; problem: string };
 type Found = { url: string; branch: string; commit: string; plugins: Offer[] };
 type Tool = {
@@ -76,7 +79,7 @@ export function PluginsPanel() {
   return (
     <Page>
       {data.problem && <Trouble error={new Error(data.problem)} />}
-      {data.plugins.map((p) => <Installed key={p.name} plugin={p} servers={data.model_servers} />)}
+      {data.plugins.map((p) => <Installed key={p.name} plugin={p} servers={data.model_servers} speechServer={data.speech_server} />)}
       <Add installed={data.plugins} />
     </Page>
   );
@@ -96,7 +99,9 @@ function useChange(onDone?: () => void) {
   });
 }
 
-function Installed({ plugin: p, servers }: { plugin: Plugin; servers: Overview['model_servers'] }) {
+type Offers = { servers: Overview['model_servers']; speechServer: boolean };
+
+function Installed({ plugin: p, ...offers }: { plugin: Plugin } & Offers) {
   const { t } = useTranslation();
   const change = useChange();
   const path = at(p.name);
@@ -124,7 +129,7 @@ function Installed({ plugin: p, servers }: { plugin: Plugin; servers: Overview['
       {change.isPending && <p className="py-2 text-xs text-muted-foreground">{t('settings.plugins.working')}</p>}
       <Trouble error={change.error} />
       {!running && p.log && <pre className="mb-3 max-h-48 overflow-auto rounded-lg bg-muted p-2 text-xs whitespace-pre-wrap">{p.log}</pre>}
-      <Inside key={p.commit} plugin={p} servers={servers} running={running} />
+      <Inside key={p.commit} plugin={p} {...offers} running={running} />
     </Section>
   );
 }
@@ -153,11 +158,11 @@ function Update({ plugin: p, pending, onUpdate }: { plugin: Plugin; pending: boo
 
 /** A plugin with a page of its own is managed there; variables and single
  *  tools are then out of the way below it. */
-function Inside({ plugin: p, servers, running }: { plugin: Plugin; servers: Overview['model_servers']; running: boolean }) {
+function Inside({ plugin: p, running, ...offers }: { plugin: Plugin; running: boolean } & Offers) {
   const { t } = useTranslation();
   const { data, error } = useQuery({ queryKey: [...KEY, p.name, 'tools', p.commit], queryFn: () => request<Tool[]>(`${at(p.name)}/tools`), enabled: running, retry: 2 });
   const tools = running ? data : undefined;
-  const settings = <PluginSettings plugin={p} servers={servers} />;
+  const settings = <PluginSettings plugin={p} {...offers} />;
   if (!tools?.some((x) => x.page)) {
     return (
       <>
@@ -199,18 +204,27 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function PluginSettings({ plugin: p, servers }: { plugin: Plugin; servers: Overview['model_servers'] }) {
+function PluginSettings({ plugin: p, servers, speechServer }: { plugin: Plugin } & Offers) {
   const { t } = useTranslation();
   // Only what was touched: a stored secret is never shown, so it can't be sent back.
   const [env, setEnv] = useState<Record<string, string>>({});
   const [endpoint, setEndpoint] = useState<string>();
+  const [speech, setSpeech] = useState<boolean>();
   const change = useChange(() => {
     setEnv({});
     setEndpoint(undefined);
+    setSpeech(undefined);
   });
   const chosen = endpoint ?? p.endpoint;
-  const fromServer = (name: string) => !!chosen && (name === 'AI_BASE_URL' || name === 'AI_API_KEY');
-  const dirty = Object.keys(env).length > 0 || endpoint !== undefined;
+  const speaks = speech ?? p.speech;
+  const ownSpeech = env.DICTATION_BASE_URL ?? p.variables.find((v) => v.name === 'DICTATION_BASE_URL')?.value;
+  const preset = (v: Variable) => {
+    if (v.set && v.secret) return t('settings.plugins.secretSet');
+    if (chosen && (v.name === 'AI_BASE_URL' || v.name === 'AI_API_KEY')) return t('settings.plugins.fromServer');
+    if (speaks && speechServer && !ownSpeech && v.name === 'DICTATION_BASE_URL') return t('settings.plugins.fromSpeech');
+    return v.preset;
+  };
+  const dirty = Object.keys(env).length > 0 || endpoint !== undefined || speech !== undefined;
   if (p.variables.length === 0) return null;
   return (
     <div className="border-t border-border/60 py-3">
@@ -225,13 +239,23 @@ function PluginSettings({ plugin: p, servers }: { plugin: Plugin; servers: Overv
             />
           </Field>
         )}
+        {p.takes_speech && (
+          <Field label={t('settings.plugins.speech')} hint={t(`settings.plugins.${speechServer ? 'speechHint' : 'speechMissing'}`)} className="@lg/form:col-span-2">
+            <Select
+              aria-label={t('settings.plugins.speech')}
+              value={speaks ? 'talos' : ''}
+              onChange={(v) => setSpeech(v === 'talos')}
+              options={[{ value: 'talos', label: t('settings.plugins.speechTalos') }, { value: '', label: t('settings.plugins.noModelServer') }]}
+            />
+          </Field>
+        )}
         {p.variables.map((v) => (
           <Field key={v.name} label={v.name}>
             <Input
               type={v.secret ? 'password' : 'text'}
               autoComplete="off"
               value={env[v.name] ?? v.value}
-              placeholder={v.set && v.secret ? t('settings.plugins.secretSet') : fromServer(v.name) ? t('settings.plugins.fromServer') : v.preset}
+              placeholder={preset(v)}
               onChange={(e) => setEnv({ ...env, [v.name]: e.target.value })}
             />
           </Field>
@@ -243,7 +267,7 @@ function PluginSettings({ plugin: p, servers }: { plugin: Plugin; servers: Overv
           size="sm"
           className="mt-3"
           disabled={change.isPending}
-          onClick={() => change.mutate({ path: at(p.name), method: 'PATCH', body: { env, endpoint: endpoint ?? null } })}
+          onClick={() => change.mutate({ path: at(p.name), method: 'PATCH', body: { env, endpoint: endpoint ?? null, speech: speech ?? null } })}
         >
           {t('settings.plugins.save')}
         </Button>

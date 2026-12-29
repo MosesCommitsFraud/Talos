@@ -133,6 +133,8 @@ class RagPipelineConfig(BaseModel):
     # Advanced — opt-in audio/video transcription lane (off by default).
     video_asr_enabled: bool = False
     video_asr_url: str = ""
+    # Empty = whichever model the server has (src/speech_model.py).
+    video_asr_model: str = ""
     # ASR language: a code/name pins recognition; "auto" lets the model detect
     # (better for code-switched audio). Optional context biases domain terms.
     video_asr_language: str = "auto"
@@ -327,6 +329,7 @@ def _normalize(body, current: dict) -> dict:
         "auto_inject_enabled": bool(body.auto_inject_enabled),
         "video_asr_enabled": bool(body.video_asr_enabled),
         "video_asr_url": body.video_asr_url.strip(),
+        "video_asr_model": body.video_asr_model.strip(),
         "video_asr_language": (body.video_asr_language or "auto").strip(),
         "video_asr_prompt": body.video_asr_prompt.strip(),
         "video_asr_correct_enabled": bool(body.video_asr_correct_enabled),
@@ -407,6 +410,7 @@ def _public(cfg: dict) -> dict:
         "auto_inject_enabled": bool(cfg.get("auto_inject_enabled", True)),
         "video_asr_enabled": bool(cfg.get("video_asr_enabled", False)),
         "video_asr_url": cfg.get("video_asr_url", ""),
+        "video_asr_model": cfg.get("video_asr_model", ""),
         "video_asr_language": cfg.get("video_asr_language", "auto") or "auto",
         "video_asr_prompt": cfg.get("video_asr_prompt", ""),
         "video_asr_correct_enabled": bool(cfg.get("video_asr_correct_enabled", False)),
@@ -804,7 +808,10 @@ def setup_rag_routes():
                 r = httpx.post(url, headers=headers, timeout=10)
                 if r.status_code == 404 or r.status_code >= 500:
                     raise HTTPException(503, f"ASR endpoint returned HTTP {r.status_code}")
-                return {"ok": True, "detail": f"HTTP {r.status_code}"}
+                from src.speech_model import speech_model
+
+                used = speech_model(url, model)
+                return {"ok": True, "detail": used or f"HTTP {r.status_code}"}
             raise HTTPException(400, f"Unknown endpoint kind: {kind}")
         except HTTPException:
             raise

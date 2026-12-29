@@ -39,7 +39,7 @@ type Tab = 'services' | 'ingest' | 'search';
 const TAB_KEYS: Record<Tab, Array<keyof RagConfig>> = {
   services: [
     'embedding_url', 'embedding_model', 'rerank_url', 'rerank_model', 'rerank_api_key',
-    'sparse_model', 'vlm_url', 'vlm_model', 'llm_url', 'llm_model', 'video_asr_url',
+    'sparse_model', 'vlm_url', 'vlm_model', 'llm_url', 'llm_model', 'video_asr_url', 'video_asr_model',
     'image_embed_url', 'image_embed_model',
   ],
   ingest: [
@@ -670,9 +670,10 @@ export function RagSettingsForm({
           <ServiceBlock
             title={t('settings.rag.service.asr')}
             use={t('settings.rag.service.asrUse')}
-            action={testAction('video_asr_url', t('settings.rag.asrUrl'), { kind: 'asr' })}
+            action={testAction('video_asr_url', t('settings.rag.asrUrl'), { kind: 'asr', modelKey: 'video_asr_model' })}
           >
             {field('video_asr_url', t('settings.rag.service.url'), { hint: t('settings.rag.hint.asrUrl'), def: 'http://host:8003/v1/audio/transcriptions' })}
+            {field('video_asr_model', t('settings.rag.service.model'), { hint: t('settings.rag.hint.asrModel'), def: t('settings.rag.asrDetected') })}
           </ServiceBlock>
           <ServiceBlock
             title={t('settings.rag.service.image')}

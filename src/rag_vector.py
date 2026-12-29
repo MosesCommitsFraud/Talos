@@ -1296,6 +1296,7 @@ def _apply_saved_rag_config(cfg: Optional[Dict[str, Any]] = None) -> None:
         "sparse_model": "RAG_SPARSE_MODEL",
         "query_prefix": "RAG_QUERY_PREFIX",
         "video_asr_url": "VIDEO_ASR_URL",
+        "video_asr_model": "VIDEO_ASR_MODEL",
         "video_asr_language": "VIDEO_ASR_LANGUAGE",
         "video_asr_prompt": "VIDEO_ASR_PROMPT",
         "image_embed_url": "IMAGE_EMBED_URL",
@@ -2686,7 +2687,11 @@ class VectorRAG:
         values["lane"] = lane
         values["v"] = rd.LANE_CACHE_VERSION
         if lane == "av":
+            from src.speech_model import speech_model
+
             values["deeplink"] = meta.get("video_url") or meta.get("url") or ""
+            # the one that answers, so that another model transcribes anew
+            values["VIDEO_ASR_MODEL"] = speech_model(os.getenv("VIDEO_ASR_URL", ""))
         if lane in ("docling", "pdf_vlm", "office_vlm", "convert"):
             try:
                 from importlib.metadata import version
@@ -3663,13 +3668,15 @@ class VectorRAG:
         on error so the queue shows the real reason, not a bare status code."""
         import httpx
 
+        from src.speech_model import speech_model
+
         url = os.getenv("VIDEO_ASR_URL", "").strip()
         timeout = float(os.getenv("VIDEO_ASR_TIMEOUT", "1800"))
         prompt = os.getenv("VIDEO_ASR_PROMPT", "").strip()
         with open(wav_path, "rb") as fh:
             if "/v1/audio/transcriptions" in url:
                 data = {
-                    "model": os.getenv("VIDEO_ASR_MODEL", "qwen3-asr"),
+                    "model": speech_model(url),
                     "response_format": "json",
                 }
                 # A real language code pins recognition; "auto"/empty omits the

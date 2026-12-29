@@ -3431,11 +3431,20 @@ _PLUGIN = {
     "image": "ghcr.io/mosescommitsfraud/mindpalace-gateway:0.1.0",
     "endpoint": "m1",
     "takes_model_server": True,
+    "takes_speech": True,
+    "speech": True,
     "state": "running",
     "log": "",
     "variables": [
         {"name": n, "secret": n.endswith("KEY"), "set": False, "value": "", "preset": ""}
-        for n in ("AI_BASE_URL", "AI_MODEL", "AI_API_KEY", "AI_SCHEMA_IN_PROMPT", "RELAY_URL")
+        for n in (
+            "AI_BASE_URL",
+            "AI_MODEL",
+            "AI_API_KEY",
+            "DICTATION_BASE_URL",
+            "DICTATION_MODEL",
+            "RELAY_URL",
+        )
     ],
 }
 _PLUGIN_TOOLS = [
@@ -3465,6 +3474,7 @@ def _plugins():
         "problem": "",
         "plugins": [_PLUGIN] if _PLUGIN["added"] else [],
         "model_servers": [{"id": "m1", "name": "Local vLLM"}],
+        "speech_server": True,
     }
 
 

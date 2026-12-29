@@ -51,6 +51,15 @@ flowchart LR
 - If the variables include `AI_BASE_URL` and `AI_API_KEY`, a model server from
   Talos can be chosen for them. Values entered by hand win. A changed model
   server reaches the plugin when it is stopped and started again.
+- If they include `DICTATION_BASE_URL`, the plugin gets the speech server of Talos
+  by itself, from the RAG settings (`video_asr_url`) or `VIDEO_ASR_URL`. No model
+  name comes along unless one is set by hand (`video_asr_model`,
+  `VIDEO_ASR_MODEL`): the plugin asks the server, as Talos does
+  (`src/speech_model.py`). Only for addresses ending in
+  `/v1/audio/transcriptions`; the `/transcribe` service answers in another form.
+  It can be switched off, an own address wins. The plugin is on a network of its
+  own, so the address must be one of the host, not a container name. A change
+  reaches the plugin when it is stopped and started again.
 - Settings are in `data/agent_plugins.json`, entered values encrypted.
 - Removing a plugin keeps its volume `<prefix>-<plugin>-<volume>`. To delete the
   data for good: `docker volume rm`.

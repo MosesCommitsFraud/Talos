@@ -143,6 +143,45 @@ def test_model_server_and_own_values(installed):
     assert installed[-1][2]["env"]["AI_API_KEY"] == "k-secret"
 
 
+def test_the_speech_model_of_talos_comes_along(installed, monkeypatch):
+    from src import rag_config
+
+    config = {}
+    monkeypatch.setattr(rag_config, "global_config", lambda: config)
+    monkeypatch.setenv("VIDEO_ASR_URL", "http://asr:8003/v1/audio/transcriptions")
+    monkeypatch.delenv("VIDEO_ASR_MODEL", raising=False)
+
+    def sent():
+        plugins.start("gateway")
+        return {k: v for k, v in installed[-1][2]["env"].items() if k.startswith("DICTATION")}
+
+    # only plugins that ask for it get it
+    assert sent() == {}
+    saved = plugins.load()
+    saved["gateway"]["server"]["variables"].update(
+        {"DICTATION_BASE_URL": "", "DICTATION_MODEL": ""}
+    )
+    del saved["gateway"]["speech"]  # installed before there was this setting
+    plugins._save(saved)
+    # no model: the plugin asks the server, unless a name is set by hand
+    assert sent() == {"DICTATION_BASE_URL": "http://asr:8003/v1"}
+    config["video_asr_model"] = "speech"
+    assert sent() == {"DICTATION_BASE_URL": "http://asr:8003/v1", "DICTATION_MODEL": "speech"}
+    assert plugins.overview()["speech_server"] is True
+    # the RAG settings win over the environment, as everywhere else
+    config["video_asr_url"] = "http://other:1/v1/audio/transcriptions/"
+    assert sent()["DICTATION_BASE_URL"] == "http://other:1/v1"
+    # an own address does not get the name of Talos' model
+    plugins.configure("gateway", {"DICTATION_BASE_URL": "http://mine/v1"}, None)
+    assert sent() == {"DICTATION_BASE_URL": "http://mine/v1"}
+    plugins.configure("gateway", {"DICTATION_BASE_URL": ""}, None, False)
+    assert sent() == {}
+    plugins.configure("gateway", {}, None, True)
+    # services/video_asr speaks another way
+    config["video_asr_url"] = "http://asr:8004/transcribe"
+    assert sent() == {} and plugins.overview()["speech_server"] is False
+
+
 def test_secrets_stay_on_the_server(installed, tmp_path):
     plugins.configure("gateway", {"AI_API_KEY": "mine-123"}, "m1")
     shown = json.dumps(plugins.overview())
