@@ -13,8 +13,6 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
-from src.sql_target import scoped_connections, sql_target
-
 MAX_OUTPUT_CHARS = 10_000
 MAX_READ_CHARS = 20_000
 
@@ -133,11 +131,11 @@ def _sql_connections() -> list[dict]:
         conns.append({**legacy, "name": name})
 
     if conns:
-        return scoped_connections(conns)
+        return conns
 
     url, _ = _build_env_sql_url()
     if url:
-        return scoped_connections([{"id": "env", "name": "default", "_url": url}])
+        return [{"id": "env", "name": "default", "_url": url}]
     return []
 
 
@@ -177,16 +175,24 @@ def _build_external_sql_url() -> tuple[Optional[str], Optional[str]]:
     conns = _sql_connections()
     if conns:
         return _resolve_conn_url(conns[0])
-    if sql_target.get() is not None:
-        return None, "Selected database is unavailable."
     return _build_env_sql_url()
 
 
-# Database each chat last queried by name, so a later call without "database"
-# goes to the same one. In memory only: after a restart the first configured
+# Database each chat is on: the one its user named (src/sql_target.py) or the one
+# last queried by name, so a later call without "database" goes there too. In memory only: after a restart the first configured
 # database is the default again, which is also what the system prompt says.
 _LAST_SQL_DB: Dict[str, str] = {}
 _LAST_SQL_DB_MAX = 2000
+
+
+def chat_database(session_id: Optional[str]) -> str:
+    return _LAST_SQL_DB.get(session_id or "", "")
+
+
+def set_chat_database(session_id: str, name: str) -> None:
+    if len(_LAST_SQL_DB) >= _LAST_SQL_DB_MAX:
+        _LAST_SQL_DB.clear()
+    _LAST_SQL_DB[session_id] = name
 
 
 def pick_sql_connection(
@@ -207,15 +213,13 @@ def pick_sql_connection(
             names = ", ".join(c["name"] for c in conns)
             return None, f"Unknown database '{requested}'. Available: {names}.", ""
         if session_id:
-            if len(_LAST_SQL_DB) >= _LAST_SQL_DB_MAX:
-                _LAST_SQL_DB.clear()
-            _LAST_SQL_DB[session_id] = conn["name"]
+            set_chat_database(session_id, conn["name"])
         return conn, "", ""
     if len(conns) == 1:
         return conns[0], "", ""
-    last = _LAST_SQL_DB.get(session_id or "")
+    last = chat_database(session_id)
     conn = next((c for c in conns if c["name"] == last), None) if last else None
-    why = "used last in this chat" if conn else "the default"
+    why = "the one this chat is on" if conn else "the default"
     conn = conn or conns[0]
     others = ", ".join(c["name"] for c in conns if c is not conn)
     return conn, "", f'database "{conn["name"]}" ({why}; also available: {others})'
@@ -702,9 +706,19 @@ async def _sql_knowledge(args: Dict) -> Dict:
         return {"error": 'The "knowledge" action needs "query", in plain words.', "exit_code": 1}
     from src.rag_mini import SECTION_SEPARATOR, retrieve_sections
 
+    database = str(args.get("database") or "").strip()
+    if database:
+        names = [c["name"] for c in _sql_connections()]
+        if database.lower() not in {n.lower() for n in names}:
+            return {
+                "error": f"Unknown database '{database}'. Available: {', '.join(names)}.",
+                "exit_code": 1,
+            }
     try:
         # Embedding + vector search are blocking — keep the loop free.
-        sections = await asyncio.to_thread(retrieve_sections, query)
+        sections = await asyncio.to_thread(
+            retrieve_sections, query, **({"database": database} if database else {})
+        )
     except Exception as e:
         logger.warning("SQL knowledge search failed: %s", e)
         return {"error": f"The notes could not be searched: {e}", "exit_code": 1}

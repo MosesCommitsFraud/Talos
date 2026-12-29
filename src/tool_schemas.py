@@ -191,6 +191,13 @@ FUNCTION_TOOL_SCHEMAS = [
                         "enum": ["list_tables", "describe", "query", "knowledge"],
                         "description": "Operation to perform",
                     },
+                    "database": {
+                        "type": "string",
+                        "description": (
+                            "Which connected database the call is for, by name, when there are "
+                            "several. The turn's database note lists them."
+                        ),
+                    },
                     "table": {"type": "string", "description": "Table name for describe"},
                     "pattern": {
                         "type": "string",

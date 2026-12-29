@@ -2652,10 +2652,16 @@ async def stream_agent_loop(
                 _db_rounds = 100
             max_rounds = max(max_rounds, min(_db_rounds, 1000))
             logger.info("[db-mode] round ceiling raised to %d for this turn", max_rounds)
-        _db_names = []
+        _db_list_note = ""
         _dialect_notes = []
         try:
-            from src.tool_implementations import _sql_connections, sql_dialect_note
+            from src.sql_target import database_note
+            from src.tool_implementations import (
+                _sql_connections,
+                chat_database,
+                set_chat_database,
+                sql_dialect_note,
+            )
 
             _conns = _sql_connections()
             _db_names = [c["name"] for c in _conns]
@@ -2663,23 +2669,11 @@ async def stream_agent_loop(
                 _dn = sql_dialect_note(_c)
                 if _dn:
                     _dialect_notes.append(f"{_c['name']}: {_dn}" if len(_conns) > 1 else _dn)
+            _db_list_note, _chat_db = database_note(messages, _db_names, chat_database(session_id))
+            if _chat_db and session_id and not subagent:
+                set_chat_database(session_id, _chat_db)
         except Exception:
-            _db_names = []
-        from src.sql_target import sql_target
-
-        if sql_target.get() and _db_names:
-            _db_list_note = (
-                f" The user selected only {_db_names[0]} for this message. "
-                "Use it directly without listing databases or asking which one to use."
-            )
-        elif len(_db_names) > 1:
-            _db_list_note = (
-                f" Multiple databases are configured: {', '.join(_db_names)}. "
-                "Choose one with the `database` argument of `query_sql`; without it a "
-                f"call goes to the database this chat used last, else to {_db_names[0]}."
-            )
-        else:
-            _db_list_note = ""
+            logger.exception("[db-mode] could not describe the databases")
         # A preference, not an order. The switch is on by default ("Full
         # Knowledge"), so it rides along on every message — including "who is
         # <celebrity>" or "explain X". A hard "you MUST query" sent those into

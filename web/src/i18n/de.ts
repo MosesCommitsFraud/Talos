@@ -299,11 +299,7 @@ const de: typeof en = {
     ragDesc: 'In deinen Dokumenten nachschlagen',
     deepResearchDesc: 'Bericht mit Quellen, dauert Minuten',
     active: 'Aktiv',
-    sqlAuto: 'SQL automatisch',
-    sqlTarget: 'Datenbank für diese Nachricht',
-    sqlUnavailable: 'Nicht verfügbar',
     mention: {
-      databases: 'Datenbanken',
       label: 'Quellen und Dateien',
       sources: 'Quellen',
       files: 'Dateien in diesem Chat',

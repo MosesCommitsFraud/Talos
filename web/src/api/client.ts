@@ -1084,7 +1084,7 @@ export interface RagConfig {
 }
 /** Which knowledge sources are configured — drives the composer's mode control. */
 export const fetchCapabilities = () =>
-  getJSON<{ rag: boolean; sql: boolean; sql_databases?: { id: string; name: string }[]; voice: boolean; voice_streaming: boolean }>(
+  getJSON<{ rag: boolean; sql: boolean; voice: boolean; voice_streaming: boolean }>(
     '/api/capabilities',
   );
 
@@ -2318,7 +2318,6 @@ export const wipeData = (kind: string) => postJSON<{ ok?: boolean;[key: string]:
 export interface StreamFlags {
   useRag?: boolean;
   useDb?: boolean;
-  sqlTarget?: string;
   /** Whether the turn may reach the web. `false` makes the backend withhold
    *  the web tools (search, fetch, news, weather) for this turn; omitted/true leaves the
    *  admin-configured toolset alone. */
@@ -2366,7 +2365,6 @@ export async function streamChat(opts: {
   fd.set('session', opts.sessionId);
   const f = opts.flags ?? {};
   fd.set('use_rag', f.useRag === true ? 'true' : 'false');
-  if (f.sqlTarget) fd.set('sql_target', f.sqlTarget);
   fd.set('use_db', f.useDb === true ? 'true' : 'false');
   if (f.useWeb === false) fd.set('use_web', 'false');
   if (f.reasoning === false) fd.set('reasoning', 'false');

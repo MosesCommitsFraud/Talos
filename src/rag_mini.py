@@ -230,13 +230,13 @@ def search_targets() -> List[Tuple[str, Optional[str], Optional[str]]]:
     """
     by_connection = {e.get("connection_id"): e for e in _mini_entries()}
     targets: List[Tuple[str, Optional[str], Optional[str]]] = []
-    from src.sql_target import scoped_connections, sql_target
-
-    for conn in scoped_connections([c for c in connections() if c["enabled"]]):
+    for conn in connections():
+        if not conn["enabled"]:
+            continue
         entry = by_connection.get(conn["id"])
         if entry and describe(entry).get("content_count"):
             targets.append((conn["name"], entry["id"], None))
-    if sql_target.get() is None and describe(get_base(DEFAULT_ID)).get("legacy_sql_count"):
+    if describe(get_base(DEFAULT_ID)).get("legacy_sql_count"):
         targets.append(("", None, SQL_SCOPE))
     return targets
 
@@ -278,8 +278,10 @@ def _int(cfg: Dict[str, Any], key: str, fallback: int) -> int:
         return fallback
 
 
-def retrieve_sections(query: str) -> List[str]:
+def retrieve_sections(query: str, database: str = "") -> List[str]:
     """Passages for ``query`` from every database's mini RAG, ready to inject.
+
+    With ``database`` only from that one's, and from old files that belong to none.
 
     Each base runs on its own settings (top-k, candidates, thresholds, context
     budget, small-to-big expansion). With several databases the budget is shared
@@ -290,6 +292,8 @@ def retrieve_sections(query: str) -> List[str]:
     from src.rag_structure import DEFAULT_CANDIDATE_TOP_K, budget_context, context_location
 
     targets = search_targets()
+    if database:
+        targets = [t for t in targets if t[0].lower() in ("", database.lower())]
     if not targets:
         return []
     configs = [_config(base_id, scope) for _, base_id, scope in targets]

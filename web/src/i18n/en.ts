@@ -296,11 +296,7 @@ const en = {
     ragDesc: 'Look things up in your documents',
     deepResearchDesc: 'Cited report, takes minutes',
     active: 'Active',
-    sqlAuto: 'SQL auto',
-    sqlTarget: 'Database for this message',
-    sqlUnavailable: 'Unavailable',
     mention: {
-      databases: 'Databases',
       label: 'Sources and files',
       sources: 'Sources',
       files: 'Files in this chat',
