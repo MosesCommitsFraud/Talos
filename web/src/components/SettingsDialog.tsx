@@ -1,3 +1,4 @@
+import { answersChats } from '@/api/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRightIcon,
@@ -230,15 +231,19 @@ export function SelectRow({ s, k, label, hint, options }: { s: Draft; k: string;
 
 function useEndpoints() {
   const { data } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
-  return (data ?? []).filter((e) => e.is_enabled && e.model_type !== 'embedding');
+  return (data ?? []).filter((e) => e.is_enabled && answersChats(e));
 }
 
-export function EndpointModelRows({ s, epKey, modelKey, label, hint }: { s: Draft; epKey: string; modelKey: string; label: string; hint?: string }) {
+export function EndpointModelRows({ s, epKey, modelKey, label, hint, speech }: {
+  s: Draft; epKey: string; modelKey: string; label: string; hint?: string;
+  /** Offer the speech servers instead of those that chat. */
+  speech?: boolean;
+}) {
   const { t } = useTranslation();
   const { data } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
   // Unreachable endpoints stay listed (marked offline) instead of vanishing:
   // a server that is still starting must remain selectable.
-  const endpoints = (data ?? []).filter((e) => e.model_type !== 'embedding');
+  const endpoints = (data ?? []).filter((e) => (speech ? e.model_type === 'speech' : answersChats(e)));
   const epId = String(s.value(epKey) ?? '');
   const current = String(s.value(modelKey) ?? '');
   const selected = endpoints.find((e) => e.id === epId);
@@ -254,7 +259,7 @@ export function EndpointModelRows({ s, epKey, modelKey, label, hint }: { s: Draf
         onChange={(v) => s.setValue(epKey, v)}
         aria-label={t('settings.ai.server')}
         options={[
-          { value: '', label: t('settings.ai.noServer') },
+          { value: '', label: speech ? t('settings.ai.autoDetect') : t('settings.ai.noServer') },
           ...endpoints.map((e) => ({
             value: e.id,
             label: e.is_enabled ? e.name : `${e.name} (${t('settings.ai.endpointOffline')})`,

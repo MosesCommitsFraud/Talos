@@ -1,3 +1,4 @@
+import { answersChats } from '@/api/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DownloadIcon, PlayIcon, PlusIcon, RefreshCwIcon, SquareIcon, Trash2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -412,7 +413,7 @@ function StartRunDialog({ onClose, onStarted }: { onClose: () => void; onStarted
   const { data: catalog } = useQuery({ queryKey: ['modeltest-catalog'], queryFn: fetchCatalog });
   const { data: config } = useQuery({ queryKey: ['modeltest-config'], queryFn: fetchConfig });
   const llms = useMemo(
-    () => (endpoints ?? []).filter((e) => e.is_enabled !== false && e.model_type !== 'embedding' && e.models?.length),
+    () => (endpoints ?? []).filter((e) => e.is_enabled !== false && answersChats(e) && e.models?.length),
     [endpoints],
   );
   const [label, setLabel] = useState('');

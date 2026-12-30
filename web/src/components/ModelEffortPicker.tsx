@@ -1,3 +1,4 @@
+import { answersChats } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { useEffect } from 'react';
@@ -51,7 +52,7 @@ export function ModelEffortPicker({
   const effort = activeEffort(saved, efforts);
 
   const options = (endpoints ?? [])
-    .filter((e) => e.is_enabled && e.model_type !== 'embedding')
+    .filter((e) => e.is_enabled && answersChats(e))
     .flatMap((e) => e.models.map((model) => ({ endpointId: e.id, endpointName: e.name, model })));
 
   // Default to the first available model. A pick the endpoint no longer

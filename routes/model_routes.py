@@ -26,6 +26,7 @@ from fastapi import (
 )
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from sqlalchemy import func
 
 from core.database import ModelEndpoint, SessionLocal
 from core.database import Session as DbSession
@@ -72,6 +73,7 @@ _ENDPOINT_SETTING_FIELDS = {
     "utility_endpoint_id": ("utility_model", "Utility Model"),
     "research_endpoint_id": ("research_model", "Deep Research"),
     "task_endpoint_id": ("task_model", "Background Tasks"),
+    "speech_endpoint_id": ("speech_model", "Speech Recognition"),
 }
 
 _ENDPOINT_FALLBACK_FIELDS = {
@@ -1887,7 +1889,7 @@ def setup_model_routes(model_discovery):
             # global default to an embedding/tts/etc. entry a provider happens
             # to list first.
             settings = _load_settings()
-            if not settings.get("default_endpoint_id"):
+            if not settings.get("default_endpoint_id") and ep.model_type != "speech":
                 from src.endpoint_resolver import _first_chat_model
 
                 settings["default_endpoint_id"] = ep.id
@@ -2324,7 +2326,10 @@ def setup_model_routes(model_discovery):
             # existing shared/admin endpoint. Shared endpoints remain visible
             # in the picker and still work when explicitly selected/saved.
             if not ep:
-                _last_q = db.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
+                _last_q = db.query(ModelEndpoint).filter(
+                    ModelEndpoint.is_enabled == True,
+                    func.coalesce(ModelEndpoint.model_type, "llm") != "speech",
+                )
                 if _user and not _is_admin:
                     _last_q = owner_filter(_last_q, ModelEndpoint, _user, include_shared=False)
                 ep = _last_q.first()

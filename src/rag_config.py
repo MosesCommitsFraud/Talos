@@ -127,8 +127,13 @@ def lane_status(
 ) -> Dict[str, Dict[str, Any]]:
     """Per lane: mode, whether it runs, and what it is waiting for if not."""
     env = os.environ if env is None else env
+    speech = _endpoint(cfg, "video_asr_url", "VIDEO_ASR_URL", env)
+    if not speech and env is os.environ:
+        from src.speech_model import speech_server
+
+        speech = speech_server(cfg, rag=True)[0]
     needs = {
-        "video_asr": _endpoint(cfg, "video_asr_url", "VIDEO_ASR_URL", env),
+        "video_asr": speech,
         "pdf_vlm": _endpoint(cfg, "vlm_url", "VLM_URL", env),
         "video_frames": _endpoint(cfg, "vlm_url", "VLM_URL", env),
         "code_lane": "built-in",
@@ -165,6 +170,12 @@ def instance_config(base_id: Optional[str] = None) -> Dict[str, Any]:
     instance and the ingest worker's job snapshot alike.
     """
     cfg = effective_config(base_id)
+    if not str(cfg.get("video_asr_url") or "").strip():
+        from src.speech_model import _entry, speech_server
+
+        # The worker gets the address, it does not look into the model list.
+        if _entry():
+            cfg["video_asr_url"], cfg["video_asr_model"] = speech_server(cfg, rag=True)
     try:
         from src.rag_registry import get_base
 

@@ -43,8 +43,6 @@ _ENV_MAP = {
     # the worker must resolve it too so ingest and retrieval agree on it.
     "query_prefix": "RAG_QUERY_PREFIX",
     # Opt-in ASR lane endpoint (the toggle is applied separately, below).
-    "video_asr_url": "VIDEO_ASR_URL",
-    "video_asr_model": "VIDEO_ASR_MODEL",
     "video_asr_language": "VIDEO_ASR_LANGUAGE",
     "video_asr_prompt": "VIDEO_ASR_PROMPT",
     # Opt-in pixel image-embedding lane (toggle applied separately, below).
@@ -114,6 +112,9 @@ def _apply_snapshot(snap: Optional[Dict[str, Any]]) -> None:
         value = str(snap.get(key) or "").strip()
         if value:
             os.environ[env_name] = value
+    from src.speech_model import export_env
+
+    export_env(snap)
     # Boolean toggles set explicitly so a disabled snapshot clears any stale value.
     from src.rag_config import lane_env
 

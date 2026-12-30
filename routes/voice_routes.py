@@ -3,7 +3,7 @@
 
 Speech model: ``POST /api/voice/transcribe`` hands a MediaRecorder clip to Talos'
 speech server, the same one that transcribes audio and video for the knowledge
-base (``video_asr_url`` in the RAG settings, or ``VIDEO_ASR_URL``). The client
+base (src/speech_model.py says which one). The client
 sends the clip again every moment while recording, for a preview. Both endpoint
 styles are supported, mirroring ``src.rag_vector._transcribe_audio_file``:
 
@@ -95,8 +95,11 @@ def _speech_setting(key: str, env_name: str) -> str:
     return _endpoint(global_config(), key, env_name, os.environ)
 
 
-def _speech_url() -> str:
-    return _speech_setting("video_asr_url", "VIDEO_ASR_URL")
+def _speech_server() -> tuple:
+    from src.rag_config import global_config
+    from src.speech_model import speech_server
+
+    return speech_server(global_config())
 
 
 _speech_cache: tuple = (0.0, "", False)  # (monotonic timestamp, url, available)
@@ -108,7 +111,7 @@ def speech_server_available() -> bool:
     global _speech_cache
     from src.speech_model import base_url, served_models
 
-    url = _speech_url()
+    url = _speech_server()[0]
     if not url:
         return False
     base = base_url(url)
@@ -153,7 +156,7 @@ def setup_voice_routes():
         language: str = Form(""),
     ):
         get_current_user(request)  # auth context; anonymous is fine when auth is off
-        url = await asyncio.to_thread(_speech_url)
+        url, model = await asyncio.to_thread(_speech_server)
         if not url:
             raise HTTPException(503, "Voice input is not configured (no speech server)")
         logger.info("voice: batch transcribe request (%s)", file.filename or "clip")
@@ -161,15 +164,13 @@ def setup_voice_routes():
         import httpx
 
         from src.rag_vector import _asr_language_code
-        from src.speech_model import speech_model
+        from src.speech_model import auth_headers, base_url, speech_model
 
         lang = language.strip() or _speech_setting("video_asr_language", "VIDEO_ASR_LANGUAGE")
         code = _asr_language_code(lang)
         if "/v1/audio/transcriptions" in url:
             data: Dict[str, Any] = {
-                "model": await asyncio.to_thread(
-                    speech_model, url, _speech_setting("video_asr_model", "VIDEO_ASR_MODEL")
-                ),
+                "model": await asyncio.to_thread(speech_model, url, model),
                 "response_format": "json",
             }
             # Empty/auto omits the field so the model auto-detects (vLLM rejects
@@ -212,7 +213,9 @@ def setup_voice_routes():
             logger.warning("voice: ffmpeg unavailable/timed out (%s), sending original", e)
         try:
             async with httpx.AsyncClient(timeout=_ASR_TIMEOUT) as client:
-                resp = await client.post(url, files={"file": upload}, data=data)
+                resp = await client.post(
+                    url, files={"file": upload}, data=data, headers=auth_headers(base_url(url))
+                )
         except httpx.HTTPError as e:
             logger.warning("voice: ASR endpoint unreachable: %s", e)
             raise HTTPException(502, f"ASR endpoint unreachable: {type(e).__name__}")

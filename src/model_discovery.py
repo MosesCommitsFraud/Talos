@@ -290,6 +290,7 @@ class ModelDiscovery:
             measured_vision,
             probe_chat,
         )
+        from src.speech_model import transcribes
 
         url = item["url"]
         server = detect_server(url)
@@ -311,6 +312,8 @@ class ModelDiscovery:
                 efforts = measured_efforts(url, model)
                 info["efforts"] = efforts["efforts"]
                 info["effort_default"] = efforts["default"]
+            elif chat is False:
+                info["speech"] = transcribes(f"http://{item['host']}:{item['port']}/v1", model)
             return info
 
         with ThreadPoolExecutor(max_workers=4) as pool:

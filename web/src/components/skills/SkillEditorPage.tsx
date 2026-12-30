@@ -1,3 +1,4 @@
+import { answersChats } from '@/api/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckIcon,
@@ -167,7 +168,7 @@ export function SkillEditorPage({
   const [research, setResearch] = useState<SkillResearch | null>(null);
   const { data: endpoints, isPending: loadingModels } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
   const choices = (endpoints ?? [])
-    .filter((e) => e.is_enabled && e.model_type !== 'embedding')
+    .filter((e) => e.is_enabled && answersChats(e))
     .flatMap((e) => e.models.map((model) => ({
       key: JSON.stringify([e.id, model]), id: e.id, label: e.name, model, local: e.category === 'local',
     })))

@@ -18,6 +18,10 @@ The packages follow the [Agent Plugins format](https://agent-plugins.org/specifi
     docker compose -f docker-compose.yml -f docker-compose.plugins.yml up -d
     ```
 
+    To update a Talos built from a checkout use `bash scripts/update.sh`. Plain
+    `docker compose up` without this file switches the plugins off again; the
+    script writes the files in use to `.env` as `COMPOSE_FILE`.
+
 3. On the page, enter the repository, choose the plugin and install it.
 4. Choose a model server if the plugin uses one, and enter its variables.
 
@@ -27,6 +31,9 @@ The packages follow the [Agent Plugins format](https://agent-plugins.org/specifi
 | `TALOS_PLUGIN_IMAGES` | `ghcr.io/mosescommitsfraud/` | beginnings of the image names that may run, comma-separated |
 | `TALOS_PLUGIN_MEM`, `_CPUS`, `_PIDS` | `512m`, `1`, `256` | limits per container |
 | `TALOS_PLUGIN_PREFIX` | `<project>-plugin` | names of containers, volumes and the network |
+
+Plugins restart whenever Talos starts, with the current model and speech servers.
+One that was stopped on the page stays stopped.
 
 ## How it works
 

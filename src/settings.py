@@ -354,6 +354,11 @@ DEFAULT_SETTINGS = {
     # Ordered fallback chain for the Utility model (summarization, naming,
     # tidy actions, etc.).
     "utility_model_fallbacks": [],
+    # Speech to text (src/speech_model.py): a server of type "speech" from the
+    # model list. Empty = the first one; empty model = the server is asked.
+    "speech_endpoint_id": "",
+    "speech_model": "",
+    "speech_endpoint_added": False,
     # Monitoring page (src/monitoring). Prometheus for history: empty = look
     # for one on :9090 of the model hosts. Docker API (a read-only socket
     # proxy, see docker-compose.monitoring.yml) for container logs: empty =

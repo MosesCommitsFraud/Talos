@@ -1338,6 +1338,8 @@ export interface DiscoveredModel {
   id: string;
   /** false: refuses chat (embedding/reranker); null: unclear. */
   chat?: boolean | null;
+  /** Turns speech into text. */
+  speech?: boolean;
   vision?: boolean | null;
   efforts?: string[];
   effort_default?: string | null;

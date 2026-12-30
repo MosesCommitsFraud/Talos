@@ -49,6 +49,9 @@ export interface MeasuredModelCapabilities {
   ambiguous_default?: boolean;
 }
 
+/** Whether a model server answers chats; the others only have a job of their own. */
+export const answersChats = (e: { model_type?: string }) => e.model_type !== 'embedding' && e.model_type !== 'speech';
+
 export interface ModelEndpoint {
   category?: string;
   id: string;

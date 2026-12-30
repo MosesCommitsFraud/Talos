@@ -45,6 +45,7 @@ _ROLE_SETTINGS = (
     ("task", "task"),
     ("research", "research"),
     ("subagent", "subagent"),
+    ("speech", "asr"),
 )
 # RAG config key / env var -> role label.
 _RAG_ROLES = (

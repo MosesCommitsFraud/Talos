@@ -188,6 +188,9 @@ function ModelsSection({ s }: { s: Draft }) {
         <VisionModelRow s={s} />
         <FallbacksEditor s={s} k="vision_model_fallbacks" />
       </Section>
+      <Section title={t('settings.ai.speech')} hint={t('settings.ai.speechHint')}>
+        <EndpointModelRows s={s} epKey="speech_endpoint_id" modelKey="speech_model" label={t('settings.ai.speechModel')} speech />
+      </Section>
     </>
   );
 }

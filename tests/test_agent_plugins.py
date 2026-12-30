@@ -509,3 +509,26 @@ def test_rpc_gives_up_in_time(runner, monkeypatch):
         runner.rpc("gateway", "tools/list", {}, timeout=0.2)
     assert e.value.status_code == 504
     theirs.close()
+
+
+def test_plugins_restart_with_talos_unless_stopped(installed, monkeypatch):
+    applied = []
+    states = {"plugins": [{"name": "gateway", "state": "running"}]}
+    monkeypatch.setattr(plugins, "_runner", lambda *a, **k: states)
+    monkeypatch.setattr(plugins, "_apply", lambda plugin: applied.append(plugin["name"]))
+    plugins.restart_all()
+    assert applied == ["gateway"]
+    states["plugins"][0]["state"] = "exited"
+    plugins.restart_all()
+    assert applied == ["gateway"]
+    states["plugins"] = []  # the container got lost
+    plugins.restart_all()
+    assert applied == ["gateway", "gateway"]
+
+
+def test_talos_starts_without_the_runner(installed, monkeypatch):
+    def down(*a, **k):
+        raise plugins.PluginError("down")
+
+    monkeypatch.setattr(plugins, "_runner", down)
+    plugins.restart_all(wait=0)

@@ -13,6 +13,8 @@ import logging
 import uuid
 from typing import Dict, Optional, Tuple
 
+from sqlalchemy import func
+
 logger = logging.getLogger(__name__)
 
 AI_CHAT_TIMEOUT = 120  # seconds for a single LLM call
@@ -75,7 +77,10 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
 
     db = SessionLocal()
     try:
-        query = db.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
+        query = db.query(ModelEndpoint).filter(
+            ModelEndpoint.is_enabled == True,
+            func.coalesce(ModelEndpoint.model_type, "llm") != "speech",
+        )
         if target_endpoint_name:
             query = query.filter(ModelEndpoint.name.ilike(f"%{target_endpoint_name}%"))
         if owner:
@@ -672,7 +677,10 @@ async def do_list_models(
 
     db = SessionLocal()
     try:
-        query = db.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
+        query = db.query(ModelEndpoint).filter(
+            ModelEndpoint.is_enabled == True,
+            func.coalesce(ModelEndpoint.model_type, "llm") != "speech",
+        )
         if owner:
             query = owner_filter(query, ModelEndpoint, owner)
         endpoints = query.all()

@@ -263,6 +263,7 @@ function EndpointCard({
             <span className="truncate text-sm font-medium text-strong">{e.name}</span>
             {server && <Chip>{server}</Chip>}
             {e.model_type === 'image' && <Chip>{t('settings.models.image')}</Chip>}
+            {e.model_type === 'speech' && <Chip>{t('settings.models.speech')}</Chip>}
           </div>
           <div className="truncate font-mono text-xs text-muted-foreground">{e.base_url}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
@@ -399,7 +400,8 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
             {found.length === 0 && <p className="text-xs text-muted-foreground">{t('settings.models.page.foundNone')}</p>}
             {found.map(({ base, item }) => {
               const infos = item.model_info?.length ? item.model_info : item.models.map((id) => ({ id }) as DiscoveredModel);
-              const chatCapable = infos.some((m) => m.chat !== false);
+              const speech = infos.some((m) => m.speech);
+              const usable = speech || infos.some((m) => m.chat !== false);
               return (
                 <div key={base} className="flex items-start justify-between gap-3 rounded-lg border bg-background px-3 py-2">
                   <div className="min-w-0 space-y-0.5">
@@ -417,12 +419,12 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
                       </div>
                     ))}
                   </div>
-                  {chatCapable ? (
+                  {usable ? (
                     <Button
                       size="sm"
                       disabled={busy}
                       onClick={() =>
-                        void run(() => addModelEndpoint({ baseUrl: base, modelType: 'llm' }), t('settings.models.endpointAdded'), () => {
+                        void run(() => addModelEndpoint({ baseUrl: base, modelType: speech ? 'speech' : 'llm' }), t('settings.models.endpointAdded'), () => {
                           setFound((cur) => (cur ?? []).filter((x) => x.base !== base));
                           onAdded();
                         })
@@ -459,10 +461,10 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
               onChange={(e) => setApiKey(e.target.value)}
             />
             <Select
-              className="w-28"
+              className="w-40"
               value={kind}
               onChange={setKind}
-              options={[{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }]}
+              options={[{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }, { value: 'speech', label: t('settings.models.speech') }]}
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -510,7 +512,7 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
   const [caps, setCaps] = useState<CapabilityMap>(endpoint.model_capabilities ?? {});
-  const kinds = [{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }];
+  const kinds = [{ value: 'llm', label: t('settings.models.llm') }, { value: 'image', label: t('settings.models.image') }, { value: 'speech', label: t('settings.models.speech') }];
   if (!kinds.some((k) => k.value === kind)) kinds.push({ value: kind, label: kind });
 
   const save = async () => {
@@ -561,7 +563,7 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
           <Switch checked={clearKey} onCheckedChange={setClearKey} />
         </Row>
       )}
-      <div className="space-y-2 border-t border-border/60 pt-3">
+      {kind !== 'speech' && <div className="space-y-2 border-t border-border/60 pt-3">
         <div className="space-y-0.5">
           <div className="text-sm text-foreground">{t('settings.models.caps.title')}</div>
           <p className="text-[13px] leading-snug text-muted-foreground">{t('settings.models.caps.hint')}</p>
@@ -573,7 +575,7 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
           onChange={setCaps}
           measured={endpoint.measured_capabilities}
         />
-      </div>
+      </div>}
       {err && <p className="px-1 text-xs text-destructive-foreground">{err}</p>}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>

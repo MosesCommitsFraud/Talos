@@ -1351,6 +1351,18 @@ async def _startup_event():
 
     _startup_tasks.append(asyncio.create_task(_git_skills_loop()))
 
+    async def _start_services():
+        from src import agent_plugins, speech_model
+
+        # The speech server first: plugins are given its address.
+        for work in (speech_model.add_configured_server, agent_plugins.restart_all):
+            try:
+                await asyncio.to_thread(work)
+            except Exception as e:
+                logger.warning("%s failed: %s", work.__name__, e)
+
+    _startup_tasks.append(asyncio.create_task(_start_services()))
+
     # Model test suite (src/modeltest): runs go through this app's own routes,
     # and a test that was running when Talos stopped is continued.
     from src.modeltest import grader as _modeltest_grader

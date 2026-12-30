@@ -19,10 +19,12 @@ their folders; without it, the repository itself is the plugin.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
@@ -31,6 +33,8 @@ import httpx
 
 from src import rag_git_sync as gs
 from src.secret_storage import decrypt, encrypt
+
+logger = logging.getLogger(__name__)
 
 RUNNER_URL = os.getenv("TALOS_PLUGIN_RUNNER_URL", "").strip().rstrip("/")
 _RUNNER_KEY = os.getenv("TALOS_PLUGIN_RUNNER_KEY", "").strip()
@@ -257,18 +261,18 @@ def model_servers() -> List[Dict[str, str]]:
 
 
 def speech_server() -> Dict[str, str]:
-    """Talos' own speech server (RAG settings or VIDEO_ASR_URL) as base address and
+    """Talos' own speech server (src/speech_model.py) as base address and
     model, {} without one. Only the OpenAI kind: services/video_asr answers in a
     form of its own, which no plugin knows. The model is only a name set by hand;
     otherwise the plugin asks the server, and so notices when it changes."""
-    from src.rag_config import _endpoint, global_config
-    from src.speech_model import base_url
+    from src import speech_model as speech
+    from src.rag_config import global_config
 
-    cfg = global_config()
-    base = base_url(_endpoint(cfg, "video_asr_url", "VIDEO_ASR_URL", os.environ))
+    url, model = speech.speech_server(global_config())
+    base = speech.base_url(url)
     if not base:
         return {}
-    return {"url": base, "model": _endpoint(cfg, "video_asr_model", "VIDEO_ASR_MODEL", os.environ)}
+    return {"url": base, "model": model}
 
 
 def _uses_speech(plugin: Dict[str, Any]) -> bool:
@@ -471,6 +475,32 @@ def configure(
 def start(name: str) -> None:
     # Created anew rather than started: the model server may have changed since.
     _apply(_get(name))
+
+
+def restart_all(wait: float = 60.0) -> None:
+    """Restart the plugins with Talos, so that an update or a changed server
+    reaches them. One the admin stopped stays stopped."""
+    if not RUNNER_URL or not load():
+        return
+    deadline = time.monotonic() + wait
+    while True:  # the runner may start later than Talos
+        try:
+            states = {p["name"]: p["state"] for p in _runner("GET", "/plugins")["plugins"]}
+            break
+        except PluginError as e:
+            if time.monotonic() > deadline:
+                logger.warning("plugins not restarted: %s", e)
+                return
+            time.sleep(2)
+    for name, plugin in load().items():
+        # Stopping leaves the container; a missing one was lost.
+        if states.get(name, "missing") not in ("running", "restarting", "missing"):
+            continue
+        try:
+            _apply(plugin)
+            logger.info("plugin %s restarted", name)
+        except PluginError as e:
+            logger.warning("plugin %s not restarted: %s", name, e)
 
 
 def stop(name: str) -> None:

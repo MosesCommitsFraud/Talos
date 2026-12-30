@@ -1295,8 +1295,6 @@ def _apply_saved_rag_config(cfg: Optional[Dict[str, Any]] = None) -> None:
         "rerank_api_key": "RERANK_API_KEY",
         "sparse_model": "RAG_SPARSE_MODEL",
         "query_prefix": "RAG_QUERY_PREFIX",
-        "video_asr_url": "VIDEO_ASR_URL",
-        "video_asr_model": "VIDEO_ASR_MODEL",
         "video_asr_language": "VIDEO_ASR_LANGUAGE",
         "video_asr_prompt": "VIDEO_ASR_PROMPT",
         "image_embed_url": "IMAGE_EMBED_URL",
@@ -1312,6 +1310,9 @@ def _apply_saved_rag_config(cfg: Optional[Dict[str, Any]] = None) -> None:
         value = str(cfg.get(key) or "").strip()
         if value:
             os.environ[env_name] = value
+    from src.speech_model import export_env
+
+    export_env(cfg)
     # Boolean toggles set explicitly (not via the truthy-skip loop) so turning
     # one back off actually clears the env in a long-lived app process.
     from src.rag_config import lane_env
@@ -3668,7 +3669,7 @@ class VectorRAG:
         on error so the queue shows the real reason, not a bare status code."""
         import httpx
 
-        from src.speech_model import speech_model
+        from src.speech_model import auth_headers, base_url, speech_model
 
         url = os.getenv("VIDEO_ASR_URL", "").strip()
         timeout = float(os.getenv("VIDEO_ASR_TIMEOUT", "1800"))
@@ -3695,7 +3696,11 @@ class VectorRAG:
                 if prompt:
                     data["prompt"] = prompt
             resp = httpx.post(
-                url, files={"file": (os.path.basename(wav_path), fh)}, data=data, timeout=timeout
+                url,
+                files={"file": (os.path.basename(wav_path), fh)},
+                data=data,
+                headers=auth_headers(base_url(url)),
+                timeout=timeout,
             )
         if resp.status_code >= 400:
             raise RuntimeError(f"ASR endpoint {resp.status_code}: {resp.text[:300]}")

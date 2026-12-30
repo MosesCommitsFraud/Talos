@@ -43,7 +43,7 @@ _live: Dict[str, Tuple[float, Optional[List[str]]]] = {}
 _live_lock = threading.Lock()
 
 # Endpoint types that never answer chat requests.
-_NON_CHAT_ENDPOINT_TYPES = ("image", "embedding")
+_NON_CHAT_ENDPOINT_TYPES = ("image", "embedding", "speech")
 
 
 def _ids(raw: Any) -> List[str]:
