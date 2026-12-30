@@ -1,4 +1,4 @@
-fastapi>=0.118
+fastapi>=0.169.1
 asyncssh>=2.25,<3
 # Pulled in by other packages (chromadb). 1.46.0 (2026-12-04) changed
 # opentelemetry._logs.get_logger, which FastAPI's request telemetry calls with
@@ -19,7 +19,7 @@ psycopg[binary]
 pymysql
 pymssql
 # Pinned to sandbox/requirements.txt: tests import sandbox/sql_worker.py in this image.
-sqlglot==30.12.0
+sqlglot==30.41.0
 pypdf
 beautifulsoup4
 charset-normalizer
@@ -32,10 +32,10 @@ seaborn
 plotly
 scikit-learn
 statsmodels
-autots==1.0.4
-holidays==0.108
+autots==1.0.5
+holidays==0.111
 # Model test suite grader: Claude Code through the Agent SDK (bundles the claude CLI).
-claude-agent-sdk==0.2.189
+claude-agent-sdk==0.2.205
 chromadb-client
 qdrant-client
 fastembed
