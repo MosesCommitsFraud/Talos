@@ -183,6 +183,8 @@
 
   --shimmer-peak: color-mix(in srgb, var(--foreground) 85%, transparent);
 
+  /* A card in an answer: the page with a breath of the text colour, no line. */
+  --chat-card: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
   --code: #fcfcfc;
   --inline-code: rgb(22 22 22 / 8%);
   --syntax-comment: #5c5c5c;

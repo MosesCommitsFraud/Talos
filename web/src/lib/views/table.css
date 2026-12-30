@@ -1,5 +1,5 @@
 .tb-head { margin-bottom: 8px; }
-.tb-head .t-note b { font-weight: 500; color: var(--talos-fg); }
+.tb-head .t-note b { font-weight: 530; color: var(--talos-fg); }
 .tb-tools { gap: 6px; }
 .tb th { cursor: pointer; user-select: none; }
 .tb th:hover { color: var(--talos-fg); }

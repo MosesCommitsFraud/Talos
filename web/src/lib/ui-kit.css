@@ -12,7 +12,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; background: transparent; color: var(--talos-fg);
-  font-family: var(--talos-font); font-size: 14px; line-height: 1.5;
+  font-family: var(--talos-font); font-size: 14px; font-weight: 440; line-height: 1.5;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 /* The frame grows with its content, so the document itself never scrolls —
@@ -35,14 +35,14 @@ body { overflow-x: clip; }
 .t-scroll { overflow-x: auto; max-width: 100%; }
 /* Flush with the chat text; 2px keeps focus rings and shadows inside. */
 #talos-root { padding: 2px; }
-:where(h1, h2, h3, h4) { margin: 0 0 8px; font-weight: 500; line-height: 1.3; }
-:where(h1) { font-size: 18px; } :where(h2) { font-size: 16px; } :where(h3, h4) { font-size: 14px; }
+:where(h1, h2, h3, h4) { margin: 0 0 6px; font-weight: 600; line-height: 1.5; }
+:where(h1) { font-size: 17px; } :where(h2) { font-size: 15px; } :where(h3, h4) { font-size: 14px; }
 :where(p) { margin: 0 0 8px; }
-:where(b, strong) { font-weight: 500; }
+:where(b, strong) { font-weight: 600; }
 :where(a) { color: var(--talos-accent); text-decoration: none; }
 :where(svg) { display: block; max-width: 100%; }
 :where(svg text) { fill: currentColor; font-family: var(--talos-font); }
-:where(code, pre) { font-family: var(--talos-mono); font-size: 12px; }
+:where(code, pre) { font-family: var(--talos-mono); font-size: 13px; }
 
 /* ── Layout ── */
 .t-stack { display: flex; flex-direction: column; gap: 12px; }
@@ -53,49 +53,42 @@ body { overflow-x: clip; }
 @media (max-width: 560px) { .t-split { grid-template-columns: 1fr; } }
 
 /* ── Surfaces & text ── */
-/* Claude's interactive answers: the view is open on the page; numbers sit
-   on filled tiles without a border (surface-1, 8px); a bordered card
-   (`raised`: surface-2, hairline, 12px) is only for one bounded object such
-   as an offer or a record; `accent` marks the recommended one. */
-.t-card {
-  background: var(--talos-surface); border: 0; border-radius: 10px;
-  padding: 10px 12px; min-width: 0;
-}
-.t-card.raised {
-  background: var(--talos-raised); border: 0.5px solid var(--talos-border-strong); border-radius: 12px;
-  padding: 12px 14px;
-}
-.t-card.accent { border: 2px solid var(--talos-accent); }
+/* One faint fill is the only edge a surface has: the card around the view, and
+   a step on it for figures that stand side by side. Facts under one another
+   are parted by hairlines (t-list), not by boxes. `raised` is one bounded
+   object such as an offer or a record; `accent` marks the recommended one. */
+.t-card { background: var(--talos-surface); border: 0; border-radius: 8px; padding: 10px; min-width: 0; }
+.t-card.raised { background: transparent; box-shadow: inset 0 0 0 0.5px var(--talos-border-strong); padding: 12px; }
+.t-card.accent { box-shadow: inset 0 0 0 1px var(--talos-fg); }
 .t-badge {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 8px;
-  font-size: 12px; background: color-mix(in srgb, var(--talos-accent) 16%, transparent); color: var(--talos-accent);
+  display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 4px;
+  font-size: 12px; font-weight: 530; line-height: 18px; background: color-mix(in srgb, var(--talos-fg) 8%, transparent); color: var(--talos-fg);
 }
 /* One level only: a card inside a card is just a group. Models nest panels
    readily; this keeps the view from turning into boxes in boxes. */
 .t-card .t-card, .t-card .t-map, .t-card .t-seg { box-shadow: none; }
 .t-card .t-card, .t-card .t-card.raised { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
-.t-card .t-map { border-color: transparent; }
 /* A section heading without a box: use instead of wrapping parts in cards. */
 .t-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .t-section + .t-section { margin-top: 8px; }
-.t-title { margin: 0 0 8px; font-size: 15px; font-weight: 500; color: var(--talos-fg); }
+.t-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--talos-fg); }
 .t-label { font-size: 12px; color: var(--talos-muted); }
 .t-muted { color: var(--talos-muted); }
-.t-note { font-size: 12px; color: var(--talos-muted); margin: 0; }
+.t-note { font-size: 12px; line-height: 18px; color: var(--talos-faint, var(--talos-muted)); margin: 0; }
 .t-num { font-variant-numeric: tabular-nums; }
-.t-divider { height: 1px; background: var(--talos-border); border: 0; margin: 4px 0; }
+.t-divider { height: 0.5px; background: var(--talos-border-strong); border: 0; margin: 4px 0; }
 .t-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
-  font-size: 11px; color: var(--talos-muted); background: var(--talos-surface); border: 0.5px solid var(--talos-border);
+  display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 5px; border-radius: 4px;
+  font-size: 12px; line-height: 18px; color: var(--talos-muted); background: color-mix(in srgb, var(--talos-fg) 7%, transparent);
 }
-.t-chip.accent { color: var(--talos-accent); border-color: color-mix(in srgb, var(--talos-accent) 35%, transparent); }
+.t-chip.accent { color: var(--talos-fg); background: color-mix(in srgb, var(--talos-fg) 12%, transparent); }
 
 /* ── KPI tiles ── */
 .t-kpi { display: flex; flex-direction: column; gap: 2px; }
-.t-kpi-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--talos-muted); }
-.t-kpi-value { margin-top: 2px; font-size: 24px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.t-kpi-value small { font-size: 13px; font-weight: 400; color: var(--talos-muted); margin-left: 3px; }
-.t-delta { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--talos-muted); }
+.t-kpi-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; color: var(--talos-muted); }
+.t-kpi-value { font-size: 20px; font-weight: 600; line-height: 26px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.t-kpi-value small { line-height: 1; font-size: 13px; font-weight: 440; letter-spacing: 0; color: var(--talos-muted); margin-left: 3px; }
+.t-delta { font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--talos-muted); }
 .t-delta.up { color: var(--talos-good); }
 .t-delta.down { color: var(--talos-critical); }
 
@@ -105,31 +98,27 @@ body { overflow-x: clip; }
 /* The live value of a control: a small muted badge with tabular figures. */
 .t-field output, .t-field .t-value, output.t-value {
   min-width: 40px; padding: 2px 7px; border-radius: 6px; background: var(--talos-muted-chip);
-  color: var(--talos-fg); font: 500 12px/1.4 var(--talos-font); font-variant-numeric: tabular-nums; text-align: center;
+  color: var(--talos-fg); font: 530 12px/1.4 var(--talos-font); font-variant-numeric: tabular-nums; text-align: center;
 }
 .t-field > label, .t-field > .t-label { align-items: center; }
 
-/* Buttons — web/src/components/ui/button.tsx: "outline" is the plain button,
- * `.primary` the filled Talos-blue one, `.ghost` the borderless one. */
+/* Buttons, as in the app (components/ui/button.tsx): the plain one is neutral,
+ * `.primary` the contrast one, `.ghost` has no ground. Colour changes at once. */
 :where(button), .t-btn {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 32px; padding: 0 12px; border-radius: 8px; white-space: nowrap;
-  border: 0.5px solid var(--talos-border-strong); background: transparent; color: var(--talos-fg);
-  font: 400 14px/1 var(--talos-font); cursor: pointer; outline: none;
-  transition: background-color .15s, border-color .15s, color .15s, transform .1s;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 28px; padding: 0 11px; border-radius: 6px; white-space: nowrap;
+  border: 0; background: color-mix(in srgb, var(--talos-fg) 8%, transparent); color: var(--talos-fg);
+  font: 530 13px/1 var(--talos-font); cursor: default; outline: none;
 }
-:where(button):hover, .t-btn:hover { background: var(--talos-surface); }
-:where(button):active, .t-btn:active { transform: scale(.98); }
-:where(button):focus-visible, .t-btn:focus-visible { box-shadow: 0 0 0 2px var(--talos-bg), 0 0 0 4px var(--talos-ring); }
-:where(button):disabled, .t-btn:disabled { opacity: .6; pointer-events: none; }
-.t-btn.primary, :where(:root[data-theme=dark]) .t-btn.primary {
-  background: var(--talos-accent); border-color: var(--talos-accent); color: var(--talos-accent-fg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .05), inset 0 1px rgb(255 255 255 / .16);
-}
-.t-btn.primary:hover, :where(:root[data-theme=dark]) .t-btn.primary:hover { background: color-mix(in srgb, var(--talos-accent) 90%, transparent); }
-.t-btn.ghost, :where(:root[data-theme=dark]) .t-btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+:where(button):hover, .t-btn:hover { background: color-mix(in srgb, var(--talos-fg) 12%, transparent); }
+:where(button):active, .t-btn:active { background: color-mix(in srgb, var(--talos-fg) 16%, transparent); }
+:where(button):focus-visible, .t-btn:focus-visible { outline: 2px solid var(--talos-ring); outline-offset: 2px; }
+:where(button):disabled, .t-btn:disabled { opacity: .5; pointer-events: none; }
+.t-btn.primary, :where(:root[data-theme=dark]) .t-btn.primary { background: var(--talos-contrast, var(--talos-accent)); color: var(--talos-contrast-fg, var(--talos-accent-fg)); }
+.t-btn.primary:hover, :where(:root[data-theme=dark]) .t-btn.primary:hover { background: color-mix(in srgb, var(--talos-contrast, var(--talos-accent)) 90%, transparent); }
+.t-btn.ghost, :where(:root[data-theme=dark]) .t-btn.ghost { background: transparent; }
 .t-btn.ghost:hover, :where(:root[data-theme=dark]) .t-btn.ghost:hover { background: var(--talos-hover); }
-.t-btn.sm { height: 28px; padding: 0 10px; gap: 6px; font-size: 13px; }
+.t-btn.sm { height: 24px; padding: 0 9px; border-radius: 4px; }
 
 /* Select: talos.kit wraps each single-choice <select> in a button and a
  * floating list — rounded, with a check on the chosen row and a short
@@ -139,9 +128,9 @@ body { overflow-x: clip; }
 .t-field .t-select, .t-select.block { display: flex; width: 100%; }
 .t-select > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .t-select-btn, :where(:root[data-theme=dark]) .t-select-btn {
-  width: 100%; height: 32px; justify-content: space-between; gap: 10px; padding: 0 8px 0 12px; border-radius: 8px;
-  border: 0.5px solid var(--talos-border-strong); background: transparent; box-shadow: none;
-  font: 400 14px/1 var(--talos-font); color: var(--talos-fg); text-align: left; transform: none;
+  width: 100%; height: 28px; justify-content: space-between; gap: 8px; padding: 0 6px 0 8px; border-radius: 6px;
+  border: 0; background: var(--talos-field); box-shadow: inset 0 0 0 0.5px var(--talos-border-strong);
+  font: 440 13px/1 var(--talos-font); color: var(--talos-fg); text-align: left;
 }
 .t-select-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-select-btn::after {
@@ -149,84 +138,78 @@ body { overflow-x: clip; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat;
 }
-.t-select-btn:hover { background: var(--talos-surface); }
-.t-select-btn[aria-expanded="true"] { border-color: color-mix(in srgb, var(--talos-accent) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--talos-accent) 18%, transparent); }
+.t-select-btn:hover { background: var(--talos-hover); }
+.t-select-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--talos-ring); }
 .t-select-btn[aria-expanded="true"]::after { transform: rotate(180deg); }
 .t-select-menu {
   position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; max-width: min(320px, 90vw); max-height: 264px; overflow-y: auto;
-  margin: 0; padding: 4px; list-style: none; border-radius: 10px;
-  background: linear-gradient(var(--talos-popover), var(--talos-popover)), var(--talos-bg); border: 0.5px solid var(--talos-border-strong);
-  box-shadow: 0 12px 32px rgb(0 0 0 / .22), 0 2px 6px rgb(0 0 0 / .08);
-  transform-origin: top center; animation: t-menu .14s cubic-bezier(.3, .9, .3, 1);
+  margin: 0; padding: 2px; list-style: none; border-radius: 6px;
+  background: linear-gradient(var(--talos-popover), var(--talos-popover)), var(--talos-bg);
+  box-shadow: 0 0 0 0.5px var(--talos-border-strong), 0 4px 8px rgb(0 0 0 / .12), 0 8px 16px rgb(0 0 0 / .1);
 }
 .t-select-menu.up { top: auto; bottom: calc(100% + 4px); transform-origin: bottom center; }
-@keyframes t-menu { from { opacity: 0; transform: scale(.97) translateY(-2px); } to { opacity: 1; transform: none; } }
 .t-select-menu [role=option] {
-  position: relative; display: flex; align-items: center; min-height: 30px; padding: 4px 10px 4px 30px; border-radius: 6px;
-  font-size: 14px; white-space: nowrap; cursor: pointer; user-select: none;
+  position: relative; display: flex; align-items: center; min-height: 28px; padding: 4px 28px 4px 8px; border-radius: 4px;
+  font-size: 13px; white-space: nowrap; cursor: default; user-select: none;
 }
-.t-select-menu [role=option].active { background: var(--talos-surface); }
+.t-select-menu [role=option].active { background: var(--talos-hover); }
 .t-select-menu [role=option][aria-disabled="true"] { opacity: .45; cursor: default; }
-.t-select-menu [role=option][aria-selected="true"] { font-weight: 500; }
 .t-select-menu [role=option][aria-selected="true"]::before {
-  content: ''; position: absolute; left: 9px; width: 14px; height: 14px; background: var(--talos-accent);
+  content: ''; position: absolute; right: 8px; width: 14px; height: 14px; background: var(--talos-fg);
   -webkit-mask: var(--t-check) center / 12px no-repeat; mask: var(--t-check) center / 12px no-repeat;
 }
 .t-select-group { padding: 6px 10px 2px; font-size: 12px; color: var(--talos-muted); }
 
 /* Inputs / selects — web/src/components/ui/misc.tsx Input and ui/select.tsx. */
 :where(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), select, textarea) {
-  height: 32px; width: auto; min-width: 0; padding: 0 10px; border-radius: 8px;
-  border: 0.5px solid var(--talos-border-strong); background: transparent; color: var(--talos-fg);
-  font: 14px var(--talos-font); outline: none; transition: border-color .15s, box-shadow .15s;
+  height: 28px; width: auto; min-width: 0; padding: 0 8px; border-radius: 6px;
+  border: 0; background: var(--talos-field); box-shadow: inset 0 0 0 0.5px var(--talos-border-strong); color: var(--talos-fg);
+  font: 440 13px var(--talos-font); outline: none;
 }
-:where(:root[data-theme=dark]) :where(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), select, textarea) { background: var(--talos-input-fill-soft); }
-:where(input, select, textarea)::placeholder { color: var(--talos-muted); }
+:where(input, select, textarea)::placeholder { color: var(--talos-faint, var(--talos-muted)); }
 :where(input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea):focus-visible {
-  border-color: var(--talos-ring); box-shadow: 0 0 0 2px color-mix(in srgb, var(--talos-ring) 30%, transparent);
+  box-shadow: inset 0 0 0 1px var(--talos-ring);
 }
 :where(select) {
   -webkit-appearance: none; appearance: none; padding-right: 30px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 9px center;
 }
-:where(select):hover { border-color: color-mix(in srgb, var(--talos-ring) 60%, transparent); }
 :where(textarea) { height: auto; min-height: 88px; padding: 8px 10px; line-height: 1.5; resize: vertical; }
 /* Segmented control: a soft well; the pressed segment is marked by an
  * indicator that glides between buttons (talos.kit adds it, so it works for
  * any .t-seg the UI renders). Without JS the pressed button still lifts.
  * <div class="t-seg"><button aria-pressed="true">Monat</button>…</div> */
 .t-seg {
-  position: relative; isolation: isolate; display: inline-flex; width: fit-content; gap: 2px; padding: 3px;
-  border-radius: 10px; background: color-mix(in srgb, var(--talos-fg) 6%, transparent);
+  position: relative; isolation: isolate; display: inline-flex; width: fit-content; padding: 2px;
+  border-radius: 6px; background: color-mix(in srgb, var(--talos-fg) 6%, transparent);
 }
 .t-seg > button, :where(:root[data-theme=dark]) .t-seg > button {
-  position: relative; z-index: 1; height: 26px; min-width: 0; padding: 0 12px; border: 0; border-radius: 7px; box-shadow: none;
-  background: transparent; color: var(--talos-muted); font: 400 13px/1 var(--talos-font);
-  transition: color .2s ease, background-color .2s ease; transform: none;
+  position: relative; z-index: 1; height: 24px; min-width: 0; padding: 0 10px; border-radius: 4px;
+  background: transparent; color: var(--talos-muted); font: 530 13px/1 var(--talos-font);
 }
 .t-seg > button:hover { background: transparent; color: var(--talos-fg); }
-.t-seg > button[aria-pressed="true"], .t-seg > button.active { color: var(--talos-fg); font-weight: 500; }
-.t-seg:not(.t-ready) > button[aria-pressed="true"], .t-seg:not(.t-ready) > button.active { background: var(--talos-raised); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.t-seg > button[aria-pressed="true"], .t-seg > button.active { color: var(--talos-fg); }
+.t-seg:not(.t-ready) > button[aria-pressed="true"], .t-seg:not(.t-ready) > button.active { background: var(--talos-raised); box-shadow: 0 0 0 0.5px var(--talos-border-strong); }
 .t-seg-ind {
-  position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 7px;
-  background: var(--talos-raised); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 0.5px var(--talos-border-strong);
-  transition: transform .28s cubic-bezier(.3, .9, .3, 1), width .28s cubic-bezier(.3, .9, .3, 1);
+  position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 0; width: 0; border-radius: 4px;
+  background: var(--talos-raised); box-shadow: 0 0 0 0.5px var(--talos-border-strong), 0 1px 2px rgb(0 0 0 / .08);
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), width .2s cubic-bezier(.2, .8, .2, 1);
 }
 
 /* Tabs: quiet text buttons; a soft pill glides behind the selected one.
  * <div class="t-tabs"><button aria-selected="true">Übersicht</button>…</div> */
 .t-tabs { position: relative; isolation: isolate; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .t-tabs > button, :where(:root[data-theme=dark]) .t-tabs > button {
-  position: relative; z-index: 1; flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; box-shadow: none;
-  color: var(--talos-muted); font: 400 14px/1 var(--talos-font); transition: color .2s ease; transform: none;
+  position: relative; z-index: 1; flex: none; height: 28px; padding: 0 10px; border-radius: 6px; background: transparent;
+  color: var(--talos-muted); font: 530 13px/1 var(--talos-font);
 }
 .t-tabs > button:hover { background: transparent; color: var(--talos-fg); }
-.t-tabs > button[aria-selected="true"] { color: var(--talos-fg); font-weight: 500; }
+.t-tabs > button[aria-selected="true"] { color: var(--talos-fg); }
 .t-tabs-ind {
-  position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 0; border-radius: 8px;
+  position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 0; border-radius: 6px;
   background: color-mix(in srgb, var(--talos-fg) 8%, transparent);
-  transition: transform .3s cubic-bezier(.3, .9, .3, 1), width .3s cubic-bezier(.3, .9, .3, 1);
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), width .2s cubic-bezier(.2, .8, .2, 1);
 }
 [data-tab-panel][hidden] { display: none; }
 [data-tab-panel] { animation: t-fade .25s ease; }
@@ -235,101 +218,61 @@ body { overflow-x: clip; }
  * the group has data-single. <div class="t-chips"><button aria-pressed="true">Nord</button>…</div> */
 .t-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .t-chips > button, :where(:root[data-theme=dark]) .t-chips > button {
-  height: 28px; padding: 0 12px; gap: 6px; border-radius: 999px; font: 400 13px/1 var(--talos-font);
-  border: 0.5px solid var(--talos-border-strong); background: transparent; color: var(--talos-fg);
-  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .12s ease;
+  height: 24px; padding: 0 8px; gap: 6px; border-radius: 4px; font: 530 13px/1 var(--talos-font);
+  background: color-mix(in srgb, var(--talos-fg) 7%, transparent); color: var(--talos-muted);
 }
 .t-chips > button::before {
   content: ''; width: 0; height: 12px; margin-right: -6px; opacity: 0;
   background: currentColor; -webkit-mask: var(--t-check) center / 12px no-repeat; mask: var(--t-check) center / 12px no-repeat;
   transition: width .18s ease, margin .18s ease, opacity .18s ease;
 }
-.t-chips > button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--talos-accent) 14%, transparent);
-  border-color: color-mix(in srgb, var(--talos-accent) 45%, transparent); color: var(--talos-accent);
-}
+.t-chips > button[aria-pressed="true"] { background: color-mix(in srgb, var(--talos-fg) 14%, transparent); color: var(--talos-fg); }
 .t-chips > button[aria-pressed="true"]::before { width: 12px; margin-right: 0; opacity: 1; }
-.t-chips > button:active { transform: scale(.96); }
 
 /* Option cards: a radio or checkbox inside a card-sized label — for choosing
- * a plan, a scenario, a variant. The chosen one gets the accent border.
+ * a plan, a scenario, a variant. The chosen one gets a line in the text colour.
  * <label class="t-option"><input type="radio" name="plan"><span><b>Basis</b><small>…</small></span></label> */
 .t-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(var(--t-min, 160px), 1fr)); }
 .t-option {
-  position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
-  border: 0.5px solid var(--talos-border-strong); background: var(--talos-raised);
-  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease, transform .12s ease;
+  position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 10px; border-radius: 8px; cursor: default;
+  box-shadow: inset 0 0 0 0.5px var(--talos-border-strong);
 }
-.t-option:hover { border-color: color-mix(in srgb, var(--talos-fg) 28%, transparent); }
-.t-option:active { transform: scale(.99); }
-.t-option:has(input:checked) { border-color: var(--talos-accent); box-shadow: 0 0 0 1px var(--talos-accent); background: color-mix(in srgb, var(--talos-accent) 6%, var(--talos-raised)); }
+.t-option:hover { background: var(--talos-hover); }
+.t-option:has(input:checked) { box-shadow: inset 0 0 0 1px var(--talos-fg); }
 .t-option > input { margin-top: 2px; }
-.t-option b { display: block; font-weight: 500; font-size: 14px; }
+.t-option b { display: block; font-weight: 530; font-size: 14px; }
 .t-option small { display: block; margin-top: 2px; font-size: 12px; color: var(--talos-muted); }
 
-/* Checkbox and radio: drawn, with a short pop when they turn on. */
+/* Checkbox and radio, as in the app. */
 :root { --t-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E"); }
-:where(input[type=checkbox]:not(.t-switch):not([role=switch]), input[type=radio]) {
+:where(input[type=checkbox], input[type=radio]) {
   -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 0; vertical-align: -3px;
-  border: 1px solid color-mix(in srgb, var(--talos-fg) 30%, transparent); border-radius: 5px; background: transparent; cursor: pointer;
-  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+  border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px var(--talos-border-strong); cursor: default;
 }
 :where(input[type=radio]) { border-radius: 50%; }
-:where(input[type=checkbox]:not(.t-switch):not([role=switch]), input[type=radio]):hover { border-color: color-mix(in srgb, var(--talos-fg) 50%, transparent); }
-:where(input[type=checkbox]:not(.t-switch):not([role=switch]), input[type=radio]):checked { background: var(--talos-accent); border-color: var(--talos-accent); animation: t-pop .22s cubic-bezier(.3, 1.5, .5, 1); }
-:where(input[type=checkbox]:not(.t-switch):not([role=switch]))::after {
-  content: ''; position: absolute; inset: 0; background: var(--talos-accent-fg);
+:where(input[type=checkbox], input[type=radio]):hover { background: var(--talos-hover); }
+:where(input[type=checkbox], input[type=radio]):checked { background: var(--talos-contrast, var(--talos-accent)); box-shadow: none; }
+:where(input[type=checkbox])::after {
+  content: ''; position: absolute; inset: 0; background: var(--talos-contrast-fg, var(--talos-accent-fg)); opacity: 0;
   -webkit-mask: var(--t-check) center / 12px no-repeat; mask: var(--t-check) center / 12px no-repeat;
-  transform: scale(.4); opacity: 0; transition: transform .18s cubic-bezier(.3, 1.5, .5, 1), opacity .12s ease;
 }
-:where(input[type=checkbox]:not(.t-switch):not([role=switch])):checked::after { transform: scale(1); opacity: 1; }
-:where(input[type=radio])::after {
-  content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--talos-accent-fg);
-  transform: scale(0); transition: transform .18s cubic-bezier(.3, 1.5, .5, 1);
-}
-:where(input[type=radio]):checked::after { transform: scale(1); }
-:where(input[type=checkbox], input[type=radio]):focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--talos-ring) 35%, transparent); outline: none; }
+:where(input[type=checkbox]):checked::after { opacity: 1; }
+:where(input[type=radio]):checked::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--talos-contrast-fg, var(--talos-accent-fg)); }
+:where(input[type=checkbox], input[type=radio]):focus-visible { outline: 2px solid var(--talos-ring); outline-offset: 2px; }
+:where(input[type=checkbox], input[type=radio]):disabled { opacity: .5; }
 
-/* Switch: a 38×22 track with an 18px white knob that springs across and
- * shows a small check when on; the knob stretches while pressed.
- * <input type="checkbox" class="t-switch"> or role="switch". */
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]) {
-  -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box;
-  width: 38px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--talos-fg) 16%, transparent); cursor: pointer; vertical-align: middle;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / .12);
-  transition: background-color .25s ease, box-shadow .2s ease;
-}
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch])::before {
-  content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px;
-  background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / .22), 0 0 0 0.5px rgb(0 0 0 / .05);
-  transition: transform .34s cubic-bezier(.3, 1.4, .5, 1), width .2s ease;
-}
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch])::after {
-  content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--talos-accent);
-  -webkit-mask: var(--t-check) center / 10px no-repeat; mask: var(--t-check) center / 10px no-repeat;
-  opacity: 0; transform: scale(.5); transition: transform .34s cubic-bezier(.3, 1.4, .5, 1), opacity .2s ease;
-}
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):hover { background: color-mix(in srgb, var(--talos-fg) 22%, transparent); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):checked { background: var(--talos-accent); box-shadow: inset 0 1px 2px rgb(0 0 0 / .1); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):checked:hover { background: color-mix(in srgb, var(--talos-accent) 88%, var(--talos-fg)); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):checked::before { transform: translateX(16px); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):checked::after { opacity: 1; transform: translateX(16px) scale(1); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):active::before { width: 22px; }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):checked:active::before { transform: translateX(12px); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):checked:active::after { transform: translateX(14px) scale(1); }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--talos-ring) 35%, transparent); outline: none; }
-:where(input[type=checkbox].t-switch, input[type=checkbox][role=switch]):disabled { opacity: .5; cursor: not-allowed; }
-/* A switch with its label on one line: <label class="t-toggle"><input type="checkbox" class="t-switch"> Prognose</label> */
-.t-toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--talos-fg); cursor: pointer; user-select: none; }
+/* t-switch / role="switch": the app has no sliding switches, so these are the
+ * checkbox above. The class stays, answers in old chats use it. */
+/* One with its label on one line: <label class="t-toggle"><input type="checkbox" class="t-switch"> Prognose</label> */
+.t-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--talos-fg); cursor: default; user-select: none; }
 
-/* Slider "stretch" (Apple Music style): no knob — a 6px track that swells
- * to 14px while you hover or drag it, filled in Talos blue; talos.kit adds a
+/* Slider "stretch" (Apple Music style): no knob — a 4px track that swells
+ * to 10px while you hover or drag it, filled in Talos blue; talos.kit adds a
  * bubble with the value above the fill's end while dragging. The fill
  * position comes from talos.kit (--t-fill). Few fixed steps (≤ 12 values, or
  * class="t-steps") become a row of segments instead — see .t-range.steps. */
 :where(input[type=range]) {
-  --t-fill: 50%; --t-fill-offset: 0px; --t-track: 6px;
+  --t-fill: 50%; --t-fill-offset: 0px; --t-track: 4px;
   -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; padding: 0;
   background: transparent; cursor: pointer; outline: none; touch-action: none;
 }
@@ -347,17 +290,17 @@ body { overflow-x: clip; }
   -webkit-appearance: none; appearance: none; width: 2px; height: var(--t-track); margin: 0; border: 0; background: transparent; box-shadow: none;
 }
 :where(input[type=range])::-moz-range-thumb { width: 2px; height: var(--t-track); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-:where(input[type=range]):hover, :where(input[type=range]):active, .t-range.drag > input[type=range] { --t-track: 14px; }
-:where(input[type=range]):focus-visible { --t-track: 14px; }
+:where(input[type=range]):hover, :where(input[type=range]):active, .t-range.drag > input[type=range] { --t-track: 10px; }
+:where(input[type=range]):focus-visible { --t-track: 10px; }
 :where(input[type=range]):focus-visible::-webkit-slider-runnable-track { box-shadow: 0 0 0 3px color-mix(in srgb, var(--talos-ring) 35%, transparent); }
-:where(input[type=range]):disabled { opacity: .5; cursor: default; --t-track: 6px; }
+:where(input[type=range]):disabled { opacity: .5; cursor: default; --t-track: 4px; }
 
 /* Wrapper talos.kit puts around each slider: the value bubble and the step
  * segments live in it. */
 .t-range { position: relative; display: block; width: 100%; }
 .t-range-bubble {
-  position: absolute; z-index: 2; bottom: calc(100% + 2px); left: var(--t-pos, 50%); padding: 3px 8px; border-radius: 7px;
-  background: var(--talos-fg); color: var(--talos-bg); font: 500 12px/1.3 var(--talos-font); font-variant-numeric: tabular-nums; white-space: nowrap;
+  position: absolute; z-index: 2; bottom: calc(100% + 2px); left: var(--t-pos, 50%); padding: 2px 6px; border-radius: 4px;
+  background: var(--talos-fg); color: var(--talos-bg); font: 530 12px/1.3 var(--talos-font); font-variant-numeric: tabular-nums; white-space: nowrap;
   opacity: 0; transform: translateX(-50%) scale(.6); transform-origin: bottom center; pointer-events: none;
   transition: opacity .15s ease, transform .2s cubic-bezier(.3, 1.4, .5, 1);
 }
@@ -387,12 +330,12 @@ body { overflow-x: clip; }
 
 /* Stepper: − value + for counts and quantities.
  * <div class="t-stepper"><button data-step="-1">−</button><input type="number" value="3"><button data-step="1">+</button></div> */
-.t-stepper { display: inline-flex; align-items: center; height: 32px; border-radius: 8px; border: 0.5px solid var(--talos-border-strong); overflow: hidden; }
+.t-stepper { display: inline-flex; align-items: center; height: 28px; border-radius: 6px; background: var(--talos-field); box-shadow: inset 0 0 0 0.5px var(--talos-border-strong); overflow: hidden; }
 .t-stepper > button, :where(:root[data-theme=dark]) .t-stepper > button {
-  width: 32px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  color: var(--talos-muted); font: 400 16px/1 var(--talos-font);
+  width: 28px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--talos-muted); font: 440 16px/1 var(--talos-font);
 }
-.t-stepper > button:hover { background: var(--talos-surface); color: var(--talos-fg); }
+.t-stepper > button:hover { background: var(--talos-hover); color: var(--talos-fg); }
 .t-stepper > input, :where(:root[data-theme=dark]) .t-stepper > input {
   width: 52px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
   text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield;
@@ -401,11 +344,11 @@ body { overflow-x: clip; }
 
 /* ── Tables ── */
 :where(table), .t-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-:where(th), .t-table th { text-align: left; font-size: 13px; font-weight: 500; color: var(--talos-muted); padding: 6px 10px; border-bottom: 0.5px solid var(--talos-border); white-space: nowrap; }
+:where(th), .t-table th { text-align: left; font-size: 13px; font-weight: 520; color: var(--talos-muted); padding: 6px 10px; border-bottom: 0.5px solid var(--talos-border-strong); white-space: nowrap; }
 :where(td), .t-table td { padding: 7px 10px; border-bottom: 0.5px solid var(--talos-border); font-variant-numeric: tabular-nums; }
-:where(tbody tr):hover, .t-table tbody tr:hover { background: color-mix(in srgb, var(--talos-fg) 2.5%, transparent); }
-:where(tr:last-child td) { border-bottom: 0; }
+:where(tr:last-child td), .t-table tbody tr:last-child td { border-bottom: 0; }
 .t-table .num, :where(td.num, th.num) { text-align: right; }
+:where(th, td):first-child, .t-table :is(th, td):first-child { padding-left: 0; }
 
 /* ── Charts (talos.chart) ── */
 .t-chart { position: relative; width: 100%; min-width: 0; }
@@ -415,27 +358,27 @@ body { overflow-x: clip; }
 .t-gridline { stroke: var(--talos-border); stroke-width: 1; }
 .t-chart .t-mark { transition: opacity .15s; }
 .t-chart.t-hovering .t-mark:not(.t-active) { opacity: .45; }
-.t-value-label { fill: var(--talos-fg); font-size: 11px; font-weight: 500; }
+.t-value-label { fill: var(--talos-fg); font-size: 11px; font-weight: 530; }
 .t-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--talos-muted); margin-bottom: 8px; }
 .t-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .t-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .t-tooltip {
   position: absolute; top: 0; left: 0; z-index: 5; pointer-events: none; min-width: 120px; max-width: 260px;
-  padding: 7px 9px; border-radius: 8px; font-size: 12px; line-height: 1.4;
-  background: var(--talos-popover); color: var(--talos-fg); border: 0.5px solid var(--talos-border-strong);
-  box-shadow: 0 8px 24px rgb(0 0 0 / .18); opacity: 0; transition: opacity .1s;
+  padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.5;
+  background: var(--talos-popover); color: var(--talos-fg);
+  box-shadow: 0 0 0 0.5px var(--talos-border-strong), 0 4px 8px rgb(0 0 0 / .12); opacity: 0; transition: opacity .1s;
 }
 .t-tooltip.show { opacity: 1; }
-.t-tooltip .t-tt-title { font-weight: 500; margin-bottom: 3px; }
+.t-tooltip .t-tt-title { font-weight: 530; margin-bottom: 3px; }
 .t-tooltip .t-tt-row { display: flex; align-items: center; gap: 6px; }
-.t-tooltip .t-tt-row b { margin-left: auto; padding-left: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.t-tooltip .t-tt-row b { margin-left: auto; padding-left: 10px; font-weight: 530; font-variant-numeric: tabular-nums; }
 .t-tooltip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .t-empty { padding: 24px; text-align: center; color: var(--talos-muted); font-size: 13px; }
 
 /* ── Display pieces ── */
 /* Progress / share bar; the width animates when --v changes.
  * <div class="t-progress" style="--v:62%"></div>  (.good .warn .bad for tone) */
-.t-progress { position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--talos-fg) 10%, transparent); }
+.t-progress { position: relative; height: 4px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--talos-fg) 10%, transparent); }
 .t-progress::after {
   content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v, 0%); border-radius: inherit; background: var(--t-tone, var(--talos-accent));
   transition: width .5s cubic-bezier(.3, .9, .3, 1);
@@ -449,30 +392,33 @@ body { overflow-x: clip; }
  * <div class="t-callout warn"><b>Hinweis</b> Werte für Dezember sind vorläufig.</div> */
 .t-callout {
   --t-tone: var(--talos-accent);
-  padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+  padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 20px;
   background: color-mix(in srgb, var(--t-tone) 10%, transparent); color: var(--talos-fg);
 }
-.t-callout b { font-weight: 500; color: var(--t-tone); margin-right: 4px; }
+.t-callout b { font-weight: 530; color: var(--t-tone); margin-right: 4px; }
 
-/* List rows: dense rows without rules; a soft hover marks the row.
+/* List rows: facts under one another, a hairline between them. Rows that can
+ * be pressed answer to the pointer.
  * <div class="t-list"><div><span>Müller GmbH</span><span class="t-num">412 T€</span></div>…</div> */
-.t-list { display: flex; flex-direction: column; margin: 0 -8px; }
-.t-list > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 8px; border-radius: 8px; transition: background-color .15s ease; }
-.t-list > *:hover { background: var(--talos-surface); }
-.t-list > button, .t-list > a { width: 100%; height: auto; border: 0; background: transparent; text-align: left; font-weight: 400; box-shadow: none; }
+.t-list { display: flex; flex-direction: column; }
+.t-list > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.t-list > * + * { border-top: 0.5px solid var(--talos-border-strong); }
+.t-list > button, .t-list > a { width: 100%; height: auto; border-radius: 0; background: transparent; text-align: left; font-weight: 440; color: inherit; }
+.t-list > button + button, .t-list > a + a { border-top: 0.5px solid var(--talos-border-strong); }
+.t-list > button:hover, .t-list > a:hover { background: var(--talos-hover); }
 
 /* Avatar / initials. <span class="t-avatar">MR</span> */
 .t-avatar {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
-  font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--talos-accent) 16%, transparent); color: var(--talos-accent);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 6px;
+  font-size: 12px; font-weight: 530; background: color-mix(in srgb, var(--talos-fg) 10%, transparent); color: var(--talos-fg);
 }
 
 /* Tooltip on any element: <span data-tip="Netto, ohne Rabatte">Umsatz</span> */
 [data-tip] { position: relative; }
 [data-tip]::after {
   content: attr(data-tip); position: absolute; z-index: 6; left: 50%; bottom: calc(100% + 6px); width: max-content; max-width: 240px;
-  padding: 5px 8px; border-radius: 6px; font-size: 12px; font-weight: 400; line-height: 1.4; white-space: normal; text-align: left;
-  background: var(--talos-popover); color: var(--talos-fg); border: 0.5px solid var(--talos-border-strong); box-shadow: 0 6px 18px rgb(0 0 0 / .18);
+  padding: 5px 8px; border-radius: 6px; font-size: 12px; font-weight: 440; line-height: 1.4; white-space: normal; text-align: left;
+  background: var(--talos-popover); color: var(--talos-fg); box-shadow: 0 0 0 0.5px var(--talos-border-strong), 0 4px 8px rgb(0 0 0 / .12);
   opacity: 0; transform: translate(-50%, 3px); pointer-events: none; transition: opacity .15s ease, transform .15s ease;
 }
 [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
@@ -480,8 +426,8 @@ body { overflow-x: clip; }
 /* Disclosure: details that open with a turning chevron and a soft fade.
  * <details class="t-disclosure"><summary>Annahmen</summary>…</details> */
 .t-disclosure > summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; cursor: pointer; list-style: none;
-  font-size: 14px; font-weight: 500;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; cursor: default; list-style: none;
+  font-size: 14px; font-weight: 530;
 }
 .t-disclosure > summary::-webkit-details-marker { display: none; }
 .t-disclosure > summary::after {
@@ -501,10 +447,10 @@ body { overflow-x: clip; }
 .t-prose :where(p, ul, ol, blockquote, pre, table) { margin: 0 0 10px; }
 .t-prose :where(ul, ol) { padding-left: 20px; }
 .t-prose li.t-task { list-style: none; margin-left: -20px; display: flex; gap: 8px; align-items: baseline; }
-.t-prose code { padding: 1px 5px; border-radius: 5px; background: var(--talos-surface); font-size: 12.5px; }
-.t-prose pre { padding: 10px 12px; border-radius: 8px; background: var(--talos-surface); overflow-x: auto; }
+.t-prose code { padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--talos-fg) 8%, transparent); font-size: 1em; }
+.t-prose pre { padding: 12px; border-radius: 6px; box-shadow: inset 0 0 0 0.5px var(--talos-border-strong); line-height: 20px; overflow-x: auto; }
 .t-prose pre code { padding: 0; background: none; }
-.t-prose blockquote { margin-left: 0; padding-left: 12px; border-left: 2px solid var(--talos-border-strong); color: var(--talos-muted); }
+.t-prose blockquote { margin-left: 0; padding-left: 8px; border-left: 0.5px solid var(--talos-border-strong); color: var(--talos-muted); }
 .t-prose hr { border: 0; height: 0.5px; background: var(--talos-border-strong); margin: 14px 0; }
 
 /* Sparkline from talos.spark(). */
@@ -526,7 +472,7 @@ body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 /* ── Maps (talos.map / Leaflet) in the Talos look ── */
-.t-map { position: relative; width: 100%; border-radius: var(--talos-radius); overflow: hidden; border: 0.5px solid var(--talos-border); background: var(--talos-surface); z-index: 0; }
+.t-map { position: relative; width: 100%; border-radius: 6px; overflow: hidden; background: var(--talos-surface); z-index: 0; }
 .t-map .leaflet-container, .t-map.leaflet-container { font: 12px/1.4 var(--talos-font); background: var(--talos-surface); }
 :where(:root[data-theme=dark]) .t-map .leaflet-tile-pane { filter: brightness(.82) contrast(1.05) saturate(.85); }
 .t-map .leaflet-bar { border: 0.5px solid var(--talos-border-strong); border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / .08); overflow: hidden; }
@@ -541,3 +487,16 @@ body { overflow-x: clip; }
 .t-map .leaflet-tooltip-top::before { border-top-color: var(--talos-border-strong); }
 .t-map .leaflet-popup-content-wrapper { border-radius: 10px; }
 .t-map .leaflet-popup-content { margin: 10px 12px; font-size: 13px; }
+
+/* ── Diagrams (mermaid) ── ui-kit.js gives the library its neutral ground; the
+   colours are set here so they follow the theme. A style the diagram brings
+   itself still wins, mermaid writes those inline. */
+svg[aria-roledescription] { margin: 0 auto; }
+svg[aria-roledescription] :is(.node, .statediagram-state, .actor) :is(rect, circle, ellipse, polygon, path),
+svg[aria-roledescription] rect.actor { fill: var(--talos-surface) !important; stroke: var(--talos-line) !important; stroke-width: 1px !important; }
+svg[aria-roledescription] .node rect { rx: 3px; ry: 3px; }
+svg[aria-roledescription] .cluster rect { fill: transparent !important; stroke: var(--talos-border-strong) !important; rx: 6px; ry: 6px; }
+svg[aria-roledescription] :is(.edgePath path, .flowchart-link, .transition, .messageLine0, .messageLine1, .actor-line, .relationshipLine) { stroke: var(--talos-line-strong) !important; stroke-width: 1px !important; }
+svg[aria-roledescription] marker path { fill: var(--talos-line-strong) !important; stroke: none !important; }
+svg[aria-roledescription] :is(.nodeLabel, .label, .cluster-label, text.actor > tspan, .messageText) { color: var(--talos-fg) !important; fill: var(--talos-fg) !important; }
+svg[aria-roledescription] .edgeLabel, svg[aria-roledescription] .edgeLabel :is(p, span, rect) { color: var(--talos-muted) !important; fill: var(--talos-bg) !important; background-color: var(--talos-bg) !important; }

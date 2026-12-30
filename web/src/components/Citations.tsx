@@ -290,11 +290,11 @@ function CitationPill({ cites }: { cites: Citation[] }) {
         <button
           type="button"
           onClick={() => openCitation(first)}
-          // A pill beside the claim, with air on both sides so it reads as a
-          // reference and not as another word of the sentence.
-          className="cite-chip mx-1 inline-flex h-5 max-w-[13rem] -translate-y-px items-center gap-1 rounded-full border border-border/70 bg-muted/70 py-0 pr-2 pl-1 align-middle text-2xs leading-none font-medium text-muted-foreground not-italic transition-colors hover:border-border hover:bg-accent hover:text-foreground"
+          // A small plate beside the claim, the same as a reference in the
+          // composer: it reads as a pointer and not as another word.
+          className="cite-chip mx-0.5 inline-flex h-[18px] max-w-[13rem] -translate-y-px cursor-default items-center gap-1 rounded-sm bg-(--inline-code) px-[5px] align-middle text-xs leading-[18px] font-normal text-muted-foreground not-italic hover:bg-pressed hover:text-foreground"
         >
-          <CitationAvatar c={first} className={first.kind === 'web' ? 'size-3.5 rounded-full' : 'ml-0.5 size-3'} />
+          <CitationAvatar c={first} className={first.kind === 'web' ? 'size-3 rounded-full' : 'size-3'} />
           <span className="truncate">{first.kind === 'web' ? siteHost(first) : siteLabel(first)}</span>
           {cites.length > 1 && <span className="shrink-0 tabular-nums opacity-70">+{cites.length - 1}</span>}
         </button>

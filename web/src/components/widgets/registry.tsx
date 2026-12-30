@@ -90,7 +90,7 @@ export const WidgetView = memo(function WidgetView({
   // rather than as a caption for the card. A folded result table is the
   // exception: it is one line of the work, spaced like the tool groups.
   return (
-    <div className={staysInFold(widget) ? 'my-1.5' : 'my-5'}>
+    <div className={staysInFold(widget) ? 'my-1.5' : 'my-6'}>
       <Component data={widget.data} version={widget.version} settled={settled} />
     </div>
   );

@@ -35,6 +35,30 @@
   };
   talos.fmt = fmt;
 
+  // ── mermaid ──
+  // The library announces itself on window, before this script or after it.
+  // Whatever settings the answer asks for, the drawing keeps the neutral
+  // ground; ui-kit.css colours it.
+  const loadedMermaid = window.mermaid;
+  let mermaidLib;
+  Object.defineProperty(window, 'mermaid', {
+    configurable: true,
+    get: () => mermaidLib,
+    set(lib) {
+      mermaidLib = lib;
+      if (!lib || typeof lib.initialize !== 'function') return;
+      const font = getComputedStyle(document.documentElement).getPropertyValue('--talos-font').trim() || 'sans-serif';
+      const initialize = lib.initialize.bind(lib);
+      lib.initialize = (config) => initialize({
+        ...config,
+        theme: 'base',
+        themeVariables: { ...(config && config.themeVariables), fontFamily: font, fontSize: '13px' },
+      });
+      lib.initialize({});
+    },
+  });
+  if (loadedMermaid) window.mermaid = loadedMermaid;
+
   // ── DOM helpers ──
   const $ = (target) => (typeof target === 'string' ? document.querySelector(target) : target);
   const svgEl = (name, attrs, parent) => {
@@ -682,7 +706,7 @@
         seg.addEventListener('mouseleave', () => { seg.classList.remove('t-active'); ctx.tooltip(null); });
         a0 = a1;
       });
-      svgEl('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', style: 'font-size:18px;font-weight:600;fill:var(--talos-fg)' }, svg).textContent = o.centerValue != null ? o.centerValue : f(total);
+      svgEl('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', style: 'font-size:17px;font-weight:600;fill:var(--talos-fg)' }, svg).textContent = o.centerValue != null ? o.centerValue : f(total);
       svgEl('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--talos-muted)' }, svg).textContent = o.centerLabel != null ? o.centerLabel : 'Gesamt';
       const legend = document.createElement('div');
       legend.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:12px;min-width:160px;flex:1';

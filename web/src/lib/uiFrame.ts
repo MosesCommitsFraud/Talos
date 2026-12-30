@@ -1,3 +1,4 @@
+import monoUrl from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url';
 import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import imageRuntime from 'html-to-image/dist/html-to-image.js?raw';
 import exportBridge from './html-export-bridge.js?raw';
@@ -210,12 +211,21 @@ const PALETTES: Record<string, { light: PaletteMode; dark: PaletteMode }> = {
 };
 interface PaletteMode { s: string[]; q: string[]; good: string; warning: string; critical: string }
 
+/** `share` of colour b laid over a, both #rrggbb; anything else is left to CSS. */
+function mixHex(a: string, b: string, share: number): string {
+  const rgb = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) : null);
+  const from = rgb(a);
+  const to = rgb(b);
+  if (!from || !to) return `color-mix(in srgb, ${b} ${share * 100}%, ${a})`;
+  return `#${from.map((v, i) => Math.round(v + (to[i] - v) * share).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** The tokens generated code styles itself with. They are named in the tool
  *  description and the interactive-answers skill, and persisted UIs use them —
  *  add new ones freely, never rename or drop one.
  *
  *  Values come from the live app, so the frame matches the card it sits in
- *  (the frame background is transparent over `bg-card`) and a rebranded
+ *  (the frame itself is transparent) and a rebranded
  *  instance carries its colours in. */
 export function readAppTheme(): UiTheme {
   const root = document.documentElement;
@@ -223,25 +233,31 @@ export function readAppTheme(): UiTheme {
   const css = getComputedStyle(root);
   const pick = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   const palette = (PALETTES[brand.name.toLowerCase()] ?? PALETTES.talos)[dark ? 'dark' : 'light'];
-  // The view sits in a Claude-style card (bg-card, hairline border) — the
-  // same card as the table, weather and news widgets — so the card colour is
-  // its background: gaps between stacked bars, donut seams, focus offsets.
-  const bg = pick('--card', dark ? '#232325' : '#f6f6f6');
-  const page = pick('--background', dark ? '#1e1e20' : '#ffffff');
-  const fg = pick('--strong', dark ? '#f5f5f5' : '#171717');
+  const page = pick('--background', dark ? '#161616' : '#ffffff');
+  const fg = pick('--foreground', dark ? '#fafafa' : '#161616');
+  // The view sits on the chat's card, which is the page with a breath of the
+  // text colour on it (--chat-card). Mixed here, because charts want a plain
+  // colour for the gaps between stacked bars and the seams of a donut.
+  const bg = mixHex(page, fg, 0.045);
   const vars: Record<string, string> = {
     '--talos-bg': bg,
-    // Claude's elevation steps, in Talos colours: metric tiles sit one step
-    // below the card (the page colour in dark mode, a grey step in light),
-    // a bordered object inside the view one step above it.
-    '--talos-surface': dark ? page : `color-mix(in srgb, ${bg} 96%, ${fg})`,
-    '--talos-raised': dark ? `color-mix(in srgb, ${bg} 95%, ${fg})` : page,
-    '--talos-popover': pick('--popover', dark ? '#2a2a2c' : '#ffffff'),
+    // Tiles lie one more breath above the card; what is pressed or picked
+    // among neighbours stands out from both.
+    '--talos-surface': mixHex(bg, fg, 0.045),
+    '--talos-raised': dark ? mixHex(bg, fg, 0.14) : page,
+    '--talos-field': dark ? mixHex(bg, fg, 0.03) : page,
+    '--talos-popover': pick('--popover', dark ? '#242424' : '#fafafa'),
     '--talos-fg': fg,
-    '--talos-muted': pick('--muted-foreground', dark ? '#a3a3a3' : '#6b6b6b'),
-    '--talos-border': pick('--border', dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.08)'),
-    '--talos-border-strong': pick('--input', dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.12)'),
-    '--talos-hover': pick('--accent', dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.04)'),
+    '--talos-muted': pick('--muted-foreground', dark ? '#aeaeae' : '#5c5c5c'),
+    '--talos-faint': pick('--faint', '#808080'),
+    '--talos-border': pick('--border-muted', dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.08)'),
+    '--talos-border-strong': pick('--input', dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.14)'),
+    // Lines that are drawing, not edge: a diagram's boxes and its arrows.
+    '--talos-line': mixHex(bg, fg, dark ? 0.2 : 0.22),
+    '--talos-line-strong': mixHex(bg, fg, 0.5),
+    '--talos-hover': pick('--hover', dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.04)'),
+    '--talos-contrast': pick('--contrast', dark ? '#dbdbdb' : '#242424'),
+    '--talos-contrast-fg': pick('--contrast-foreground', dark ? '#161616' : '#ffffff'),
     '--talos-track': `color-mix(in srgb, ${fg} 14%, transparent)`,
     // Control tokens, mirroring the Tailwind classes of the app's own
     // controls (ui/button.tsx, ui/misc.tsx Switch + Input, EffortPicker).
@@ -252,32 +268,32 @@ export function readAppTheme(): UiTheme {
     '--talos-ring': pick('--ring', '#3d87cb'),
     // The app's page colour: slider knobs, switch knobs and the pressed
     // segment sit on it (t3code's bg-background), not on the card.
-    '--talos-page': pick('--background', dark ? '#1e1e20' : '#ffffff'),
-    '--talos-muted-chip': pick('--muted', dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.04)'),
+    '--talos-page': page,
+    '--talos-muted-chip': pick('--hover', dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.04)'),
     '--talos-accent': pick('--primary', '#3d87cb'),
     '--talos-accent-fg': pick('--primary-foreground', '#ffffff'),
-    '--talos-good': palette.good,
-    '--talos-warning': palette.warning,
-    '--talos-critical': palette.critical,
+    '--talos-good': pick('--success', palette.good),
+    '--talos-warning': pick('--warning', palette.warning),
+    '--talos-critical': pick('--destructive', palette.critical),
     // Older names, kept for UIs persisted before the palette tokens existed.
-    '--talos-success': palette.good,
-    '--talos-danger': palette.critical,
+    '--talos-success': pick('--success', palette.good),
+    '--talos-danger': pick('--destructive', palette.critical),
     '--talos-font': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
     '--talos-mono': '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-    '--talos-radius': '12px',
+    '--talos-radius': '8px',
   };
   palette.s.forEach((c, i) => { vars[`--talos-chart-${i + 1}`] = c; });
   palette.q.forEach((c, i) => { vars[`--talos-seq-${i + 1}`] = c; });
   return { dark, vars };
 }
 
-/** The app's own typeface, embedded. The frame is an opaque origin with
+/** The app's own typefaces, embedded. The frame is an opaque origin with
  *  `font-src data:` only, so it cannot load the app's font files itself — without this it
  *  falls back to the system font and looks foreign next to the chat. Fetched
  *  once per page load (the browser has it cached from the app already). */
 let fontPromise: Promise<string> | null = null;
 export function loadUiFontCss(): Promise<string> {
-  fontPromise ??= fetch(interUrl)
+  const face = (family: string, weight: string, file: string) => fetch(file)
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
     .then((blob) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -285,8 +301,9 @@ export function loadUiFontCss(): Promise<string> {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob);
     }))
-    .then((url) => `@font-face{font-family:"Inter";font-weight:100 900;font-style:normal;font-display:block;src:url(${url}) format("woff2")}`)
+    .then((url) => `@font-face{font-family:"${family}";font-weight:${weight};font-style:normal;font-display:block;src:url(${url}) format("woff2")}`)
     .catch(() => '');
+  fontPromise ??= Promise.all([face('Inter', '100 900', interUrl), face('IBM Plex Mono', '400', monoUrl)]).then((css) => css.join(''));
   return fontPromise;
 }
 

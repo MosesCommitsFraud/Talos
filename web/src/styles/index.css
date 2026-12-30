@@ -730,7 +730,7 @@
 .hljs-keyword, .hljs-selector-tag, .hljs-name, .hljs-meta, .hljs-built_in, .hljs-title, .hljs-title.function_, .hljs-section { color: var(--syntax-keyword); }
 .hljs-section { font-weight: 600; }
 .hljs-string { color: var(--syntax-string); }
-.hljs-number, .hljs-literal, .hljs-symbol, .hljs-variable.constant_ { color: var(--syntax-constant); }
+.hljs-number, .hljs-literal, .hljs-literal .hljs-keyword, .hljs-symbol, .hljs-variable.constant_ { color: var(--syntax-constant); }
 .hljs-type, .hljs-title.class_, .hljs-selector-class, .hljs-selector-id { color: var(--syntax-type); }
 .hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-template-variable, .hljs-subst { color: var(--syntax-variable); }
 .hljs-tag .hljs-attr { color: var(--syntax-attribute); }

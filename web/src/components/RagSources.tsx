@@ -473,7 +473,7 @@ export function TurnSources({
                 <button
                   type="button"
                   onClick={() => setAllChunks(true)}
-                  className="mt-1.5 inline-flex h-6 items-center rounded-full border border-border/70 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="mt-1.5 inline-flex h-6 items-center rounded-sm bg-hover px-2 text-xs text-muted-foreground hover:bg-pressed hover:text-foreground"
                 >
                   {t('messages.moreChunks', { count: chunks.length - CHUNKS_FOLDED })}
                 </button>

@@ -288,12 +288,12 @@ def _timeline(data: Dict[str, Any]) -> Dict[str, Any]:
         )
     css = (
         ".tl{list-style:none;margin:0;padding:0 0 0 18px;position:relative}"
-        ".tl::before{content:'';position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--talos-border)}"
+        ".tl::before{content:'';position:absolute;left:5px;top:10px;bottom:10px;width:1px;background:var(--talos-border)}"
         ".tl-item{position:relative;padding:0 0 10px 10px}.tl-item:last-child{padding-bottom:0}"
-        ".tl-dot{position:absolute;left:-18px;top:5px;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 3px var(--talos-bg)}"
+        ".tl-dot{position:absolute;left:-16px;top:7px;width:7px;height:7px;border-radius:2px;box-shadow:0 0 0 4px var(--talos-bg)}"
         ".tl-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}"
         ".tl-date{font:500 11px/1.4 var(--talos-mono);color:var(--talos-muted)}"
-        ".tl-title{font-weight:500;font-size:14px;line-height:1.45}"
+        ".tl-title{font-weight:530;font-size:14px;line-height:1.45}"
     )
     return {
         "html": f'<ol class="tl">{"".join(items)}</ol>',
@@ -329,9 +329,9 @@ def _comparison(data: Dict[str, Any]) -> Dict[str, Any]:
     verdict = _text(data.get("verdict"), 300)
     css = (
         ".cmp{overflow-x:auto}.cmp table{min-width:420px}"
-        ".cmp thead th{color:var(--talos-fg);font-size:13px;font-weight:500;text-transform:none;letter-spacing:0}"
-        ".cmp tbody th{color:var(--talos-muted);font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;white-space:normal}"
-        ".cmp-best{color:var(--talos-fg);font-weight:500;background:color-mix(in srgb,var(--talos-accent) 12%,transparent);border-radius:6px}"
+        ".cmp thead th{color:var(--talos-fg);font-size:13px;font-weight:530;text-transform:none;letter-spacing:0}"
+        ".cmp tbody th{color:var(--talos-muted);font-size:13px;font-weight:440;text-transform:none;letter-spacing:0;white-space:normal}"
+        ".cmp-best{color:var(--talos-fg);font-weight:600;background:color-mix(in srgb,var(--talos-fg) 7%,transparent);border-radius:4px}"
     )
     html = (
         f'<div class="t-stack"><div class="cmp"><table class="t-table"><thead><tr><th></th>{head}</tr></thead>'

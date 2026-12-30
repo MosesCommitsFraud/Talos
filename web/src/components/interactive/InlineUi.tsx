@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertTriangleIcon,
   BrainIcon,
-  ChevronRightIcon,
   CodeIcon,
   DatabaseIcon,
   DownloadIcon,
@@ -14,7 +13,6 @@ import {
   Maximize2Icon,
   SigmaIcon,
   SparklesIcon,
-  TableIcon,
   UserIcon,
 } from '@/lib/icons';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -22,6 +20,8 @@ import { builtinView } from '@/lib/builtinViews';
 import { toast } from '@/components/ui/toast';
 import { Markdown } from '@/components/Markdown';
 import { Collapse } from '@/components/ui/collapse';
+import { RowArrow } from '@/components/ActivityRow';
+import { cn } from '@/lib/utils';
 import { requestHtmlPng, savePreviewBlob } from '@/lib/htmlExport';
 import {
   buildUiDocument,
@@ -522,7 +522,7 @@ const CHIPS_FOLDED = 4;
 export function DataSourceChips({ sources }: { sources: UiSource[] }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
-  const chip = 'inline-flex h-6 max-w-[16rem] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 text-2xs text-muted-foreground';
+  const chip = 'inline-flex h-6 max-w-[16rem] cursor-default items-center gap-1.5 rounded-sm bg-hover px-2 text-xs text-muted-foreground';
   const folded = !all && sources.length > CHIPS_FOLDED + 1;
   const shown = folded ? sources.slice(0, CHIPS_FOLDED) : sources;
   return (
@@ -539,14 +539,14 @@ export function DataSourceChips({ sources }: { sources: UiSource[] }) {
         );
         return link ? (
           <a key={i} href={link} target="_blank" rel="noreferrer noopener" title={title}
-            className={`${chip} transition-colors hover:border-border hover:bg-accent hover:text-foreground`}>{body}</a>
+            className={`${chip} hover:bg-pressed hover:text-foreground`}>{body}</a>
         ) : (
           <span key={i} title={title} className={chip}>{body}</span>
         );
       })}
       {folded && (
         <button type="button" onClick={() => setAll(true)}
-          className={`${chip} tabular-nums transition-colors hover:border-border hover:bg-accent hover:text-foreground`}
+          className={`${chip} tabular-nums hover:bg-pressed hover:text-foreground`}
           title={sources.slice(CHIPS_FOLDED).map((s) => s.label).join(', ')}>
           +{sources.length - CHIPS_FOLDED}
         </button>
@@ -612,7 +612,7 @@ export function InlineUi({ data, onReady, fold }: WidgetProps & { onReady?: () =
     }
   };
 
-  const button = 'inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40';
+  const button = 'inline-flex size-6 cursor-default items-center justify-center rounded-sm text-icon-muted hover:bg-hover hover:text-icon disabled:opacity-40';
   const sourceText = [
     ui.css && '```css\n' + ui.css + '\n```',
     '```html\n' + ui.html + '\n```',
@@ -622,36 +622,30 @@ export function InlineUi({ data, onReady, fold }: WidgetProps & { onReady?: () =
   ].filter(Boolean).join('\n\n');
 
   return (
-    // Claude's card for an interactive answer: one hairline card (the same as
-    // the table, weather and news widgets) with a quiet title line whose
-    // actions show on hover, and the view. Its sources join the row under the
-    // answer (widgetSources); only a map's attribution stays here.
-    // A foldable card (a result table) is the slim variant: one small log
-    // line like the tool rows, no title-sized heading. Sans, not mono: a mono
-    // face sits off the icon centre by a fraction that rounds differently per
-    // display scale.
+    // One faint fill is the card's only edge, with a pale title whose actions
+    // show on hover. Its sources join the row under the answer (widgetSources);
+    // only a map's attribution stays here. A result table folds: closed it is a
+    // plain line like the tool rows, open it lies on the card.
     <div
       ref={boxRef}
       className={fold
-        ? `group/ui relative rounded-lg border-[0.5px] border-foreground/15 bg-card px-3 dark:border-foreground/12 ${open ? 'pb-2' : ''}`
-        : 'group/ui relative rounded-xl border-[0.5px] border-foreground/15 bg-card px-4 pt-2 pb-3 dark:border-foreground/12'}
+        ? cn('group/ui relative', open && 'rounded-xl bg-(--chat-card) px-2.5 pt-1 pb-2.5')
+        : 'group/ui relative rounded-xl bg-(--chat-card) p-2.5'}
     >
-      <div className={fold ? 'flex h-8 items-center gap-1' : 'mb-1 flex min-h-8 items-center gap-1'}>
+      <div className={fold ? 'flex h-7 items-center gap-1' : 'mb-1 flex h-[18px] items-center gap-1'}>
         {fold ? (
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
             title={open ? fold.collapseLabel : fold.expandLabel}
-            className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="group/row flex h-7 min-w-0 flex-1 cursor-default items-center gap-1 rounded-sm text-start text-sm text-muted-foreground"
           >
-            <ChevronRightIcon className={`size-3.5 shrink-0 opacity-60 transition-transform ${open ? 'rotate-90' : ''}`} />
-            <TableIcon className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{ui.title}</span>
-            {!open && fold.meta && <span className="shrink-0 tabular-nums">{fold.meta}</span>}
+            <span className="min-w-0 truncate"><span className="text-foreground">{ui.title}</span>{fold.meta && <span className="ms-2 tabular-nums">{fold.meta}</span>}</span>
+            <RowArrow open={open} />
           </button>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-lg font-medium text-foreground">{ui.title}</span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-faint">{ui.title}</span>
         )}
         {errors.length > 0 && (
           <span className="inline-flex items-center gap-1 text-2xs text-warning" title={errors.map((e) => `${e.phase}: ${e.message}`).join('\n')}>
@@ -695,7 +689,7 @@ export function InlineUi({ data, onReady, fold }: WidgetProps & { onReady?: () =
       <Dialog open={full} onOpenChange={setFull}>
         <DialogContent title={ui.title || t('interactive.title')} className="h-[90vh] max-h-[90vh] w-[min(1400px,96vw)]">
           <div className="flex h-full flex-col">
-            <div className="min-h-0 flex-1 bg-card px-5 py-4">{full && <UiFrame ui={ui} fill />}</div>
+            <div className="min-h-0 flex-1 bg-(--chat-card) px-5 py-4">{full && <UiFrame ui={ui} fill />}</div>
             <SourceBar sources={ui.sources} map={usesMap} inCard />
           </div>
         </DialogContent>
