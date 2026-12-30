@@ -1054,6 +1054,8 @@ export const useChat = create<ChatState>((set, get) => {
               signal: abort.signal,
               onEvent,
             });
+      // The document being written right now, pieced together from its updates.
+      let docStreamText = '';
       const finished = await consume((ev) => {
           if ('delta' in ev && typeof ev.delta === 'string') {
             smoother.push(ev.delta, !!ev.thinking);
@@ -1165,6 +1167,7 @@ export const useChat = create<ChatState>((set, get) => {
               break;
             }
             case 'doc_stream_open': {
+              docStreamText = '';
               if (get().sessionId !== sid) break;
               const current = useUi.getState().preview;
               const title = typeof ev.title === 'string' ? ev.title : '';
@@ -1183,12 +1186,15 @@ export const useChat = create<ChatState>((set, get) => {
               break;
             }
             case 'doc_stream_delta':
-              if (get().sessionId === sid && typeof ev.content === 'string') {
+              // `append` carries only what is new; kept up while another chat is
+              // open, so coming back shows the whole text.
+              docStreamText = typeof ev.append === 'string' ? docStreamText + ev.append : String(ev.content ?? '');
+              if (get().sessionId === sid) {
                 const current = useUi.getState().preview;
-                const language = current?.language || (/^#{1,6}\s|\*\*[^*]+\*\*|^[-*]\s/m.test(ev.content) ? 'markdown' : undefined);
+                const language = current?.language || (/^#{1,6}\s|\*\*[^*]+\*\*|^[-*]\s/m.test(docStreamText) ? 'markdown' : undefined);
                 useUi.getState().updatePreview({
-                  content: ev.content,
-                  name: current ? documentFileName(current.name, language, ev.content) : undefined,
+                  content: docStreamText,
+                  name: current ? documentFileName(current.name, language, docStreamText) : undefined,
                   language,
                   mime: language === 'markdown' ? 'text/markdown' : current?.mime,
                   streaming: true,

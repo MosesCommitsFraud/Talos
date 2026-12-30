@@ -2270,13 +2270,15 @@ async def _stream_llm_impl(
                                                 _tc_acc[idx]["name"] = func["name"]
                                             if "arguments" in func:
                                                 _tc_acc[idx]["arguments"] += func["arguments"] or ""
-                                                # Stream tool arg deltas for doc tools
+                                                # Stream the arguments that are shown while
+                                                # they are written: documents, interactive answers
                                                 if func["arguments"] and _tc_acc[idx].get(
                                                     "name"
                                                 ) in (
                                                     "create_document",
                                                     "update_document",
                                                     "edit_document",
+                                                    "render_ui",
                                                 ):
                                                     yield f"data: {json.dumps({'type': 'tool_call_delta', 'index': idx, 'name': _tc_acc[idx]['name'], 'arg_delta': func['arguments']})}\n\n"
                                 elif "text" in j:

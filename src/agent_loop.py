@@ -46,6 +46,7 @@ from src.context_compactor import (
     recover_from_overflow,
 )
 from src.context_optimizer import optimize_tool_output
+from src.doc_stream import DocDeltas
 from src.history_replay import HEAD_KEY
 from src.llm_core import (
     CONTEXT_OVERFLOW_CODE,
@@ -2946,7 +2947,7 @@ async def stream_agent_loop(
     # Document streaming state (persists across rounds)
     _doc_acc = ""  # accumulated tool-call JSON arguments
     _doc_opened = False  # whether doc_stream_open was sent
-    _doc_last_len = 0  # last content length sent
+    _doc_deltas = DocDeltas()  # what of the document the client already has
 
     # Set when the loop runs out of rounds while the agent was still actively
     # using tools — i.e. it was cut off, not finished. Drives a "Continue" event
@@ -3077,7 +3078,7 @@ async def stream_agent_loop(
         _ui_fence_from = 0
         _ui_fence_stream = None
         _ui_fence_count = 0
-        _doc_last_len = 0
+        _doc_deltas.reset()
         _doc_fence_offset = 0  # offset into round_response for text-fence content
         # Cursor for the multi-block scanner — when a `create_document`
         # fenced block closes we advance this so the next iteration can
@@ -3261,7 +3262,7 @@ async def stream_agent_loop(
                                         lang = lm.group(1)
                                 logger.info(f"Doc streaming: open title={title!r} lang={lang!r}")
                                 yield f"data: {json.dumps({'type': 'doc_stream_open', 'title': title, 'language': lang})}\n\n"
-                        if _doc_opened:
+                        if _doc_opened and _doc_deltas.due():
                             cm = re.search(r'"content"\s*:\s*"', _doc_acc)
                             if cm:
                                 raw = _doc_acc[cm.end() :]
@@ -3278,9 +3279,9 @@ async def stream_agent_loop(
                                             .replace('\\"', '"')
                                             .replace("\\\\", "\\")
                                         )
-                                if len(decoded) > _doc_last_len:
-                                    _doc_last_len = len(decoded)
-                                    yield f"data: {json.dumps({'type': 'doc_stream_delta', 'content': decoded})}\n\n"
+                                _doc_event = _doc_deltas.event(decoded)
+                                if _doc_event:
+                                    yield f"data: {json.dumps(_doc_event)}\n\n"
                     elif data.get("type") == "tool_calls":
                         if _rp_visible is None:
                             _rp_visible = time.time()
@@ -3436,16 +3437,20 @@ async def stream_agent_loop(
                                     _doc_fence_offset = _fi + len(_fence_marker) + len(_fl[0]) + 1
                                     if _flang:
                                         _doc_fence_offset += len(_fl[1]) + 1
-                                    _doc_last_len = 0
+                                    _doc_deltas.reset()
                                     yield f"data: {json.dumps({'type': 'doc_stream_open', 'title': _ft, 'language': _flang})}\n\n"
                             if _doc_opened:
                                 _rc = round_response[_doc_fence_offset:]
                                 _ci = _rc.find("\n```")
                                 if _ci >= 0:
                                     _rc = _rc[:_ci]
-                                if len(_rc) > _doc_last_len:
-                                    _doc_last_len = len(_rc)
-                                    yield f"data: {json.dumps({'type': 'doc_stream_delta', 'content': _rc})}\n\n"
+                                _doc_event = (
+                                    _doc_deltas.event(_rc)
+                                    if _ci >= 0 or _doc_deltas.due()
+                                    else None
+                                )
+                                if _doc_event:
+                                    yield f"data: {json.dumps(_doc_event)}\n\n"
                                 # If the closing fence has arrived, finalise
                                 # this block and arm detection of the NEXT
                                 # one. The model can emit multiple
@@ -3454,7 +3459,7 @@ async def stream_agent_loop(
                                     _doc_opened = False
                                     _doc_scan_from = _doc_fence_offset + _ci + len("\n```")
                                     _doc_fence_offset = 0
-                                    _doc_last_len = 0
+                                    _doc_deltas.reset()
                     elif data.get("error"):
                         err_msg = data.get("error", "unknown")
                         logger.error(f"Agent round {round_num}: stream error: {err_msg}")

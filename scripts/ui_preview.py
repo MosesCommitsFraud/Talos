@@ -1733,8 +1733,8 @@ print(result)
             "exit_code": 0,
         },
         {"type": "doc_stream_open", "title": "preview_calculation.py", "language": "python"},
-        {"type": "doc_stream_delta", "content": code[:90]},
-        {"type": "doc_stream_delta", "content": code[90:]},
+        {"type": "doc_stream_delta", "append": code[:90]},
+        {"type": "doc_stream_delta", "append": code[90:]},
         {
             "delta": "Here is a mocked local preview response. It includes a reasoning block, a running Python tool card, a streamed code/document preview, and token metrics.\n\n"
         },
