@@ -6,7 +6,7 @@ asyncssh>=2.25,<3
 # was installed. Lift the cap once a FastAPI release handles 1.46.
 opentelemetry-api<1.46
 opentelemetry-sdk<1.46
-uvicorn
+uvicorn[standard]
 # WebSocket support: uvicorn's WS protocol + the /api/voice/stream bridge client.
 websockets
 python-multipart
@@ -19,7 +19,7 @@ psycopg[binary]
 pymysql
 pymssql
 # Pinned to sandbox/requirements.txt: tests import sandbox/sql_worker.py in this image.
-sqlglot==25.34.1
+sqlglot==30.12.0
 pypdf
 beautifulsoup4
 charset-normalizer
