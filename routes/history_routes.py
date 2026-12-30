@@ -1,5 +1,6 @@
 """History routes — session history, truncation, fork, conversation topics."""
 
+import asyncio
 import json
 import logging
 from typing import Any, Dict, Optional
@@ -82,6 +83,22 @@ def _merge_continue_rows_to_delete(db_messages, db1, db2):
         ):
             to_delete.append(between)
     return to_delete
+
+
+def _text_for_client(content: Any) -> Any:
+    """The text of a message, without the images sent along to the model.
+
+    For a model that sees images, a user message is stored as a list of parts
+    with each image inline as base64. The web UI expects text, and shows the
+    images from the message's attachments.
+    """
+    if not isinstance(content, list):
+        return content
+    return "\n".join(
+        str(part.get("text") or "")
+        for part in content
+        if isinstance(part, dict) and part.get("type") == "text"
+    ).strip()
 
 
 def _without_deleted_images(history: list, session_id: str) -> list:
@@ -184,8 +201,9 @@ def _store_chapter(session, session_id: str, msg_id: str, title: Optional[str]) 
 def setup_history_routes(session_manager) -> APIRouter:
     router = APIRouter(tags=["history"])
 
+    # Not async: it reads the database, and a long chat takes a while to put together.
     @router.get("/api/history/{session_id}")
-    async def get_session_history(request: Request, session_id: str) -> Dict[str, Any]:
+    def get_session_history(request: Request, session_id: str) -> Dict[str, Any]:
         read_only = _session_read_access(request, session_id)
         try:
             session = session_manager.get_session(session_id)
@@ -262,6 +280,9 @@ def setup_history_routes(session_manager) -> APIRouter:
                 logger.error(f"DB fallback failed for {session_id}: {e}")
             finally:
                 db.close()
+
+        for entry in history_dict:
+            entry["content"] = _text_for_client(entry.get("content"))
 
         return {
             "history": _without_deleted_images(history_dict, session_id),
@@ -788,7 +809,9 @@ def setup_history_routes(session_manager) -> APIRouter:
             if len(session.history) < 6:
                 return {"status": "ok", "message": "Not enough messages to compact"}
 
-            ctx_len = get_context_length(session.endpoint_url, session.model)
+            ctx_len = await asyncio.to_thread(
+                get_context_length, session.endpoint_url, session.model
+            )
             messages_before = session.get_context_messages()
             used_before = estimate_tokens(messages_before)
             pct_before = round((used_before / ctx_len) * 100, 1) if ctx_len else 0
