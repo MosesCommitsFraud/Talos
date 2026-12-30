@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowDownIcon,
   ArrowUpIcon,
   CirclePauseIcon,
   CircleStopIcon,
   Loader2Icon,
   MicIcon,
-  PaperclipIcon,
   PlayIcon,
   XIcon,
   ScanSearchIcon,
@@ -24,6 +24,7 @@ import { ComposerAddMenu, DeepResearchChip } from './ComposerAddMenu';
 import { ComposerAttachments } from './ComposerAttachments';
 import { ComposerMentionMenu, mentionQuery, mentionRuns, mentionStartBefore, useMentionItems, type MentionItem } from './ComposerMentionMenu';
 import { useSessionFiles } from '@/lib/useSessionFiles';
+import { PlanPill } from './PlanCard';
 import { QueuedMessages } from './QueuedMessages';
 import { ModelEffortPicker } from './ModelEffortPicker';
 import { Button, buttonVariants } from './ui/button';
@@ -515,14 +516,15 @@ export function Composer() {
           position:relative), so the sidebar and side panels stay clear. Shown
           while dragging files anywhere over the chat column. */}
       {dragging && dropZone && createPortal(
-        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/80">
-          <div className="flex flex-col items-center gap-3 rounded-xl bg-layer-1 px-12 py-9 shadow-overlay">
-            <PaperclipIcon className="size-6 text-icon" />
-            <span className="text-sm font-medium text-foreground">{t('composer.dropFiles')}</span>
-          </div>
+        <div className="drop-zone pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-lg bg-contrast text-contrast-foreground shadow-contrast">
+            <ArrowDownIcon className="size-5" />
+          </span>
+          <span className="text-lg leading-6 font-medium text-foreground">{t('composer.dropFiles')}</span>
         </div>,
         dropZone,
       )}
+      <PlanPill />
       <QueuedMessages />
       <div
         className={cn(
@@ -532,7 +534,7 @@ export function Composer() {
         )}
       >
         {slashItems.length > 0 && (
-          <div ref={slashMenu} className="surface-menu popup-in absolute inset-x-0 bottom-full z-40 mb-2 max-h-72 overflow-y-auto rounded-lg p-1">
+          <div ref={slashMenu} className="absolute inset-x-0 bottom-full z-40 mb-2 max-h-80 overflow-y-auto rounded-xl bg-(--composer) p-1.5 shadow-raised">
             {slashItems.map((command, index) => (
               <button
                 key={command.name}
@@ -549,11 +551,11 @@ export function Composer() {
                 }}
                 onMouseEnter={() => setSlashIndex(index)}
                 className={cn(
-                  'flex min-h-8 w-full items-center gap-3 rounded-md px-2.5 text-left text-sm pointer-coarse:min-h-10',
+                  'flex h-7 w-full cursor-default items-center gap-2 rounded-md px-2 text-start text-sm pointer-coarse:h-10',
                   index === slashIndex && 'bg-hover',
                 )}
               >
-                <span className="w-20 shrink-0 font-medium">/{command.name}</span>
+                <span className="shrink-0 text-foreground">/{command.name}</span>
                 <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
               </button>
             ))}

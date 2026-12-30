@@ -221,6 +221,9 @@ const en = {
     },
   },
   askUser: {
+    answers: 'Answers',
+    later: 'Answer later',
+    reopen: 'Open question',
     placeholder: 'Type your answer…',
     send: 'Send',
     submit: 'Submit',
@@ -237,6 +240,7 @@ const en = {
     skipped: 'Skipped',
   },
   plan: {
+    allDone: 'All done',
     progress: '{{done}}/{{total}} done',
     title: 'Plan',
   },
@@ -436,6 +440,9 @@ const en = {
     },
   },
   messages: {
+    wrapLines: 'Wrap lines',
+    downloadCsv: 'Download as CSV',
+    interrupted: 'Interrupted',
     copy: 'Copy',
     copied: 'Copied',
     showMore: 'Show more',
@@ -501,6 +508,8 @@ const en = {
     timeHourAgo: '{{count}}h ago',
   },
   thinking: {
+    now: 'Thinking',
+    done: 'Thought',
     thinking: 'Thinking…',
     show: 'Show thinking',
     hide: 'Hide thinking',
@@ -679,6 +688,8 @@ const en = {
     storageDeleted: '{{label}} of {{user}} deleted',
   },
   toolGroup: {
+    failedN_one: 'Failed',
+    failedN_other: '{{count}} failed',
     twice: 'twice',
     nTimes: '{{count}} times',
     // Header clause announcing that the group holds reasoning.

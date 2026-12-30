@@ -72,21 +72,22 @@ export function FilePreviewFace({
   );
 }
 
-/** Edge of an attachment tile. A sent image may grow to twice this wide. */
-export const ATTACHMENT_TILE_SIZE = 120;
+/** Height of an attachment tile. A document is a card three times as wide. */
+export const ATTACHMENT_TILE_SIZE = 52;
 
 /** Natural shape of images already seen, so a tile reopened later (or the sent
  *  copy of a tile from the composer) has its final width from the first paint
  *  and the strip doesn't rewrap under the reader. */
 const imageAspects = new Map<string, number>();
 
-/** A document's face: its name, with the type as a badge underneath. */
+/** A document's face: its type glyph, its name, what it is. */
 function DocumentFace({ name, mime }: { name: string; mime?: string }) {
   return (
-    <div className="flex size-full min-w-0 flex-col justify-between gap-1.5 p-2.5 text-left">
-      <span className="line-clamp-4 text-xs leading-snug font-medium [overflow-wrap:anywhere] text-strong">{name}</span>
-      <span className="self-start rounded-md border border-foreground/15 px-1.5 py-px text-[10px] leading-4 font-medium tracking-wide text-muted-foreground">
-        {fileTypeLabel(name, mime)}
+    <div className="flex size-full min-w-0 items-center gap-2 px-2 text-start">
+      <FileTypeIcon path={name} mime={mime} className="size-5 shrink-0 text-icon-muted" />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-xs font-medium text-foreground">{name}</span>
+        <span className="truncate text-2xs text-muted-foreground">{fileTypeLabel(name, mime)}</span>
       </span>
     </div>
   );
@@ -95,9 +96,9 @@ function DocumentFace({ name, mime }: { name: string; mime?: string }) {
 /** One attachment as a tile — the composer strip and the sent-message strip
  *  share it, so a file looks the same before and after it is sent.
  *
- *  Always `size` tall and at least `size` wide. An image is shown whole; with
- *  `dynamic` a landscape one widens up to 2:1, so a sent row fills according to
- *  what is in it rather than as a row of identical boxes. */
+ *  A picture (or a PDF's first page) is `size` tall and half as wide again;
+ *  with `dynamic` it takes the width its own shape asks for, from square to 2:1.
+ *  Everything else is a small card with its name. */
 export function AttachmentTile({
   url,
   name,
@@ -114,15 +115,16 @@ export function AttachmentTile({
   const kind = previewKind(name, mime);
   const isImage = kind === 'image';
   const isPdf = kind === 'pdf';
-  const maxWidth = dynamic ? size * 2 : size;
-  const thumb = useThumbnail(isImage || isPdf ? url : '', name, mime, isImage ? maxWidth : size, size, isImage ? 'contain' : 'cover');
+  const maxWidth = dynamic ? size * 2 : Math.round(size * 1.5);
+  const thumb = useThumbnail(isImage || isPdf ? url : '', name, mime, maxWidth, size, isImage && dynamic ? 'contain' : 'cover');
   const [aspect, setAspect] = useState(() => imageAspects.get(url));
-  const width = dynamic && isImage && aspect ? Math.round(Math.min(maxWidth, Math.max(size, size * aspect))) : size;
   const showsFile = (isImage || isPdf) && !thumb.failed;
+  const wide = Math.round(size * 1.5);
+  const width = !showsFile ? 176 : dynamic && isImage && aspect ? Math.round(Math.min(maxWidth, Math.max(size, size * aspect))) : isPdf ? size : wide;
   return (
     <div
-      className="relative max-w-full overflow-hidden rounded-xl border border-foreground/12 bg-muted/60 transition-[width] duration-200 ease-out dark:bg-foreground/[0.04]"
-      style={{ width, height: size }}
+      className="relative max-w-full overflow-hidden rounded-md bg-layer-1 after:pointer-events-none after:absolute after:inset-0 after:rounded-md after:shadow-[inset_0_0_0_0.5px_var(--border-strong)] hover:bg-layer-2"
+      style={{ width, height: showsFile ? size : ATTACHMENT_TILE_SIZE }}
     >
       {showsFile ? (
         // The box stays mounted while the thumbnail is generated: it is what
@@ -140,11 +142,11 @@ export function AttachmentTile({
                 setAspect(measured);
               }}
               // A tiny icon stays its own size rather than being blown up.
-              className={cn('size-full', isImage ? 'object-scale-down' : 'object-cover')}
+              className={cn('size-full', isImage && dynamic ? 'object-scale-down' : 'object-cover')}
             />
           )}
           {isPdf && (
-            <span className="absolute start-1.5 bottom-1.5 rounded-md bg-background/85 px-1.5 py-px text-[10px] leading-4 font-medium tracking-wide text-muted-foreground backdrop-blur-sm">
+            <span className="absolute start-1.5 bottom-1.5 rounded-sm bg-background/90 px-1 text-2xs font-medium text-muted-foreground">
               {fileTypeLabel(name, mime)}
             </span>
           )}

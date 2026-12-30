@@ -86,7 +86,7 @@ function RunningDetail({ task }: { task: BgTask }) {
   const running = step.status === 'running';
   return (
     <span className={cn('block truncate text-xs text-muted-foreground', running && 'shimmer-text')}>
-      <ToolLabel parts={describeCall(call, t, running ? 'running' : 'past')} failed={step.status === 'error'} />
+      <ToolLabel parts={describeCall(call, t, running ? 'running' : 'past')} failed={step.status === 'error'} running={running} />
     </span>
   );
 }
@@ -236,7 +236,7 @@ function TaskDetail({ task }: { task: BgTask }) {
                   const live = step.status === 'running';
                   return (
                     <li key={i} className={cn('fade-up min-w-0 break-words', live && 'shimmer-text')}>
-                      <ToolLabel parts={describeCall(call, t, live ? 'running' : 'past')} failed={step.status === 'error'} />
+                      <ToolLabel parts={describeCall(call, t, live ? 'running' : 'past')} failed={step.status === 'error'} running={running} />
                     </li>
                   );
                 })}

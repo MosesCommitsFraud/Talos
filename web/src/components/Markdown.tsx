@@ -1,9 +1,10 @@
 import { CheckIcon, CopyIcon, DownloadIcon } from '@/lib/icons';
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import ReactMarkdown, { type Options as MarkdownOptions } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { copyTextToClipboard } from '@/lib/utils';
+import { cn, copyTextToClipboard } from '@/lib/utils';
 import { lazyModule } from '@/lib/lazyModule';
 import { normalizeMath } from '@/lib/math';
 import { useUi } from '@/state/ui';
@@ -77,16 +78,17 @@ function csvEscape(cell: string): string {
   return /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 }
 
-/* ── Shared hover toolbar for blocks ── */
+/* ── Buttons in the corner of a block ── */
 
-function BlockButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function BlockButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
       onClick={onClick}
-      className="flex size-6 items-center justify-center rounded-md border bg-popover/90 text-muted-foreground shadow-xs backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
+      className="flex size-6 cursor-default items-center justify-center rounded-md text-icon-muted hover:bg-hover hover:text-icon aria-pressed:text-icon [&_svg]:size-4"
     >
       {children}
     </button>
@@ -94,24 +96,33 @@ function BlockButton({ label, onClick, children }: { label: string; onClick: () 
 }
 
 function CopyBlockButton({ text }: { text: string }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
     <BlockButton
-      label={copied ? 'Copied' : 'Copy'}
+      label={t(copied ? 'messages.copied' : 'messages.copy')}
       onClick={() => {
         void copyTextToClipboard(text);
         setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
+        setTimeout(() => setCopied(false), 2000);
       }}
     >
-      {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+      {copied ? <CheckIcon className="copied-tick" /> : <CopyIcon />}
     </BlockButton>
   );
 }
 
-/* ── Code block: copy + download with a language-derived extension ── */
+const CORNER =
+  'absolute end-1 top-1 z-10 flex rounded-md opacity-0 group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100';
 
-function CodeBlock({ node, children }: { node?: HastNode; children: React.ReactNode }) {
+/* ── Code block: copy, wrap where a line runs out of the box, and download
+      with a language-derived extension ── */
+
+function CodeBlock({ node, children, ...props }: { node?: HastNode; children?: React.ReactNode }) {
+  const { t } = useTranslation();
+  const box = useRef<HTMLPreElement>(null);
+  const [wrap, setWrap] = useState(false);
+  const [overflows, setOverflows] = useState(false);
   const codeNode = hastFind(node, 'code') ?? node;
   const text = hastText(codeNode).replace(/\n$/, '');
   const classNames = codeNode?.properties?.className;
@@ -120,40 +131,88 @@ function CodeBlock({ node, children }: { node?: HastNode; children: React.ReactN
     .find((c) => c.startsWith('language-'))
     ?.slice('language-'.length);
   const ext = (lang && (LANG_EXT[lang] ?? lang)) || 'txt';
-  // min-w-0 + max-w-full stop the wrapper from being widened by a very long
-  // code line in a squeezed flex column (preview panel open / narrow window):
-  // without them the box can grow past its container instead of letting the
-  // inner <pre> scroll horizontally.
   return (
-    <div className="group/block relative min-w-0 max-w-full">
-      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover/block:opacity-100">
-        <CopyBlockButton text={text} />
-        <BlockButton label="Download" onClick={() => downloadBlob(text, `code.${ext}`, 'text/plain;charset=utf-8')}>
-          <DownloadIcon className="size-3" />
+    // min-w-0 + max-w-full stop the wrapper from being widened by a very long
+    // code line in a squeezed column, so the inner <pre> scrolls instead.
+    <div
+      className="code-block group/block relative max-w-full min-w-0"
+      // Only asked when it matters: the button is out of sight until then.
+      onPointerEnter={() => setOverflows(!!box.current && box.current.scrollWidth > box.current.clientWidth + 1)}
+    >
+      <div className={cn(CORNER, 'bg-layer-1')}>
+        {(overflows || wrap) && (
+          <BlockButton label={t('messages.wrapLines')} pressed={wrap} onClick={() => setWrap((v) => !v)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M2.5 4h11M2.5 8h9a2 2 0 0 1 0 4H8.5M2.5 12h3M10 10.5 8.5 12l1.5 1.5" />
+            </svg>
+          </BlockButton>
+        )}
+        <BlockButton label={t('outputs.download')} onClick={() => downloadBlob(text, `code.${ext}`, 'text/plain;charset=utf-8')}>
+          <DownloadIcon />
         </BlockButton>
+        <CopyBlockButton text={text} />
       </div>
-      {children}
+      <pre {...props} ref={box} data-wrap={wrap ? '' : undefined}>{children}</pre>
     </div>
   );
 }
 
 /* ── Table: copy as TSV (pastes into spreadsheets), download as CSV ── */
 
-function TableBlock({ node, children }: { node?: HastNode; children: React.ReactNode }) {
-  const rows = tableRows(node);
-  const tsv = rows.map((r) => r.join('\t')).join('\n');
-  const csv = rows.map((r) => r.map(csvEscape).join(',')).join('\n');
+function TableBlock({ node, children, ...props }: { node?: HastNode; children?: React.ReactNode }) {
+  const { t } = useTranslation();
+  const tsv = () => tableRows(node).map((r) => r.join('\t')).join('\n');
+  const csv = () => tableRows(node).map((r) => r.map(csvEscape).join(',')).join('\n');
   return (
-    <div className="group/block relative">
-      <div className="absolute -top-1 right-0 flex -translate-y-full gap-1 opacity-0 transition-opacity group-hover/block:opacity-100">
-        <CopyBlockButton text={tsv} />
-        <BlockButton label="Download CSV" onClick={() => downloadBlob(csv, 'table.csv', 'text/csv;charset=utf-8')}>
-          <DownloadIcon className="size-3" />
+    <div className="table-block group/block relative">
+      <div className={cn(CORNER, 'bg-layer-1')}>
+        <BlockButton label={t('messages.downloadCsv')} onClick={() => downloadBlob(csv(), 'table.csv', 'text/csv;charset=utf-8')}>
+          <DownloadIcon />
         </BlockButton>
+        <CopyBlockButton text={tsv()} />
       </div>
-      {children}
+      <div className="table-tray">
+        <table {...props}>{children}</table>
+      </div>
     </div>
   );
+}
+
+/* ── Words fading in ──
+   While the answer is written, the words of its newest paragraph stand in spans
+   of their own. React keeps a span once it is there, so only words that were
+   not there before run the fade. Everything further up is plain text again. */
+const NO_WORDS = new Set(['pre', 'code', 'table', 'cite', 'svg', 'button']);
+
+function wrapWords(node: HastNode) {
+  if (!node.children) return;
+  node.children = node.children.flatMap((child): HastNode[] => {
+    if (child.type === 'text') {
+      return (child.value ?? '').split(/(\s+)/).filter(Boolean).map((word) =>
+        /^\s+$/.test(word)
+          ? { type: 'text', value: word }
+          : { type: 'element', tagName: 'span', properties: { className: ['word'] }, children: [{ type: 'text', value: word }] },
+      );
+    }
+    const classes = child.properties?.className;
+    const math = Array.isArray(classes) && classes.some((c) => String(c).startsWith('katex'));
+    if (!math && !NO_WORDS.has(child.tagName ?? '')) wrapWords(child);
+    return [child];
+  });
+}
+
+function rehypeFreshWords() {
+  return (tree: HastNode) => {
+    let target = [...(tree.children ?? [])].reverse().find((n) => n.type === 'element');
+    // The newest item of a list, not the list.
+    while (target && (target.tagName === 'ul' || target.tagName === 'ol')) {
+      const item = [...(target.children ?? [])].reverse().find((n) => n.tagName === 'li');
+      if (!item) break;
+      target = [...(item.children ?? [])].reverse().find((n) => n.tagName === 'ul' || n.tagName === 'ol') ?? item;
+      if (target === item) break;
+    }
+    if (target && !NO_WORDS.has(target.tagName ?? '')) wrapWords(target);
+  };
 }
 
 /* Stable plugin/component references so react-markdown doesn't see a fresh
@@ -197,23 +256,15 @@ function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
         src={src}
         alt={alt ?? ''}
         loading="lazy"
-        className="my-2 max-h-96 max-w-full rounded-md border"
+        className="my-2 max-h-96 max-w-full rounded-md shadow-hairline"
       />
     </button>
   );
 }
 
 const MD_COMPONENTS = {
-  pre: ({ node, children, ...props }: { node?: unknown; children?: React.ReactNode }) => (
-    <CodeBlock node={node as HastNode}>
-      <pre {...props}>{children}</pre>
-    </CodeBlock>
-  ),
-  table: ({ node, children, ...props }: { node?: unknown; children?: React.ReactNode }) => (
-    <TableBlock node={node as HastNode}>
-      <table {...props}>{children}</table>
-    </TableBlock>
-  ),
+  pre: ({ node, ...props }: { node?: unknown; children?: React.ReactNode }) => <CodeBlock node={node as HastNode} {...props} />,
+  table: ({ node, ...props }: { node?: unknown; children?: React.ReactNode }) => <TableBlock node={node as HastNode} {...props} />,
   img: MarkdownImage,
   cite: CitationRef,
 } as const;
@@ -232,7 +283,7 @@ export const Markdown = memo(function Markdown({
 }: {
   text: string;
   streaming?: boolean;
-  /** Stand a caret after the last word: this is the text being written now. */
+  /** This is the text being written now: let its new words fade in. */
   caret?: boolean;
 }) {
   const source = useMemo(() => normalizeMath(text), [text]);
@@ -241,12 +292,11 @@ export const Markdown = memo(function Markdown({
   // arrives. Code colours wait for the end, see above.
   const math = mathPlugins.use(HAS_MATH.test(source));
   const code = codePlugins.use(!streaming && HAS_CODE.test(source));
-  const rehypePlugins = useMemo(() => [...((!streaming && code) || []), ...(math ?? [])], [streaming, code, math]);
+  const rehypePlugins = useMemo(() => [...((!streaming && code) || []), ...(math ?? []), ...(streaming && caret ? [rehypeFreshWords] : [])] as RehypePlugins, [streaming, caret, code, math]);
   return (
     <div
-      className="chat-markdown text-base"
+      className="chat-markdown"
       data-streaming={streaming ? '' : undefined}
-      data-caret={streaming && caret ? '' : undefined}
     >
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}

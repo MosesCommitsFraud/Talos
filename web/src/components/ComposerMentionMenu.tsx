@@ -205,8 +205,8 @@ export function ComposerMentionMenu({
   }, [index]);
 
   return (
-    <div className="surface-menu absolute inset-x-0 bottom-full z-40 mb-1.5 overflow-hidden rounded-xl text-popover-foreground">
-      <div ref={list} role="listbox" aria-label={t('composer.mention.label')} className="max-h-72 overflow-y-auto p-1.5">
+    <div className="absolute inset-x-0 bottom-full z-40 mb-2 overflow-hidden rounded-xl bg-(--composer) shadow-raised">
+      <div ref={list} role="listbox" aria-label={t('composer.mention.label')} className="max-h-80 overflow-y-auto p-1.5">
         {items.length === 0 && (
           <div className="px-2 py-2 text-sm text-muted-foreground">{t('composer.mention.empty')}</div>
         )}
@@ -214,7 +214,7 @@ export function ComposerMentionMenu({
           <div key={item.key}>
             {/* A search result is one ranked list; the headings would chop it up. */}
             {!searching && (i === 0 || items[i - 1].group !== item.group) && (
-              <div className={cn('px-2 pb-1 text-xs font-medium text-muted-foreground', i === 0 ? 'pt-1' : 'pt-2.5')}>
+              <div className={cn('px-2 pb-1 text-2xs font-medium text-faint', i === 0 ? 'pt-1' : 'pt-2.5')}>
                 {t(`composer.mention.${item.group}`)}
               </div>
             )}
@@ -228,15 +228,15 @@ export function ComposerMentionMenu({
               onMouseEnter={() => onHover(i)}
               onClick={() => onPick(item)}
               className={cn(
-                'flex min-h-9 w-full cursor-default items-center gap-2.5 rounded-lg px-2 text-left text-sm [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground',
-                i === index && 'bg-accent text-accent-foreground',
+                'flex h-7 w-full cursor-default items-center gap-2 rounded-md px-2 text-start text-sm pointer-coarse:h-10 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon-muted',
+                i === index && 'bg-hover',
               )}
             >
               {item.icon}
-              <span className="max-w-[55%] shrink-0 truncate font-medium text-strong">{item.title}</span>
+              <span className="max-w-[55%] shrink-0 truncate text-foreground">{item.title}</span>
               {item.desc && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{item.desc}</span>}
               {item.active && (
-                <span className="ml-auto shrink-0 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="ms-auto shrink-0 text-xs text-muted-foreground">
                   {t('composer.active')}
                 </span>
               )}
@@ -244,7 +244,7 @@ export function ComposerMentionMenu({
           </div>
         ))}
       </div>
-      <div className="border-t border-border/70 px-3.5 py-2 text-xs text-muted-foreground">{t('composer.mention.keys')}</div>
+      <div className="border-t border-border-muted px-3.5 py-1.5 text-2xs text-faint">{t('composer.mention.keys')}</div>
     </div>
   );
 }

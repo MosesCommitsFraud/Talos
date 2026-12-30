@@ -278,20 +278,22 @@
 }
 
 /* ── Text that is being worked on ──
-   A wide soft band travels over the words at a steady pace. The band has a
-   fixed width, so a long line does not get a wider one. */
+   One wide soft band travels over the words at a steady pace, however long the
+   line is: --shimmer-span is how far it goes, line and band together, and the
+   time follows from that. */
 .shimmer-text,
 .shimmer-text-muted {
+  --span: var(--shimmer-span, 320);
   background: linear-gradient(90deg, var(--muted-foreground) calc(50% - 70px), var(--shimmer-peak) 50%, var(--muted-foreground) calc(50% + 70px));
-  background-size: 320px 100%;
+  background-size: calc(var(--span) * 1px) 100%;
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: shimmer-sweep 2.2s linear infinite;
+  animation: shimmer-sweep calc(var(--span) / 145 * 1s) linear infinite;
 }
 @keyframes shimmer-sweep {
-  from { background-position: 0 0; }
-  to { background-position: 320px 0; }
+  from { background-position: calc(var(--span) * -0.5px) 0; }
+  to { background-position: calc(var(--span) * 0.5px) 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .shimmer-text, .shimmer-text-muted { animation: none; }
@@ -417,7 +419,7 @@
   animation: attachment-tile-out 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 @keyframes attachment-tile-out {
-  from { opacity: 1; width: 120px; margin-inline-end: 0; transform: scale(1); }
+  from { opacity: 1; width: 78px; margin-inline-end: 0; transform: scale(1); }
   to { opacity: 0; width: 0; margin-inline-end: -0.5rem; transform: scale(0.88); }
 }
 .attachment-strip-leaving {
@@ -438,34 +440,108 @@
 
 /* ── Disclosure open/close ──
    Grid rows go 0fr → 1fr, which animates to the content's natural height
-   without anyone measuring it. The inner element does the clipping; it also
+   without anyone measuring it. The inner element does the clipping, and while
+   the edge moves it is feathered instead of cutting through a line of text. It
    flips to visibility:hidden once closed so the collapsed content leaves the
    tab order (delayed by the duration, so it stays visible while closing). */
+@property --fold-edge {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+/* A pixel of room at the sides: the clip would cut the hairline around a card. */
 .collapse-grid {
   display: grid;
+  margin-inline: -1px;
   grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms ease;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 .collapse-grid > * {
+  padding-inline: 1px;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   visibility: hidden;
-  transition: visibility 0s linear 200ms;
+  --fold-edge: 24px;
+  mask-image: linear-gradient(to top, transparent, black var(--fold-edge));
+  transition: visibility 0s linear 200ms, --fold-edge 80ms linear;
 }
-.collapse-grid.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
+.collapse-grid.is-open { grid-template-rows: 1fr; }
 .collapse-grid.is-open > * {
   visibility: visible;
-  transition-delay: 0s;
+  --fold-edge: 0px;
+  transition: visibility 0s, --fold-edge 80ms linear 160ms;
 }
 @media (prefers-reduced-motion: reduce) {
   .collapse-grid,
-  .collapse-grid > * {
-    transition: none;
-  }
+  .collapse-grid > *,
+  .collapse-grid.is-open > * { transition: none; }
+}
+
+/* ── The rhythm of a turn ──
+   Distances are measured from text to text, so a 28 px row, which carries 6 px
+   of air on each side, gets that much less of a margin than a paragraph: 16
+   between things of one kind, 20 where the answer and the work meet. */
+.turn-flow > * + * { margin-top: 13px; }
+.turn-flow > [data-seg="activity"] + [data-seg="activity"] { margin-top: 4px; }
+.turn-flow > [data-seg="activity"] + [data-seg="prose"],
+.turn-flow > [data-seg="prose"] + [data-seg="activity"] { margin-top: 11px; }
+.turn-flow > [data-seg="activity"] + [data-seg="footer"] { margin-top: 4px; }
+.turn-flow > * + [data-seg="footer"] { margin-top: 5px; }
+
+/* ── Words that change in place ── see RollingLabel. */
+.roll-in { animation: roll-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.roll-out {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  white-space: nowrap;
+  animation: roll-out 220ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+@keyframes roll-in {
+  from { opacity: 0; transform: translateY(80%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes roll-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-80%); }
+}
+/* A shimmering label keeps its light while it rolls. */
+.roll-in.shimmer-text { animation: roll-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both, shimmer-sweep calc(var(--span) / 145 * 1s) linear infinite; }
+.roll-out.shimmer-text { animation: roll-out 220ms cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .roll-in, .roll-in.shimmer-text { animation: none; }
+}
+
+/* The tick that says "copied". */
+.copied-tick { animation: copied-tick 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes copied-tick {
+  from { opacity: 0; transform: scale(0.7); }
+}
+
+/* A step of a plan is crossed out from its first word to its last. */
+.strike {
+  background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat;
+  transition: background-size 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.strike.is-done { background-size: 100% 1px; }
+
+/* The question comes up in the composer's place. */
+.dock-in > * { animation: dock-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.dock-in > * + * { animation-delay: 40ms; }
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* Files held over the chat. */
+.drop-zone {
+  background: repeating-linear-gradient(-45deg, var(--hover) 0 1px, transparent 1px 9px), color-mix(in srgb, var(--background) 82%, transparent);
+  backdrop-filter: blur(1.5px);
+  animation: fade-in 200ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .copied-tick, .dock-in > *, .drop-zone { animation: none; }
+  .strike { transition: none; }
 }
 
 /* ── Arrivals ──
@@ -496,86 +572,97 @@
 }
 
 /* ── Streaming answer ──
-   While an answer is being written a thin caret stands after its last word,
-   and a source pill pops in as its marker completes. Both hang on attributes
-   only a streaming answer carries (`data-caret`, `data-streaming`), so a
-   settled answer and a reopened chat stay still. */
-.chat-markdown[data-caret] > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
-.chat-markdown[data-caret] > :is(ul, ol):last-child > li:last-child:not(:has(> ul, > ol, > p))::after,
-.chat-markdown[data-caret] > :is(ul, ol):last-child > li:last-child > p:last-child::after {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 0.95em;
-  margin-left: 2px;
-  border-radius: 9999px;
-  background: currentColor;
-  vertical-align: -0.12em;
-  animation: fade-in 150ms ease-out both;
-}
+   Each word fades in as it is written (Markdown.tsx wraps those of the newest
+   paragraph), and a source pill pops in as its marker completes. Both hang on
+   what only a streaming answer carries, so a settled one stays still. */
+.chat-markdown .word { animation: fade-in 180ms linear both; }
 .chat-markdown[data-streaming] .cite-chip {
   animation: pop-in 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
+  .chat-markdown .word,
   .chat-markdown[data-streaming] .cite-chip { animation: none; }
 }
 
-/* ── Chat markdown (MIDA chat-markdown, hue-bridged) ── */
+/* ── Chat markdown ── */
 .chat-markdown {
   min-width: 0;
   overflow-wrap: anywhere;
-  word-break: break-word;
-  line-height: 1.65;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.4rem;
 }
 .chat-markdown > :first-child { margin-top: 0; }
 .chat-markdown > :last-child { margin-bottom: 0; }
-.chat-markdown p, .chat-markdown ul, .chat-markdown ol,
-.chat-markdown blockquote, .chat-markdown pre, .chat-markdown table { margin: 0.65rem 0; }
-.chat-markdown h1, .chat-markdown h2, .chat-markdown h3, .chat-markdown h4 { font-weight: 600; margin: 1.1em 0 0.4em; }
-.chat-markdown h1 { font-size: 1.35em; }
-.chat-markdown h2 { font-size: 1.2em; }
-.chat-markdown h3 { font-size: 1.05em; }
-.chat-markdown ul { padding-left: 1.25rem; list-style-type: disc; }
-.chat-markdown ol { padding-left: 1.25rem; list-style-type: decimal; }
-.chat-markdown ul ul { list-style-type: circle; }
-.chat-markdown li + li { margin-top: 0.25rem; }
-.chat-markdown a {
-  color: var(--primary);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--primary) 40%, transparent);
+.chat-markdown :is(p, ul, ol, blockquote) { margin: 0.75rem 0; }
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 1.5rem 0 0.5rem; font-size: 0.875rem; line-height: 1.3125rem; font-weight: 530; }
+.chat-markdown h1 { font-size: 1.0625rem; line-height: 1.59375rem; font-weight: 600; }
+.chat-markdown h2 { font-size: 0.9375rem; line-height: 1.40625rem; font-weight: 600; }
+.chat-markdown h3 { font-weight: 670; }
+.chat-markdown strong { font-weight: 600; }
+.chat-markdown ul { padding-inline-start: 1.5rem; list-style-type: disc; }
+.chat-markdown ol { padding-inline-start: 1.5rem; list-style-type: decimal; }
+.chat-markdown li::marker { color: var(--faint); font-variant-numeric: tabular-nums; }
+.chat-markdown li + li { margin-top: 0.5rem; }
+.chat-markdown li > :is(ul, ol) { margin: 0.5rem 0 0; }
+.chat-markdown li > p { margin: 0; }
+.chat-markdown li > p + * { margin-top: 0.5rem; }
+.chat-markdown li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: -1.25rem; }
+.chat-markdown input[type="checkbox"] {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-inline-end: 0.4rem;
+  vertical-align: -2px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.chat-markdown a:hover { opacity: 0.8; }
+.chat-markdown input[type="checkbox"]:checked {
+  background: var(--contrast) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.4 6.8 2 2 4-4.4'/%3E%3C/svg%3E");
+  box-shadow: none;
+}
+.chat-markdown a {
+  color: var(--link);
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+}
+.chat-markdown a:hover { text-decoration-color: currentColor; }
+.chat-markdown hr { margin: 1.25rem 0; border: 0; border-top: 1px solid var(--border-muted); }
 .chat-markdown blockquote {
-  border-left: 2px solid var(--border);
-  padding-left: 0.8rem;
+  border-inline-start: 1px solid var(--border-strong);
+  padding-inline-start: 0.75rem;
   color: var(--muted-foreground);
 }
 .chat-markdown :not(pre) > code {
-  /* No border: inline mentions (table names, paths) sit mid-sentence, and a
-     framed chip every few words broke the line up more than it clarified. The
-     tint alone marks them; the padding is just enough to keep it off the glyphs. */
-  border-radius: 0.3rem;
-  background: var(--muted);
-  padding: 0.05rem 0.2rem;
-  color: var(--foreground);
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  padding: 0.0625rem 0.25rem;
   font-family: var(--font-mono);
-  font-size: 0.8em;
+  font-size: 0.93em;
+  font-weight: 500;
 }
+/* No head over a code block: its buttons show up in the corner. */
+.chat-markdown .code-block { margin: 0.75rem 0; }
 .chat-markdown pre {
   max-width: 100%;
   overflow-x: auto;
   /* Keep sideways scrolling inside the code box — don't let it bubble up to
      scroll the page or trigger back/forward navigation. */
   overscroll-behavior-x: contain;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--muted);
-  padding: 0.8rem 0.9rem;
+  margin: 0;
+  border-radius: var(--radius-lg);
+  background: var(--layer-1);
+  box-shadow: 0 0 0 0.5px var(--border);
+  padding: 0.75rem 0.875rem;
+  color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.55;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  overflow-wrap: normal;
 }
-.chat-markdown pre code { border: none; background: transparent; padding: 0; }
+.dark .chat-markdown pre { background: color-mix(in srgb, var(--layer-1) 45%, var(--background)); }
+.chat-markdown pre[data-wrap] { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-markdown pre code { background: transparent; padding: 0; }
 /* KaTeX — a long display formula scrolls inside its own box (same rule as code
    blocks) instead of widening the message; inline math keeps the body's size. */
 .chat-markdown .katex { font-size: 1.05em; }
@@ -588,8 +675,32 @@
   padding: 0.15rem 0;
 }
 .chat-markdown .katex-error { color: var(--destructive-foreground, inherit); }
-.chat-markdown table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
-.chat-markdown th, .chat-markdown td { border: 1px solid var(--border); padding: 0.35rem 0.45rem; text-align: left; }
+/* A table lies as a card in a shallow tray whose rim carries its head. As wide
+   as its content asks for; a wider one scrolls inside. */
+.chat-markdown .table-block { width: fit-content; max-width: 100%; margin: 1rem 0; }
+.chat-markdown .table-tray {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--radius-md);
+  background: var(--layer-1);
+  box-shadow: inset 0 0 0 0.5px var(--border);
+  padding: 0 3px 3px;
+}
+.chat-markdown table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.chat-markdown :is(th, td) { max-width: 26rem; text-align: start; vertical-align: top; overflow-wrap: break-word; }
+.chat-markdown :is(th, td)[align="right"] { text-align: end; }
+.chat-markdown :is(th, td)[align="center"] { text-align: center; }
+.chat-markdown th { padding: 7px 12px; font-weight: 520; color: var(--muted-foreground); white-space: nowrap; }
+/* One ground for all cells: painted per cell it shows seams on scaled screens. */
+.chat-markdown tbody { background: var(--background); clip-path: inset(0 round 3px); }
+.chat-markdown td { padding: 9px 12px; }
+.chat-markdown tr + tr td { border-top: 1px solid var(--border-muted); }
 
 
 /* highlight.js: quiet by default, colour only where it tells things apart. */

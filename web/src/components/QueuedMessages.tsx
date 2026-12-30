@@ -1,14 +1,11 @@
-import { XIcon } from '@/lib/icons';
+import { PaperclipIcon, XIcon } from '@/lib/icons';
 import { useTranslation } from 'react-i18next';
-import { uploadDownloadUrl } from '@/api/client';
 import { useChat } from '@/state/chat';
-import { AttachmentTile } from './AttachmentTile';
-import { CollapsibleText } from './CollapsibleText';
-import { ActionIcon, CopyAction } from './Messages';
+import { ActionIcon } from './Messages';
 
-/** Messages typed during a turn, as the bubbles they will become, waiting right
- *  above the input. The turn takes them in at its next round boundary; "Send
- *  now" interrupts it instead, the X takes the message back. */
+/** Messages typed during a turn, on a tray that looks out from behind the
+ *  composer. The turn takes them in at its next round boundary; "Send now"
+ *  interrupts it instead, the X takes the message back. */
 export function QueuedMessages() {
   const { t } = useTranslation();
   const queued = useChat((s) => (s.sessionId ? s.runtimes[s.sessionId]?.queued : undefined));
@@ -16,42 +13,33 @@ export function QueuedMessages() {
   const remove = useChat((s) => s.removeQueued);
   if (!queued?.length) return null;
   return (
-    <div className="mb-2.5 max-h-[40vh] space-y-2 overflow-y-auto" aria-label={t('composer.queuedMessages')}>
+    <ul
+      aria-label={t('composer.queuedMessages')}
+      // The last 12 px lie under the composer, so the two read as one piece.
+      className="mx-2 -mb-3 max-h-40 overflow-y-auto rounded-t-xl bg-deep px-1.5 pt-1 pb-4 shadow-hairline dark:bg-background"
+    >
       {queued.map((item) => (
-        <div key={item.id} className="group/queued attachment-tile-in flex flex-col items-end">
+        <li key={item.id} className="attachment-tile-in group/queued flex h-8 items-center gap-1 rounded-md ps-2 pe-1.5 text-sm">
+          <span className="min-w-0 flex-1 truncate text-foreground" title={item.text}>
+            {item.text || item.attachments.map((file) => file.name || file.id).join(', ')}
+          </span>
           {item.attachments.length > 0 && (
-            <div className="mb-1.5 flex max-w-full flex-wrap justify-end gap-1.5">
-              {item.attachments.map((file) => (
-                <AttachmentTile
-                  key={file.id}
-                  url={uploadDownloadUrl(file.id)}
-                  name={file.name || file.id}
-                  mime={file.mime}
-                  size={56}
-                />
-              ))}
-            </div>
+            <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
+              <PaperclipIcon className="size-3.5" />{item.attachments.length}
+            </span>
           )}
-          {item.text && (
-            <div className="max-w-[85%] rounded-[14px] bg-bubble px-3.5 py-2 text-lg leading-relaxed break-words whitespace-pre-wrap text-strong">
-              <CollapsibleText>{item.text}</CollapsibleText>
-            </div>
-          )}
-          <div className="mt-1 flex items-center gap-0.5 pe-1 text-xs text-muted-foreground">
-            {item.text && <CopyAction text={item.text} />}
-            <ActionIcon label={t('composer.removeQueued')} onClick={() => remove(item.id)}>
-              <XIcon className="size-3" />
-            </ActionIcon>
-            <button
-              type="button"
-              onClick={() => sendNow(item.id)}
-              className="ms-1.5 cursor-pointer transition-colors hover:text-foreground"
-            >
-              {t('composer.sendNow')}
-            </button>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => sendNow(item.id)}
+            className="h-6 shrink-0 cursor-default rounded-sm px-1.5 text-xs font-medium text-muted-foreground hover:bg-hover hover:text-foreground"
+          >
+            {t('composer.sendNow')}
+          </button>
+          <ActionIcon label={t('composer.removeQueued')} onClick={() => remove(item.id)}>
+            <XIcon />
+          </ActionIcon>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

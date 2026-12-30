@@ -11,7 +11,7 @@ import type { Panel, SettingsScope } from './components/SettingsDialog';
 import { RightDock } from './components/RightPanel';
 import { Lightbox } from './components/Lightbox';
 import { preloadMarkdownPlugins } from './components/Markdown';
-import { PendingQuestion } from './components/AskUser';
+import { ComposerDock } from './components/AskUser';
 import { AuthGate } from './components/auth/AuthGate';
 import { TooltipProvider } from './components/ui/misc';
 import { QuestionHost } from './components/ui/ask';
@@ -160,8 +160,11 @@ export default function App() {
                         message sends it to the foot of the card. */}
                     {hasActiveSession ? <Messages /> : <Welcome />}
                     <div className="relative shrink-0">
-                      <PendingQuestion />
-                      {readOnlyChat ? <Suspense><ReadOnlyChatNotice chat={readOnlyChat} /></Suspense> : <Composer />}
+                      {readOnlyChat ? (
+                        <Suspense><ReadOnlyChatNotice chat={readOnlyChat} /></Suspense>
+                      ) : (
+                        <ComposerDock><Composer /></ComposerDock>
+                      )}
                     </div>
                     {!hasActiveSession && <WelcomeFoot />}
                   </main>

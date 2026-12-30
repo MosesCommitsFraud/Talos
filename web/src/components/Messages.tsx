@@ -1,65 +1,52 @@
-import { CheckIcon, ChevronDownIcon, CopyIcon, ArrowDownIcon, FoldVerticalIcon, PinIcon, RefreshCwIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from '@/lib/icons';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownIcon, CheckIcon, CopyIcon, PinIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon } from '@/lib/icons';
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
 import { cn, copyTextToClipboard, formatDurationMs } from '@/lib/utils';
 import { artifactSelectionLocator } from '@/lib/artifactSelection';
 import { presentedOutputs, useSessionFiles, type SessionFile } from '@/lib/useSessionFiles';
-import { describeStatus, partsToString, toolFamily, type LabelParts } from '@/lib/toolLabels';
+import { describeStatus, toolFamily } from '@/lib/toolLabels';
 import { isRunning, useBgTasks } from '@/lib/useBgTasks';
 import { selectPendingQuestion, useChat, type UiMessage } from '@/state/chat';
 import type { StopReason, UiDraft, Widget } from '@/api/types';
 import { UiDraftView } from './interactive/UiDraftView';
 import { usePrefs } from '@/state/prefs';
 import { useUi } from '@/state/ui';
+import { ActivityRow, RollingLabel } from './ActivityRow';
 import { AttachmentTile, openUploadViewer } from './AttachmentTile';
 import { CollapsibleText } from './CollapsibleText';
 import { OutputCard } from './OutputCard';
 import { CitationProvider, citationMap, citedNumbers } from './Citations';
 import { Markdown } from './Markdown';
-import { PlanCard } from './PlanCard';
+import { PlanRow } from './PlanCard';
 import { TurnSources } from './RagSources';
 import { widgetSources } from './interactive/InlineUi';
 import { RollingNumber } from './RollingNumber';
-import { TalosLogo } from './TalosLogo';
+import { ThinkingRow } from './Thinking';
 import { ToolGroup, type GroupEntry } from './ToolGroup';
 import { WorkingAnimation } from './WorkingAnimation';
 import { WorkingOrb, type OrbState } from './WorkingOrb';
 import { ImageGallery, toolImages } from './ToolRow';
 import { staysInFold, WidgetView } from './widgets/registry';
 import { Button } from './ui/button';
-import { Collapse } from './ui/collapse';
 import { Tooltip } from './ui/misc';
 import { toast } from './ui/toast';
 import { ChapterRail } from './ChapterRail';
 import { AskAnswers } from './AskUser';
 
-/** Elapsed time with tenths of a second: "0.6s", "42.3s", "3m 30.6s". The
- *  running tenth is what makes the readout look alive; a clock that moves once
- *  a second reads as stalled next to an animation. */
-function formatWorkingElapsed(startMs: number, nowMs: number): string {
-  const total = Math.max(0, nowMs - startMs) / 1000;
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  // Floored, not rounded: 59.96s must not read "60.0s" a moment before "1m 0.0s".
-  const seconds = (Math.floor((total % 60) * 10) / 10).toFixed(1);
-  return [hours > 0 ? `${hours}h` : '', hours > 0 || minutes > 0 ? `${minutes}m` : '', `${seconds}s`].filter(Boolean).join(' ');
-}
-
-/** Self-ticking "Working for X" readout, in monospace so the digits stand still
- *  while they count. It writes its own text node ten times a second, so the
- *  streaming message tree isn't re-committed on every tick (t3code style). */
+/** Self-ticking "how long" readout. It writes its own text node, so the
+ *  streaming message tree isn't re-committed on every tick. */
 function WorkingTimer({ startedAt }: { startedAt: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const tick = () => {
-      if (ref.current) ref.current.textContent = formatWorkingElapsed(startedAt, Date.now());
+      if (ref.current) ref.current.textContent = formatDurationMs(Date.now() - startedAt);
     };
     tick();
-    const id = setInterval(tick, 100);
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [startedAt]);
-  return <span ref={ref} className="font-mono text-2xs tabular-nums">{formatWorkingElapsed(startedAt, Date.now())}</span>;
+  return <span ref={ref}>{formatDurationMs(Date.now() - startedAt)}</span>;
 }
 
 /** Relative timestamp shown under a bubble: "just now" under a minute, "{n} min
@@ -79,7 +66,7 @@ function MessageTime({ ts }: { ts?: number }) {
   else if (diff < 3_600_000) label = t('messages.timeMinAgo', { count: Math.floor(diff / 60_000) });
   else if (diff < 86_400_000) label = t('messages.timeHourAgo', { count: Math.floor(diff / 3_600_000) });
   else label = new Date(ts).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit', hour12: false });
-  return <span className="text-xs text-muted-foreground/70 tabular-nums">{label}</span>;
+  return <span className="ps-1 text-xs whitespace-nowrap text-faint tabular-nums">{label}</span>;
 }
 
 /** How long each phrase in `thinking.phases` holds before the status moves on to
@@ -126,36 +113,39 @@ function thinkingPhrase(t: ReturnType<typeof useTranslation>['t'], since: number
   return step <= last || last < 1 ? list[Math.min(step, last)] : list[1 + ((step - last - 1) % last)];
 }
 
-/** Lower-cases a tool label's leading glyph so it reads as a caption in the
- *  row rather than as the start of a sentence — "running a command", to match
- *  the reasoning phrases it alternates with. Never touches a filename segment:
- *  "Test.py" is not the same file as "test.py". */
-function asCaption(parts: LabelParts): string {
-  const at = parts.findIndex((s) => s.kind !== 'name');
-  if (at < 0) return partsToString(parts);
-  return partsToString(
-    parts.map((s, i) => (i === at ? { ...s, text: s.text.charAt(0).toLocaleLowerCase() + s.text.slice(1) } : s)),
-  );
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
+/** How long a status stands before the next one may replace it. Calls that take
+ *  a tenth of a second would otherwise make the line flicker. */
+const STATUS_HOLD_MS = 500;
+
+function useHeld(value: string): string {
+  const [held, setHeld] = useState(value);
+  const since = useRef(0);
+  useEffect(() => {
+    if (value === held) return;
+    const show = () => {
+      since.current = Date.now();
+      setHeld(value);
+    };
+    const id = setTimeout(show, Math.max(0, STATUS_HOLD_MS - (Date.now() - since.current)));
+    return () => clearTimeout(id);
+  }, [value, held]);
+  return held;
 }
 
-/** Live status beside the working timer: what the agent is doing *right now*.
+/** What the agent is doing *right now*, beside its animation: a slow band of
+ *  light over the words, which roll over when they change.
  *
- *  It used to say "thinking" for the whole turn, which was only true for the
- *  first few seconds of it — the rest was spent running commands and waiting
- *  on the endpoint. So the caption follows the work instead, in priority
- *  order: a tool call in flight names itself, briefly and without its subject
- *  ("running a command", "reading a file" — never the query or path), reasoning gets the thinking phrases but ONLY while its
- *  tokens are still arriving, and the quiet stretches say what they are —
- *  waiting for the model, or writing the answer.
+ *  In priority order: a tool call in flight names itself, briefly and without
+ *  its subject ("Running a command", never the query or path), reasoning gets
+ *  the thinking phrases but only while its tokens are still arriving, and the
+ *  quiet stretches say what they are: waiting for the model, or writing the
+ *  answer.
  *
- *  Deliberately still: no shimmer, no roll on the change. The words change
- *  often enough to show the turn is alive, and the animation next to them is
- *  already doing that job.
- *
- *  Clicking it shows or hides the reasoning text in the turn body — the same
+ *  Clicking it opens or closes the reasoning in the turn above — the same
  *  preference Settings exposes, put where a reader wants it. Only clickable
- *  once the turn has reasoning to reveal; before that there is nothing behind
- *  the switch and it renders as plain text. */
+ *  once the turn has reasoning to reveal. */
 function ActivityStatus({
   turn,
   thinkingLive,
@@ -182,28 +172,26 @@ function ActivityStatus({
   const running = [...turn].reverse().flatMap((m) => [...(m.tools ?? [])].reverse()).find((c) => c.status === 'running');
   const last = turn[turn.length - 1];
 
-  let label: string;
-  if (running) label = asCaption([{ text: describeStatus(running, t), kind: 'plain' }]);
-  else if (thinkingLive) label = thinkingPhrase(t, thinkingSince);
+  let status: string;
+  if (running) status = describeStatus(running, t);
+  else if (thinkingLive) status = thinkingPhrase(t, thinkingSince);
   // Text is landing in the bubble — the answer is being written, which is a
   // different wait from the one before the first token.
-  else if (last?.streaming && last.content.trim()) label = t('thinking.writing');
-  else label = t('thinking.waiting');
+  else if (last?.streaming && last.content.trim()) status = t('thinking.writing');
+  else status = t('thinking.waiting');
+  const label = useHeld(capital(status));
 
-  if (!hasThinking) {
-    return <span className="block min-w-0 truncate">{label}</span>;
-  }
+  const words = <RollingLabel id={label} textClassName="shimmer-text">{label}</RollingLabel>;
+  if (!hasThinking) return words;
   return (
     <button
       type="button"
       aria-pressed={showThinking}
       title={t(showThinking ? 'thinking.hide' : 'thinking.show')}
       onClick={() => setVisibility('showThinking', !showThinking)}
-      // Brightening on hover is the whole affordance: no underline, nothing that
-      // moves.
-      className="block min-w-0 truncate text-left transition-colors hover:text-foreground"
+      className="min-w-0 cursor-default text-start"
     >
-      {label}
+      {words}
     </button>
   );
 }
@@ -224,24 +212,18 @@ function TasksChip() {
   if (tasks.length === 0 || (running === 0 && !streaming)) return null;
   const label = running > 0 ? t('tasks.chipRunning', { count: running }) : t('tasks.chipDone', { count: tasks.length });
   return (
-    <>
-      <span aria-hidden>·</span>
       <button
         type="button"
         aria-expanded={open}
         title={t('tasks.openPanel')}
         onClick={() => setDock(open ? null : 'tasks')}
-        // A link, not a control: blue, underlined on hover, no icon.
-        className="min-w-0 truncate text-left text-primary underline-offset-2 hover:underline"
+        className="h-6 min-w-0 shrink-0 truncate rounded-sm px-1.5 text-xs text-muted-foreground hover:bg-hover hover:text-foreground"
       >
         {label}
       </button>
-    </>
   );
 }
 
-/** How long the animation takes to dissolve into the resting logo. Matches the
- *  `duration-500` on both layers; the player is torn down once it has run. */
 /** Which orb animation fits a tool family: finding things sweeps a globe,
  *  running code orbits, reaching other systems wires up, writing shapes. */
 const FAMILY_ORB: Record<string, OrbState> = {
@@ -268,25 +250,12 @@ function activityOrbState(turn: UiMessage[], thinkingLive: boolean): OrbState {
   return 'breathing';
 }
 
-const SETTLE_FADE_MS = 500;
-
-/** Persistent "still running" indicator shown for the whole assistant turn —
- *  the looping Talos mark, an elapsed timer, the running output-token count,
- *  the activity status and the background-task chip, in that order.
- *
- *  It has three states, and never simply vanishes. `running` goes false the
- *  moment the stream ends: the row strips back to the mark alone (the settled
- *  turn states its own duration) while the loop plays out to its end frame
- *  rather than being yanked mid-swing. There it cross-fades into the static
- *  Talos logo, which stays as the quiet marker that the chat is idle — until
- *  the next message starts a new turn and a new animation with it.
- *
- *  The task chip is the one part that outlives the stream: a detached job runs
- *  precisely so the turn can end without it. */
+/** The last line of a turn that is still going: the animation, what is being
+ *  done, and in small print how long it has been and how much came out. When the
+ *  turn ends its footer takes the same place at the same height, so nothing
+ *  below or above it moves. */
 function Working({
   startedAt,
-  phase,
-  onFinished,
   tokens,
   turn,
   thinking,
@@ -294,11 +263,6 @@ function Working({
   thinkingSince,
 }: {
   startedAt?: number;
-  /** running: the turn is streaming. settling: it ended, the loop is playing
-   *  out. rest: nothing is happening — the logo alone, and no player at all,
-   *  which is what a chat looks like when it is first opened. */
-  phase: 'running' | 'settling' | 'rest';
-  onFinished?: () => void;
   tokens: number;
   turn: UiMessage[];
   thinking: boolean;
@@ -306,108 +270,28 @@ function Working({
   thinkingSince: number | null;
 }) {
   const { t } = useTranslation();
-  const running = phase === 'running';
-  // `faded` is this row's own view of the hand-off, so the dissolve can start
-  // the instant the loop ends rather than waiting on the parent. The player is
-  // dropped once it is over: nothing is looking at it, and it is by far the
-  // heaviest thing in the row.
-  const [faded, setFaded] = useState(false);
-  const [playerGone, setPlayerGone] = useState(false);
-  useEffect(() => {
-    if (running) {
-      setFaded(false);
-      setPlayerGone(false);
-    }
-  }, [running]);
-  useEffect(() => {
-    if (!faded) return;
-    const id = setTimeout(() => setPlayerGone(true), SETTLE_FADE_MS);
-    return () => clearTimeout(id);
-  }, [faded]);
-
-  // Latched during render, not in an effect: the parent drops to 'rest' in the
-  // same commit that starts the fade, and reading `phase` directly would tear
-  // the player out on that frame instead of dissolving it. Once a player has
-  // been mounted, only its own fade timer removes it.
-  const everPlayed = useRef(false);
-  if (phase !== 'rest') everPlayed.current = true;
-
-  const showLogo = phase === 'rest' || faded;
   const legacyAnimation = usePrefs((s) => s.workingAnimation === 'legacy');
-  const orbState = activityOrbState(turn, thinkingLive);
-  const handleFinished = () => {
-    setFaded(true);
-    onFinished?.();
-  };
-  const showPlayer = everPlayed.current && !playerGone;
-
   return (
-    <div
-      // Sits low, with room above it: the row is a footer to the turn, not part
-      // of it. One box for all three states, so the resting logo occupies the
-      // exact spot the animation and its readouts had.
-      className="mt-3 flex min-w-0 items-center gap-2 pb-1 text-2xs text-muted-foreground/70 tabular-nums"
-      aria-label={running ? t('messages.generating') : undefined}
-    >
-      {/* Both marks share one box and cross-fade inside it, so the hand-off is
-          a dissolve in place rather than one element replacing another.
-          `aria-hidden` sits here rather than on the row: at rest the row holds
-          nothing but this mark, but it may still hold the task chip, which is
-          the one thing in it a screen reader must not lose. */}
-      <span aria-hidden className="relative inline-block size-5 shrink-0">
-        {showPlayer && (legacyAnimation ? (
-          <WorkingAnimation
-            className={cn(
-              'absolute inset-0 size-full transition-opacity duration-500',
-              faded ? 'opacity-0' : 'opacity-100',
-            )}
-            playing={running}
-            onFinished={handleFinished}
-          />
+    <div data-seg="footer" className="flex h-7 min-w-0 items-center gap-2 text-sm text-muted-foreground" aria-label={t('messages.generating')}>
+      <span aria-hidden className="inline-flex size-5 shrink-0">
+        {legacyAnimation ? (
+          <WorkingAnimation className="size-full" />
         ) : (
-          <WorkingOrb
-            className={cn(
-              'absolute inset-0 size-full transition-opacity duration-500',
-              faded ? 'opacity-0' : 'opacity-100',
-            )}
-            state={orbState}
-            playing={running}
-            onFinished={handleFinished}
-          />
-        ))}
-        <TalosLogo
-          mono
-          className={cn(
-            'absolute inset-0 size-full transition-opacity duration-500',
-            showLogo ? 'opacity-100' : 'opacity-0',
-          )}
-        />
+          <WorkingOrb className="size-full" state={activityOrbState(turn, thinkingLive)} />
+        )}
       </span>
-      {/* The animation already says "still going" — the label only needs to
-          say how long, so the clock stands alone. */}
-      {running && <span className="shrink-0 whitespace-nowrap">{startedAt ? <WorkingTimer startedAt={startedAt} /> : t('messages.working')}</span>}
-      {running && tokens > 0 && (
-        <>
-          <span aria-hidden>·</span>
-          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap" aria-label={t('thinking.tokensLabel', { count: tokens })}>
+      <ActivityStatus turn={turn} thinkingLive={thinkingLive} thinkingSince={thinkingSince} hasThinking={thinking} />
+      {/* The clock stands still while it counts; the words before it do the moving. */}
+      <span className="flex shrink-0 items-center gap-1.5 text-xs text-faint tabular-nums">
+        {startedAt && <WorkingTimer startedAt={startedAt} />}
+        {tokens > 0 && (
+          <span className="flex items-center gap-1 whitespace-nowrap" aria-label={t('thinking.tokensLabel', { count: tokens })}>
+            <span aria-hidden>·</span>
             <RollingNumber value={tokens} compact />
             <span aria-hidden>{t('thinking.tokensUnit', { count: tokens })}</span>
           </span>
-        </>
-      )}
-      {/* No longer gated on the turn having reasoning: the caption now covers
-          every kind of wait, and "thinking" is only one of them. */}
-      {running && (
-        <>
-          <span aria-hidden>·</span>
-          <ActivityStatus
-            turn={turn}
-            thinkingLive={thinkingLive}
-            thinkingSince={thinkingSince}
-            hasThinking={thinking}
-          />
-        </>
-      )}
+        )}
+      </span>
       <TasksChip />
     </div>
   );
@@ -415,29 +299,21 @@ function Working({
 
 type TurnSegment =
   | { kind: 'text'; msg: UiMessage }
-  | { kind: 'thinking'; id: string; text: string }
+  | { kind: 'thinking'; id: string; text: string; live: boolean }
   | { kind: 'activity'; id: string; entries: GroupEntry[] }
   | { kind: 'ui'; draft: UiDraft; widget?: Widget };
 
 /** Split a turn into the sequence a reader should see: what the model said, and
  *  — bunched into one collapsible group between those — what it did.
  *
- *  Reasoning is a segment of its own, in the position it was produced: before
- *  the remark it led to and before the calls that followed. It reads as prose
- *  rather than as a disclosure — the live status beside the timer already says
- *  that the model is thinking, so the text needs no lid of its own.
+ *  Reasoning is one of those things it did: a step in the group, in the
+ *  position it was produced. With `showThinking` it stands on its own instead,
+ *  opened, before the remark it led to and the calls that followed.
  *
  *  Activity accumulates across rounds and only flushes when the model speaks
  *  again, so ten silent lookups collapse into a single "Ran 10 commands" line
  *  instead of ten stacked rows. Within a round the order mirrors what actually
- *  happened: the model thinks, says something, then calls its tools.
- *
- *  `showThinking` is taken here rather than at render time because reasoning
- *  interrupts a run of tool calls: it flushes the group so the calls before it
- *  and after it stay on the right sides. Dropping the block later but keeping
- *  the split left two adjacent groups with nothing between them — visibly
- *  further apart than the calls inside a single group, for a reason the reader
- *  could not see. With the reasoning hidden it does not divide anything. */
+ *  happened: the model thinks, says something, then calls its tools. */
 function buildSegments(turn: UiMessage[], showThinking: boolean): TurnSegment[] {
   const out: TurnSegment[] = [];
   let pending: GroupEntry[] = [];
@@ -456,12 +332,16 @@ function buildSegments(turn: UiMessage[], showThinking: boolean): TurnSegment[] 
     pending = [];
   };
   for (const m of turn) {
-    // Flushed first: the previous round's calls happened before this round's
-    // reasoning, and a group that swallowed the boundary would print them the
-    // other way round.
-    if (showThinking && m.thinking?.trim()) {
-      flush();
-      out.push({ kind: 'thinking', id: m.id, text: m.thinking.trim() });
+    const thought = m.thinking?.trim();
+    if (thought) {
+      // Still being written: nothing has come after it yet.
+      const live = !!m.streaming && !m.content.trim() && !m.tools?.length;
+      if (showThinking) {
+        flush();
+        out.push({ kind: 'thinking', id: m.id, text: thought, live });
+      } else {
+        add(m.id, { kind: 'thought', id: m.id, text: thought, live });
+      }
     }
     if (m.content.trim()) {
       flush();
@@ -520,36 +400,30 @@ function useSampledTokens(estimate: number, checkpoint: number): number {
   return shown;
 }
 
-/** Settled-turn fold: collapses everything the turn did — reasoning, tool groups
- *  and the commentary between them — behind a quiet "Worked for Xs" line, with
- *  only the final answer left standing outside it.
+/** Settled-turn fold: what the turn did — tool groups and the commentary
+ *  between them — behind one "Worked for 42s" line, with only the final answer
+ *  left standing outside it. What unfolds is the same body the stream showed, in
+ *  the same order.
  *
- *  The fold is just the outer lid; what unfolds is the same interleaved body the
- *  stream showed, in the same order and the same styling, so reopening a turn
- *  shows what watching it showed. Styled like the tool groups (trailing chevron,
- *  medium 13px, muted) so the whole stack reads as one family. */
+ *  A turn that did its work in one stretch has nothing to wrap: its single
+ *  group stands there by itself and says more than a duration would. */
 function ActivityFold({ turn, showThinking, durationMs, shownOutside }: { turn: UiMessage[]; showThinking: boolean; durationMs: number | null; shownOutside: ReadonlySet<string> }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const body = <TurnBody turn={turn} showThinking={showThinking} hideContentFor={shownOutside} settled />;
+  const inside = buildSegments(turn, showThinking).filter(
+    (seg) => seg.kind !== 'ui' && !(seg.kind === 'text' && shownOutside.has(seg.msg.id)),
+  );
+  if (inside.length === 0) return null;
+  if (inside.length === 1 && inside[0].kind !== 'text') return body;
   const label = durationMs != null ? t('messages.workedFor', { duration: formatDurationMs(durationMs) }) : t('messages.worked');
   return (
-    <div className="my-1">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex max-w-full select-none items-center gap-1.5 text-lg font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
-      >
-        <span className="min-w-0 truncate">{label}</span>
-        <ChevronDownIcon className={`size-3.5 shrink-0 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      <Collapse open={open}>
-        <div className="mt-1.5">
-          {/* `settled`: the turn already re-surfaces the answer-like cards
-              outside this fold; only result tables stay in here, compact. */}
-          <TurnBody turn={turn} showThinking={showThinking} hideContentFor={shownOutside} settled />
-        </div>
-      </Collapse>
+    <div data-seg="activity">
+      <ActivityRow label={label} labelId={label} open={open} onOpenChange={setOpen} rail>
+        {/* `settled`: the turn already re-surfaces the answer-like cards
+            outside this fold; only result tables stay in here, compact. */}
+        <div className="turn-flow py-1">{body}</div>
+      </ActivityRow>
     </div>
   );
 }
@@ -575,25 +449,23 @@ export function TurnBody({ turn, showThinking, hideContentFor, settled }: { turn
           // Settled turns re-surface the finished UI above the answer, so the
           // fold does not repeat it.
           if (settled) return null;
-          return <UiDraftView key={`ui-${seg.draft.id}`} draft={seg.draft} widget={seg.widget} />;
+          return (
+            <div key={`ui-${seg.draft.id}`} data-seg="block">
+              <UiDraftView draft={seg.draft} widget={seg.widget} />
+            </div>
+          );
         }
         if (seg.kind === 'thinking') {
-          // Italic and muted at message size: an aside in the same voice as the
-          // answer, not a separate kind of object — which is why it carries no
-          // border, header or chevron. Reasoning is opt-out, but the opting out
-          // happens in buildSegments, which leaves no gap behind.
           return (
-            <div
-              key={`think-${seg.id}`}
-              className="my-1 text-lg leading-relaxed whitespace-pre-wrap text-muted-foreground italic"
-            >
-              {seg.text}
+            <div key={`think-${seg.id}`} data-seg="activity">
+              <ThinkingRow text={seg.text} live={seg.live} defaultOpen />
             </div>
           );
         }
         if (hideContentFor?.has(seg.msg.id)) return null;
+        if (seg.msg.error) return <ErrorNotice key={seg.msg.id} text={seg.msg.content} />;
         return (
-          <div key={seg.msg.id} className={seg.msg.error ? 'text-destructive-foreground' : 'text-strong'}>
+          <div key={seg.msg.id} data-seg="prose">
             <Markdown text={seg.msg.content} streaming={!!seg.msg.streaming} caret={seg === lastSegment} />
           </div>
         );
@@ -619,9 +491,10 @@ export function ActionIcon({
         type="button"
         aria-label={label}
         onClick={onClick}
-        className={`flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent ${
-          destructive ? 'hover:text-destructive-foreground' : 'hover:text-foreground'
-        }`}
+        className={cn(
+          'flex size-5 shrink-0 cursor-default items-center justify-center rounded-sm text-icon-muted hover:bg-hover pointer-coarse:size-8 [&_svg]:size-3.5',
+          destructive ? 'hover:text-destructive' : 'hover:text-icon',
+        )}
       >
         {children}
       </button>
@@ -635,14 +508,14 @@ export function CopyAction({ text }: { text: string }) {
   const copy = async () => {
     await copyTextToClipboard(text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    setTimeout(() => setCopied(false), 2000);
   };
   return (
     <ActionIcon
       label={copied ? t('messages.copied') : t('messages.copy')}
       onClick={() => void copy()}
     >
-      {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+      {copied ? <CheckIcon className="copied-tick" /> : <CopyIcon />}
     </ActionIcon>
   );
 }
@@ -662,7 +535,7 @@ function AttachmentList({ msg }: { msg: UiMessage }) {
   const sessionId = useChat((s) => s.sessionId);
   if (!msg.attachments?.length) return null;
   return (
-    <div className="mb-1.5 flex max-w-full flex-wrap justify-end gap-2">
+    <div className="mb-1 flex max-w-full flex-wrap items-end justify-end gap-1.5">
       {msg.attachments.map((file) => {
         const name = file.name || file.id;
         const url = uploadDownloadUrl(file.id);
@@ -677,9 +550,9 @@ function AttachmentList({ msg }: { msg: UiMessage }) {
               download
               aria-label={label}
               onClick={(e) => { if (openUploadViewer({ url, name, mime: file.mime, sessionId })) e.preventDefault(); }}
-              className="max-w-full cursor-pointer rounded-xl transition-opacity hover:opacity-85"
+              className="max-w-full cursor-default rounded-md"
             >
-              <AttachmentTile url={url} name={name} mime={file.mime} dynamic />
+              <AttachmentTile url={url} name={name} mime={file.mime} size={88} dynamic />
             </a>
           </Tooltip>
         );
@@ -700,10 +573,10 @@ function ArtifactSelectionChip({ msg }: { msg: UiMessage }) {
       <button
         type="button"
         onClick={() => openPreview({ sessionId: selection.sessionId, path: selection.path, name: selection.name, mime: selection.mime, version: selection.version })}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground"
+        className="inline-flex h-6 max-w-full cursor-default items-center gap-1.5 rounded-md bg-layer-1 px-2 text-xs text-muted-foreground shadow-hairline hover:text-foreground"
       >
-        <ScanSearchIcon className="size-3.5 shrink-0 text-primary" />
-        <span>{label}</span>
+        <ScanSearchIcon className="size-3.5 shrink-0 text-icon-muted" />
+        <span className="truncate">{label}</span>
       </button>
     </div>
   );
@@ -724,7 +597,7 @@ function ForkAction({ msg }: { msg: UiMessage }) {
   };
   return (
     <ActionIcon label={t('messages.forkHere')} onClick={() => void fork()}>
-      <Share2Icon className="size-3" />
+      <Share2Icon />
     </ActionIcon>
   );
 }
@@ -744,7 +617,7 @@ function UserActions({ msg }: { msg: UiMessage }) {
       <CopyAction text={msg.content} />
       {canBranch && !streaming && (
         <ActionIcon label={t('messages.rewind')} onClick={() => rewindTo(msg.id)}>
-          <RotateCcwIcon className="size-3" />
+          <RotateCcwIcon />
         </ActionIcon>
       )}
       {canBranch && <ForkAction msg={msg} />}
@@ -752,7 +625,7 @@ function UserActions({ msg }: { msg: UiMessage }) {
   );
 }
 
-function TurnActions({ anchor, copyText }: { anchor?: UiMessage; copyText: string }) {
+function TurnActions({ anchor }: { anchor?: UiMessage }) {
   const { t, i18n } = useTranslation();
   const pinChapter = useChat((s) => s.pinChapter);
   const unpinChapter = useChat((s) => s.unpinChapter);
@@ -769,11 +642,10 @@ function TurnActions({ anchor, copyText }: { anchor?: UiMessage; copyText: strin
   };
   return (
     <>
-      <CopyAction text={copyText} />
       {anchor && !readOnly && <ForkAction msg={anchor} />}
       {anchor && !readOnly && (
         <ActionIcon label={t(chapter ? 'messages.unpinChapter' : 'messages.pinChapter')} onClick={togglePin}>
-          <PinIcon className={cn('size-3', chapter && 'fill-current text-foreground')} />
+          <PinIcon className={cn(chapter && 'fill-current text-foreground')} />
         </ActionIcon>
       )}
     </>
@@ -786,42 +658,57 @@ function TurnActions({ anchor, copyText }: { anchor?: UiMessage; copyText: strin
 function OutputCards({ sessionId, files }: { sessionId: string; files: SessionFile[] }) {
   if (files.length === 0) return null;
   return (
-    <div className="mt-3 flex flex-col gap-2">
+    <div data-seg="block" className="flex flex-col gap-1.5">
       {files.map((f) => <OutputCard key={f.path} sessionId={sessionId} file={f} />)}
     </div>
   );
 }
 
-/** Centered divider above a turn that ran on another model than the chat's
- *  saved one, because the endpoint no longer served that (its container was
- *  switched). Earlier answers keep the name of the model that wrote them. */
-function ModelSwitchMarker({ from, to }: { from: string; to?: string }) {
-  const { t } = useTranslation();
+/** Something that happened between two turns, as grey words on a hairline. */
+function TurnMarker({ children }: { children: ReactNode }) {
   return (
-    <div className="my-2 flex items-center gap-2.5 text-muted-foreground/70" role="status">
-      <span className="h-px flex-1 bg-border" />
-      <span className="inline-flex items-center gap-1.5 text-2xs font-medium">
-        <RefreshCwIcon className="size-3.5" />
-        {t('messages.modelFollowed', { from, to: to ?? '?' })}
-      </span>
-      <span className="h-px flex-1 bg-border" />
+    <div data-seg="block" className="flex items-center gap-3 text-xs text-faint" role="status">
+      <span className="h-px min-w-6 flex-1 bg-border-muted" />
+      <span className="min-w-0 text-center">{children}</span>
+      <span className="h-px min-w-6 flex-1 bg-border-muted" />
     </div>
   );
 }
 
-/** Centered divider shown above a turn when auto-compaction ran before it —
- *  tells the user older messages were summarized to keep the chat in-context. */
+/** Above a turn that ran on another model than the chat's saved one, because
+ *  the endpoint no longer served that (its container was switched). Earlier
+ *  answers keep the name of the model that wrote them. */
+function ModelSwitchMarker({ from, to }: { from: string; to?: string }) {
+  const { t } = useTranslation();
+  return <TurnMarker>{t('messages.modelFollowed', { from, to: to ?? '?' })}</TurnMarker>;
+}
+
+/** Above a turn when auto-compaction ran before it: older messages were
+ *  summarized to keep the chat in-context. */
 function CompactionMarker() {
   const { t } = useTranslation();
+  return <TurnMarker>{t('messages.compacted')}</TurnMarker>;
+}
+
+/** What went wrong, in the place the answer would have had: a red mark and the
+ *  words in plain text, no box. */
+function ErrorNotice({ text }: { text: string }) {
   return (
-    <div className="my-2 flex items-center gap-2.5 text-muted-foreground/70" role="status">
-      <span className="h-px flex-1 bg-border" />
-      <span className="inline-flex items-center gap-1.5 text-2xs font-medium">
-        <FoldVerticalIcon className="size-3.5" />
-        {t('messages.compacted')}
-      </span>
-      <span className="h-px flex-1 bg-border" />
+    <div data-seg="prose" role="alert" className="flex items-start gap-2 text-sm">
+      <NoticeMark className="mt-0.5 text-destructive" />
+      <span className="selectable min-w-0 break-words whitespace-pre-wrap text-foreground">{text}</span>
     </div>
+  );
+}
+
+/** A hexagon with an exclamation mark. */
+function NoticeMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={cn('size-4 shrink-0', className)} fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M8 1.75 13.4 4.9v6.2L8 14.25 2.6 11.1V4.9z" />
+      <path d="M8 5v3.5" />
+      <circle cx="8" cy="10.75" r="0.65" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 
@@ -872,15 +759,11 @@ function StopNotice({ reason, actionable }: { reason: StopReason; actionable: bo
   const readOnly = useReadOnlyChat();
   const showAction = actionable && !readOnly && reason !== 'context_overflow';
   return (
-    <div
-      className="mt-3 flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
-      role="status"
-      data-stop-reason={reason}
-    >
-      <TriangleAlertIcon className="size-4 shrink-0" />
-      <span className="flex-1">{t(`messages.stopped.${reason}`)}</span>
+    <div data-seg="prose" className="flex items-center gap-2 text-sm" role="status" data-stop-reason={reason}>
+      <NoticeMark className={reason === 'model_error' ? 'text-destructive' : 'text-warning'} />
+      <span className="min-w-0 text-foreground">{t(`messages.stopped.${reason}`)}</span>
       {showAction && (
-        <Button size="sm" variant="secondary" disabled={streaming} onClick={() => void send(t('messages.stopped.continuePrompt'))}>
+        <Button size="sm" variant="outline" className="ms-1" disabled={streaming} onClick={() => void send(t('messages.stopped.continuePrompt'))}>
           {t(CONTINUABLE.has(reason) ? 'messages.stopped.continue' : 'messages.stopped.retry')}
         </Button>
       )}
@@ -888,7 +771,22 @@ function StopNotice({ reason, actionable }: { reason: StopReason; actionable: bo
   );
 }
 
+/** "Model · 12s · 42.0 tok/s" */
+function TurnMeta({ turn, durationMs }: { turn: UiMessage[]; durationMs: number | null }) {
+  const { i18n } = useTranslation();
+  const metrics = [...turn].reverse().find((m) => m.metrics)?.metrics;
+  const speed = metrics?.tokens_per_second;
+  const parts = [
+    metrics?.model?.split('/').pop(),
+    durationMs != null ? formatDurationMs(durationMs) : null,
+    speed ? `${speed.toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} tok/s` : null,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <span className="min-w-0 truncate ps-1 text-xs text-faint tabular-nums">{parts.join(' · ')}</span>;
+}
+
 function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMessage[]; containsLast: boolean; outputs: SessionFile[]; sessionId: string | null }) {
+  const { t } = useTranslation();
   const showThinking = usePrefs((s) => s.visibility.showThinking);
   const showMetrics = usePrefs((s) => s.visibility.messageMetrics);
   const turnStartedAt = useChat((s) => s.turnStartedAt);
@@ -896,17 +794,6 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
   const streaming = turn.some((m) => m.streaming);
   // What the agent handed over this turn (present_files), as session files.
   const presented = presentedOutputs(turn, outputs);
-  // The indicator outlives the stream: when the turn settles the mark keeps its
-  // place until it has played the cycle it was in out to the end frame, then
-  // dissolves into the resting logo. Only turns that were actually seen
-  // streaming wind down — reopening a session must not replay one per turn.
-  const [windingDown, setWindingDown] = useState(false);
-  const wasStreaming = useRef(false);
-  useEffect(() => {
-    if (wasStreaming.current && !streaming) setWindingDown(true);
-    if (streaming) setWindingDown(false);
-    wasStreaming.current = streaming;
-  }, [streaming]);
   // Any reasoning at all in this turn keeps the caption clickable (there is
   // something behind the switch), whether or not deltas are landing right now.
   const hasThinking = turn.some((m) => !!m.thinking?.trim());
@@ -922,21 +809,6 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
   if (hasThinking) thinkingSince.current ??= Date.now();
 
   const tokens = useSampledTokens(estimateOutputTokens(turn), tokenCheckpoint(turn));
-  // At rest the row is kept only under the newest turn, so the conversation
-  // ends in exactly one logo instead of stacking a spent one under every answer.
-  const indicator = (streaming || windingDown || containsLast) && (
-    <Working
-      startedAt={turnStartedAt ?? undefined}
-      phase={streaming ? 'running' : windingDown ? 'settling' : 'rest'}
-      onFinished={() => setWindingDown(false)}
-      tokens={tokens}
-      turn={turn}
-      thinking={hasThinking}
-      thinkingLive={thinkingLive}
-      thinkingSince={thinkingSince.current}
-    />
-  );
-
   const last = turn[turn.length - 1];
   const copyText = turn.map((m) => m.content.trim()).filter(Boolean).join('\n\n');
   // Live/updated plan checklist (update_plan), stamped onto the bubble that
@@ -951,16 +823,21 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
 
   if (streaming) {
     return (
-      <>
+      <div className="turn-flow">
         {switchMarker}
         {compacted && <CompactionMarker />}
+        {/* The plan is not in here: while the turn runs it stands over the
+            composer, where it stays in view (PlanPill). */}
         <TurnBody turn={turn} showThinking={showThinking} />
-        {/* Live plan checklist as the agent ticks steps off via update_plan. */}
-        {planMsg && <PlanCard msg={planMsg} live />}
-        {/* Persistent "still running" indicator: shown for the whole streaming
-            turn — through thinking, tool calls, and text deltas. */}
-        {indicator}
-      </>
+        <Working
+          startedAt={turnStartedAt ?? undefined}
+          tokens={tokens}
+          turn={turn}
+          thinking={hasThinking}
+          thinkingLive={thinkingLive}
+          thinkingSince={thinkingSince.current}
+        />
+      </div>
     );
   }
 
@@ -975,7 +852,7 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
   const shownOutside = new Set([terminal?.id, body?.id].filter((id): id is string => !!id));
   const hasFoldedCommentary = turn.some((m) => !shownOutside.has(m.id) && m.content.trim().length > 0);
   const hasActivity =
-    hasFoldedCommentary || turn.some((m) => (m.thinking && showThinking) || (m.tools?.length ?? 0) > 0);
+    hasFoldedCommentary || turn.some((m) => !!m.thinking?.trim() || (m.tools?.length ?? 0) > 0);
   const durationMs =
     last.turnElapsedMs ??
     (() => {
@@ -1003,65 +880,68 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
   const webCited = citedNumbers(copyText)
     .map((n) => citeLookup.get(n))
     .filter((c): c is NonNullable<typeof c> => c?.kind === 'web');
-  const hasSources = sources.length > 0 || webCited.length > 0 || dataSources.length > 0;
-  const actions = copyText ? (
-    <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-      <TurnActions anchor={[...turn].reverse().find((m) => m.dbId)} copyText={copyText} />
-      {showMetrics && <MessageTime ts={last.createdAt} />}
-    </div>
-  ) : null;
+  const stopped = turn.some((m) => m.stopped);
   return (
-    <>
+    <div className="turn-flow">
       {switchMarker}
       {compacted && <CompactionMarker />}
       {hasActivity && (
         <ActivityFold turn={turn} showThinking={showThinking} durationMs={durationMs} shownOutside={shownOutside} />
       )}
       {/* The turn's plan, settled: every step where the work left it. */}
-      {planMsg && <PlanCard msg={planMsg} live={false} />}
+      {planMsg && <PlanRow msg={planMsg} />}
       {/* Above the answer, not below it: that is where the stream put them, and
           a turn must not visibly rearrange itself the moment it settles. */}
       {widgets.map((widget, i) => (
-        <WidgetView key={`w-${i}`} widget={widget} settled />
+        <div key={`w-${i}`} data-seg="block">
+          <WidgetView widget={widget} settled />
+        </div>
       ))}
       {/* The answer itself stays outside the fold: the round that holds it,
           when the turn ended on a short closing line, and then that line. */}
       {body && (
-        <div className="text-strong" data-answer-body>
+        <div data-seg="prose" data-answer-body>
           <Markdown text={body.content} />
         </div>
       )}
-      {terminal && (
-        <div className={terminal.error ? 'text-destructive-foreground' : 'text-strong'}>
+      {terminal && (terminal.error ? (
+        <ErrorNotice text={terminal.content} />
+      ) : (
+        <div data-seg="prose">
           <Markdown text={terminal.content} />
         </div>
-      )}
+      ))}
       {/* Images produced inside a collapsed tool group, re-surfaced between the
-          answer and the artifacts button. No subtitles: this is a recap. */}
+          answer and the files. No subtitles: this is a recap. */}
       {createdImages.length > 0 && (
-        <div className="mt-3">
+        <div data-seg="block">
           <ImageGallery images={createdImages} showLabels={false} />
         </div>
       )}
-      {/* Banner for the headline output (Claude-style) — opens the preview
-          panel or downloads. Shown on the last turn, where the session's
-          output files are known. */}
+      {/* Shown on the last turn, where the session's output files are known. */}
       {sessionId && presented.length > 0 && (
         <OutputCards sessionId={sessionId} files={presented} />
       )}
       {stopReason && <StopNotice reason={stopReason} actionable={containsLast} />}
-      {/* One row under the answer: what it rests on (always there, when there is
-          anything — knowledge only when the backend confirmed it was used), then
-          the turn's actions, which wait for the pointer. */}
-      {hasSources ? (
-        <TurnSources sources={sources} web={webCited} data={dataSources}>{actions}</TurnSources>
-      ) : (
-        actions && <div className="mt-2 flex items-center">{actions}</div>
-      )}
-      {/* Same spot it held while streaming — last in the turn — so the mark
-          stays put while it plays its final cycle out instead of jumping. */}
-      {indicator}
-    </>
+      {stopped && !stopReason && <p data-seg="prose" className="text-xs text-faint">{t('messages.interrupted')}</p>}
+      {/* One row under the answer, where the animation stood: copy, what the
+          answer rests on, and for the pointer the rest. */}
+      <TurnSources
+        sources={sources}
+        web={webCited}
+        data={dataSources}
+        lead={copyText && <CopyAction text={copyText} />}
+      >
+        {copyText && (
+          <span className="flex min-w-0 items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+            <TurnActions anchor={[...turn].reverse().find((m) => m.dbId)} />
+            {showMetrics && <TurnMeta turn={turn} durationMs={durationMs} />}
+            {showMetrics && <MessageTime ts={last.createdAt} />}
+          </span>
+        )}
+        {containsLast && <TasksChip />}
+      </TurnSources>
+    </div>
   );
 }
 
@@ -1088,16 +968,18 @@ const TurnBlock = memo(
 
 export function Messages() {
   const { t } = useTranslation();
-  // The chat is waiting for the user: a question card is up, or the turn ended
-  // on a request for input. The scroll pill says so, since that is the reason
-  // to go back down.
-  const needsInput = useChat((s) => !!selectPendingQuestion(s) || !!(s.sessionId && s.runtimes[s.sessionId]?.awaitingInput));
+  // The turn ended on a request for input. The scroll pill says so, since that
+  // is the reason to go back down. A question card needs no such hint: it stands
+  // in the composer's place, in sight from anywhere.
+  const needsInput = useChat((s) => !selectPendingQuestion(s) && !!(s.sessionId && s.runtimes[s.sessionId]?.awaitingInput));
   const sessionId = useChat((s) => s.sessionId);
   const messages = useChat((s) => s.messages);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const previewFullscreen = useUi((s) => s.previewFullscreen);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const lastClick = useRef(0);
+  const lastSize = useRef('');
   const { outputs } = useSessionFiles(sessionId);
 
   const syncScrollState = useCallback(() => {
@@ -1105,13 +987,24 @@ export function Messages() {
     if (!el) return;
     const hasOverflow = el.scrollHeight > el.clientHeight + 1;
     const atBottom = !hasOverflow || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    pinned.current = atBottom;
-    setShowScrollToBottom(hasOverflow && !atBottom);
+    // Only the reader lets go of the end. A scroll event that comes with a
+    // change of size is the browser's own, from a column that got narrower or an
+    // answer that got longer.
+    const size = `${el.scrollHeight}/${el.clientHeight}`;
+    if (atBottom) pinned.current = true;
+    else if (size === lastSize.current || Date.now() - lastClick.current < 1000) pinned.current = false;
+    lastSize.current = size;
+    setShowScrollToBottom(hasOverflow && !pinned.current);
   }, []);
 
-  // Stick to the bottom while streaming unless the user scrolled up.
+  // Stick to the bottom while streaming unless the user scrolled up. Sending a
+  // message goes back down from wherever that was.
+  const lastSent = useRef<string | undefined>(undefined);
   useEffect(() => {
     const el = scroller.current;
+    const sent = [...messages].reverse().find((m) => m.role === 'user')?.id;
+    if (sent !== lastSent.current) pinned.current = true;
+    lastSent.current = sent;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
     syncScrollState();
   }, [messages, syncScrollState]);
@@ -1121,7 +1014,13 @@ export function Messages() {
   useEffect(() => {
     const el = scroller.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(syncScrollState);
+    const observer = new ResizeObserver(() => {
+      // Something grew by itself (a picture arrived, a question took the
+      // composer's place): who was at the end stays there. A row the reader has
+      // just opened holds its place instead.
+      if (pinned.current && Date.now() - lastClick.current > 1000) el.scrollTop = el.scrollHeight;
+      syncScrollState();
+    });
     observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     syncScrollState();
@@ -1167,7 +1066,7 @@ export function Messages() {
 
   return (
    <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]" role="log" aria-live="polite">
+    <div ref={scroller} onScroll={onScroll} onClickCapture={() => { lastClick.current = Date.now(); }} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]" role="log" aria-live="polite">
       <div
         className="mx-auto flex w-full max-w-[744px] flex-col px-6 pt-3 pb-8 max-sm:px-4"
         // The chapter dashes need room beside the text. Whatever margin centering
@@ -1181,10 +1080,14 @@ export function Messages() {
         {blocks.map((block, index) =>
           block.kind === 'user' ? (
             // An answer to a question card reads as part of the assistant's flow
-            // (full width, left), not as a user bubble — as in Claude Code.
+            // (full width, left), not as a user bubble.
             <div
               key={block.msg.id}
-              className={`group flex w-full flex-col gap-0.5 ${block.msg.askAnswers ? 'items-start' : 'ml-auto max-w-[min(82%,570px)] items-end'} ${index === 0 ? '' : 'mt-3'}`}
+              className={cn(
+                'group relative flex w-full flex-col',
+                block.msg.askAnswers ? 'items-start' : 'ms-auto max-w-[min(82%,570px)] items-end',
+                index > 0 && 'mt-8',
+              )}
             >
               {/* Attachments sit above the text, the way they were staged
                   in the composer. */}
@@ -1192,22 +1095,25 @@ export function Messages() {
               {block.msg.askAnswers ? (
                 <AskAnswers answers={block.msg.askAnswers} />
               ) : (
-                <div className="selectable rounded-xl bg-bubble px-3 py-2 text-base leading-[1.3125rem] whitespace-pre-wrap">
-                  <CollapsibleText>{block.msg.content}</CollapsibleText>
-                </div>
+                block.msg.content && (
+                  <div className="selectable max-w-full rounded-xl bg-bubble px-3 py-2 text-base leading-[1.3125rem] break-words whitespace-pre-wrap">
+                    <CollapsibleText>{block.msg.content}</CollapsibleText>
+                  </div>
+                )
               )}
               <ArtifactSelectionChip msg={block.msg} />
-              <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                {/* Time trails the icons, matching the assistant row. */}
-                <UserActions msg={block.msg} />
+              {/* In the gap to the next block, which is there anyway: nothing
+                  moves when the pointer brings it up. */}
+              <div className="absolute end-0 top-full flex h-7 items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
                 <MessageTime ts={block.msg.createdAt} />
+                <UserActions msg={block.msg} />
               </div>
             </div>
           ) : (
             <div
               key={block.turn[0].id}
               data-chapter={block.turn.find((m) => m.chapter)?.dbId}
-              className={`group w-full scroll-mt-3 ${index === 0 ? '' : 'mt-3'}`}
+              className={cn('group w-full scroll-mt-3', index > 0 && 'mt-8')}
             >
               <TurnBlock
                 turn={block.turn}

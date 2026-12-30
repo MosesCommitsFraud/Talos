@@ -224,6 +224,9 @@ const de: typeof en = {
     },
   },
   askUser: {
+    answers: 'Antworten',
+    later: 'Später beantworten',
+    reopen: 'Offene Frage',
     placeholder: 'Antwort eingeben…',
     send: 'Senden',
     submit: 'Bestätigen',
@@ -240,6 +243,7 @@ const de: typeof en = {
     skipped: 'Übersprungen',
   },
   plan: {
+    allDone: 'Alles erledigt',
     progress: '{{done}}/{{total}} erledigt',
     title: 'Plan',
   },
@@ -439,6 +443,9 @@ const de: typeof en = {
     },
   },
   messages: {
+    wrapLines: 'Zeilen umbrechen',
+    downloadCsv: 'Als CSV herunterladen',
+    interrupted: 'Unterbrochen',
     copy: 'Kopieren',
     copied: 'Kopiert',
     showMore: 'Mehr anzeigen',
@@ -504,6 +511,8 @@ const de: typeof en = {
     timeHourAgo: 'vor {{count}} Std.',
   },
   thinking: {
+    now: 'Denkt nach',
+    done: 'Gedanken',
     thinking: 'Denkt nach…',
     show: 'Gedanken anzeigen',
     hide: 'Gedanken ausblenden',
@@ -682,6 +691,8 @@ const de: typeof en = {
     storageDeleted: '{{label}} von {{user}} gelöscht',
   },
   toolGroup: {
+    failedN_one: 'Fehlgeschlagen',
+    failedN_other: '{{count}} fehlgeschlagen',
     twice: 'zweimal',
     nTimes: '{{count}}×',
     // Header-Klausel, die anzeigt, dass die Gruppe Gedanken enthält.

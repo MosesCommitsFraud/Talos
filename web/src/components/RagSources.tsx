@@ -179,7 +179,7 @@ function StackMark({ entry }: { entry: Entry }) {
   if (host) return <SiteAvatar site={host} className={cn(disc, 'text-[8px]')} />;
   const Icon = entry.type === 'data' ? (DATA_ICONS[entry.s.kind] ?? SparklesIcon) : null;
   return (
-    <span aria-hidden className={cn(disc, 'flex items-center justify-center bg-secondary-foreground/15 text-foreground/80 dark:bg-neutral-700')}>
+    <span aria-hidden className={cn(disc, 'flex items-center justify-center bg-layer-3 text-icon')}>
       {Icon ? <Icon className="size-2" /> : entry.type === 'file' ? <KindIcon kind={entry.g.kind} className="size-2" /> : null}
     </span>
   );
@@ -280,7 +280,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
           : t('messages.chunkN', { n: index + 1 });
   const link = s.deeplink || s.video_url;
   const chip =
-    'mt-2.5 inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-background/70 pr-2 pl-1.5 text-2xs text-foreground/90';
+    'mt-2.5 inline-flex h-6 max-w-full items-center gap-1.5 rounded-sm bg-hover ps-1.5 pe-2 text-2xs text-muted-foreground';
   const chipBody = (
     <>
       {group.kind === 'video' ? (
@@ -292,7 +292,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
     </>
   );
   return (
-    <article className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card/60">
+    <article className="min-w-0 overflow-hidden rounded-lg bg-background shadow-hairline">
       <header className="flex items-center gap-2 px-3 py-2">
         <TextIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-strong">{title}</span>
@@ -300,7 +300,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
           {t('messages.chunkChars', { count: text.length, n: text.length.toLocaleString(i18n.language) })}
         </span>
       </header>
-      <div className="border-t border-border/60 px-3 pt-2.5 pb-3">
+      <div className="border-t border-border-muted px-3 pt-2 pb-2.5">
         {s.modality === 'image' && s.image_url && (
           <button
             type="button"
@@ -325,7 +325,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
           </p>
         )}
         {link ? (
-          <a href={link} target="_blank" rel="noreferrer" className={cn(chip, 'transition-colors hover:border-border hover:bg-accent')}>
+          <a href={link} target="_blank" rel="noreferrer" className={cn(chip, 'hover:bg-pressed hover:text-foreground')}>
             {chipBody}
             <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
           </a>
@@ -356,11 +356,14 @@ export function TurnSources({
   sources,
   web = [],
   data = [],
+  lead,
   children,
 }: {
   sources: RagSource[];
   web?: Citation[];
   data?: UiSource[];
+  /** Stands before the sources, always in sight. */
+  lead?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -378,7 +381,9 @@ export function TurnSources({
     [web, data, groups],
   );
 
-  if (entries.length === 0) return <>{children}</>;
+  if (entries.length === 0) {
+    return lead || children ? <div data-seg="footer" className="-ms-[3px] flex h-7 min-w-0 items-center gap-1">{lead}{children}</div> : null;
+  }
 
   const chunks = groups
     .filter((g) => (filter ? g.key === filter : true))
@@ -393,13 +398,14 @@ export function TurnSources({
     : entries;
 
   return (
-    <>
-      <div className="mt-2 flex items-center gap-1">
+    <div data-seg="footer">
+      <div className="-ms-[3px] flex h-7 min-w-0 items-center gap-1">
+        {lead}
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="-ml-1 flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="group/row flex h-5 shrink-0 cursor-default items-center gap-1.5 rounded-sm px-1 text-xs text-muted-foreground hover:bg-hover hover:text-foreground"
         >
           <span className="flex -space-x-1">
             {entries.slice(0, 3).map((entry) => (
@@ -407,13 +413,12 @@ export function TurnSources({
             ))}
           </span>
           <span className="tabular-nums">{t('messages.sourcesCount', { count: entries.length })}</span>
-          <ChevronDownIcon className={cn('size-3 opacity-60 transition-transform', open && 'rotate-180')} />
         </button>
         {children}
       </div>
       <Collapse open={open}>
         <div className="pt-1.5 pb-1">
-          <div className="flex max-w-[30rem] flex-col rounded-[10px] border border-border/70 bg-muted/40 p-1">
+          <div className="flex max-w-[30rem] flex-col rounded-lg bg-background p-1 shadow-hairline">
             {listed.map((entry) => (
               <SourceRow
                 key={entry.key}
@@ -427,7 +432,7 @@ export function TurnSources({
                 type="button"
                 aria-expanded={allSources}
                 onClick={() => setAllSources((v) => !v)}
-                className={cn(ROW, 'mt-0.5 border-t border-border/60 rounded-t-none pt-1.5 font-medium')}
+                className={cn(ROW, 'mt-0.5 font-medium')}
               >
                 <ChevronDownIcon className={cn('size-4 shrink-0 opacity-70 transition-transform', allSources && 'rotate-180')} />
                 <span>
@@ -477,6 +482,6 @@ export function TurnSources({
           )}
         </div>
       </Collapse>
-    </>
+    </div>
   );
 }

@@ -1,21 +1,49 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from '@/lib/icons';
+import { CheckIcon, XIcon } from '@/lib/icons';
 import { selectPendingQuestion, useChat, type AskAnswer, type AskQuestion, type UiMessage } from '@/state/chat';
-import { Button } from './ui/button';
-import { KeybindingPill } from './ui/kbd';
 import { cn } from '@/lib/utils';
+import { ActivityRow } from './ActivityRow';
+import { Button } from './ui/button';
 
-/** The active session's pending question, docked at composer width directly
- *  above the chat input (rendered by App, not inline in the transcript). */
-export function PendingQuestion() {
-  const question = useChat(selectPendingQuestion);
-  if (!question) return null;
+/** The foot of the chat: the composer, or while the model waits for an answer
+ *  the question in its place. The composer stays mounted behind it with
+ *  whatever was typed, and comes back when the question is put off. */
+export function ComposerDock({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const pending = useChat((s) => (s.streaming ? null : selectPendingQuestion(s)));
+  const [putOff, setPutOff] = useState<string | null>(null);
+  const asking = !!pending && putOff !== pending.id;
+  const wasAsking = useRef(false);
+  useEffect(() => {
+    if (wasAsking.current && !asking) document.querySelector<HTMLTextAreaElement>('[data-composer-input]')?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
   return (
-    <div className="mx-auto mb-2 w-full max-w-[744px] px-3">
-      {/* Keyed by message so a new question starts with a fresh draft. */}
-      <AskUser key={question.id} msg={question} />
-    </div>
+    <>
+      {asking && (
+        <div className="mx-auto w-full max-w-[744px] px-3 pb-3">
+          {/* Keyed by message so a new question starts with a fresh draft. */}
+          <QuestionDock key={pending.id} msg={pending} onDismiss={() => setPutOff(pending.id)} />
+        </div>
+      )}
+      <div hidden={asking}>
+        {pending && !asking && (
+          <div className="mx-auto mb-2 flex w-full max-w-[744px] px-3.5">
+            <button
+              type="button"
+              onClick={() => setPutOff(null)}
+              className="flex h-8 max-w-full cursor-default items-center gap-2 rounded-lg bg-(--composer) px-2.5 text-sm shadow-raised"
+            >
+              <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-warning" />
+              <span className="shrink-0 text-muted-foreground">{t('askUser.reopen')}</span>
+              <span className="max-w-80 min-w-0 truncate">{pending.pendingQuestion?.questions[0]?.question}</span>
+            </button>
+          </div>
+        )}
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -36,296 +64,287 @@ function draftAnswer(q: AskQuestion, d: Draft): string {
   return parts.join(', ');
 }
 
-/** Interactive card for an `ask_user` turn: 1-4 questions paged through one at
- *  a time. Each is free-text (no options), single- or multiple-choice; choice
- *  questions end in a "something else" line to type into. Every question can
- *  be skipped. Submitting sends one message holding all answers, and attaches
- *  the question/answer pairs so the transcript shows them as a summary card. */
-export function AskUser({ msg }: { msg: UiMessage }) {
+/** Keys that would answer are ignored for this long after a question appears:
+ *  it takes the composer's place, and an Enter meant for the message being typed
+ *  must not answer it. */
+const SETTLE_MS = 800;
+/** A picked answer is seen for this long before the next question comes. */
+const ADVANCE_MS = 120;
+
+/** The questions of an `ask_user` turn, one at a time, in the composer's place:
+ *  the question with its options on one card, a field for an answer of one's own
+ *  on a second one under it. Options are picked with the pointer, the arrow keys
+ *  or their number; anything typed goes into the field. Sending the last one
+ *  sends all answers as one message, and attaches the question/answer pairs so
+ *  the transcript can show them. */
+export function QuestionDock({ msg, onDismiss }: { msg: UiMessage; onDismiss: () => void }) {
   const { t } = useTranslation();
   const send = useChat((s) => s.send);
-  const streaming = useChat((s) => s.streaming);
   const questions = msg.pendingQuestion?.questions ?? [];
   const [page, setPage] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>(() => questions.map(emptyDraft));
-  const [skipped, setSkipped] = useState<boolean[]>(() => questions.map(() => false));
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const [cursor, setCursor] = useState(-1);
+  const dock = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const since = useRef(0);
+  const advancing = useRef<number | undefined>(undefined);
 
   const q = questions[page];
   const d = drafts[page] ?? emptyDraft();
-  const freeText = q ? q.options.length === 0 : false;
   const last = page === questions.length - 1;
-  const disabled = !!msg.answered || streaming;
   const answer = q ? draftAnswer(q, d) : '';
 
-  // The text box gets focus whenever it is the answer (free-text page, or
-  // "something else" just ticked), so the user can type straight away. Otherwise the card keeps
-  // it after a page change, or focus would drop to <body> along with the
-  // unmounted control and the 1-9 / Ctrl+Enter shortcuts would stop working.
-  // Focus held elsewhere (the user typing in the composer) is left alone.
+  // A free question is answered in the field; one with options from the list.
   useEffect(() => {
-    if (freeText) textRef.current?.focus();
-    else if (d.other) inputRef.current?.focus();
-    else if (!document.activeElement || document.activeElement === document.body) cardRef.current?.focus();
-  }, [freeText, d.other, page]);
+    since.current = Date.now();
+    setCursor(-1);
+    if (q?.options.length) dock.current?.focus();
+    else field.current?.focus();
+  }, [page, q]);
+  useEffect(() => () => window.clearTimeout(advancing.current), []);
+  // The field grows with what is written, up to a few lines.
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [d.text, page]);
 
   if (!q) return null;
 
-  const patch = (next: Partial<Draft>) =>
-    setDrafts((prev) => prev.map((x, i) => (i === page ? { ...x, ...next } : x)));
+  const withDraft = (next: Partial<Draft>) => drafts.map((x, i) => (i === page ? { ...x, ...next } : x));
 
-  const choose = (label: string) => {
-    if (disabled) return;
-    if (q.multi) {
-      patch({ picked: d.picked.includes(label) ? d.picked.filter((l) => l !== label) : [...d.picked, label] });
-    } else {
-      patch({ picked: [label], other: false });
-    }
-  };
-
-  const toggleOther = () => {
-    if (disabled) return;
-    patch(q.multi ? { other: !d.other } : { other: true, picked: [] });
-  };
-
-  const finish = (skips: boolean[]) => {
-    const pairs: AskAnswer[] = questions.map((qq, i) => ({
-      question: qq.question,
-      answer: skips[i] ? '' : draftAnswer(qq, drafts[i]),
-    }));
+  const finish = (all: Draft[]) => {
+    const pairs: AskAnswer[] = questions.map((one, i) => ({ question: one.question, answer: draftAnswer(one, all[i]) }));
     const none = t('askUser.noPreference');
-    // What the model reads: the bare answer for a single question (as before),
-    // question → answer lines when several were asked together.
+    // What the model reads: the bare answer for a single question, question and
+    // answer lines when several were asked together.
     const text =
       pairs.length === 1
         ? pairs[0].answer || none
         : pairs.map((p) => `${p.question}\n→ ${p.answer || none}`).join('\n\n');
     void send(text, { askAnswers: pairs });
   };
-
-  const advance = (skip: boolean) => {
-    if (disabled) return;
-    const skips = skipped.map((s, i) => (i === page ? skip : s));
-    setSkipped(skips);
-    if (last) finish(skips);
+  const advance = (all: Draft[]) => {
+    if (last) finish(all);
     else setPage(page + 1);
   };
+  const skip = () => {
+    const all = withDraft(emptyDraft());
+    setDrafts(all);
+    advance(all);
+  };
+  const pick = (index: number) => {
+    const label = q.options[index]?.label;
+    if (!label || advancing.current) return;
+    setCursor(index);
+    if (q.multi) {
+      setDrafts(withDraft({ picked: d.picked.includes(label) ? d.picked.filter((l) => l !== label) : [...d.picked, label] }));
+      return;
+    }
+    const all = withDraft({ picked: [label], other: false });
+    setDrafts(all);
+    advancing.current = window.setTimeout(() => {
+      advancing.current = undefined;
+      advance(all);
+    }, ADVANCE_MS);
+  };
+
+  const settling = () => Date.now() - since.current < SETTLE_MS;
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      if (answer) advance(false);
+      if (answer && !settling()) advance(drafts);
       return;
     }
-    // Number keys pick an option while focus isn't in the text box.
-    if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
-    const n = Number(e.key);
-    if (Number.isInteger(n) && n >= 1) {
-      if (n <= q.options.length) choose(q.options[n - 1].label);
-      else if (n === q.options.length + 1 && !freeText) toggleOther();
+    const inField = e.target === field.current;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (inField && q.options.length) dock.current?.focus();
+      else onDismiss();
+      return;
+    }
+    if (inField) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (answer && !settling()) advance(drafts);
+      } else if (e.key === 'ArrowUp' && !d.text && q.options.length) {
+        e.preventDefault();
+        dock.current?.focus();
+        setCursor(q.options.length - 1);
+      }
+      return;
+    }
+    if (e.target !== dock.current || e.ctrlKey || e.metaKey || e.altKey) return;
+    const count = q.options.length;
+    if (e.key === 'ArrowDown' && cursor === count - 1) {
+      e.preventDefault();
+      field.current?.focus();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setCursor(cursor + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setCursor(Math.max(0, cursor - 1));
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      setCursor(e.key === 'Home' ? 0 : count - 1);
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (settling()) return;
+      if (e.key === 'Enter' && q.multi && answer) advance(drafts);
+      else if (cursor >= 0) pick(cursor);
+    } else if (/^[1-9]$/.test(e.key) && Number(e.key) <= count) {
+      e.preventDefault();
+      if (!settling()) pick(Number(e.key) - 1);
+    } else if (e.key.length === 1) {
+      // Focus moves before the character lands, so it lands in the field.
+      field.current?.focus();
     }
   };
 
   return (
     <div
-      ref={cardRef}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard shortcuts (1-9, Ctrl+Enter) need focus on the card
+      ref={dock}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys and numbers need focus on the dock
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className={cn(
-        'pop-in rounded-2xl border border-border bg-popover p-1.5 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.18)] outline-none dark:shadow-none',
-        disabled && 'opacity-60',
-      )}
+      className="dock-in flex max-h-[60vh] flex-col gap-2 outline-none"
     >
-      <div className="px-2.5 pt-2 pb-1.5">
-        {q.header && (
-          <span className="mb-1.5 inline-flex rounded-md bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
-            {q.header}
-          </span>
-        )}
-        <div className="text-lg leading-snug font-semibold text-strong">{q.question}</div>
-        {q.multi && <div className="mt-0.5 text-xs text-muted-foreground">{t('askUser.chooseMany')}</div>}
-      </div>
-
-      {/* Keyed by page, so each question's rows rise in afresh. */}
-      <div key={page}>
-        {!freeText && (
-          <div role={q.multi ? 'group' : 'radiogroup'} className="flex flex-col">
-            {q.options.map((opt, i) => (
+      <section className="flex min-h-0 flex-col rounded-xl bg-(--composer) shadow-raised">
+        <header className="flex items-start gap-3 ps-4 pe-1.5 pt-1.5">
+          <div className="min-w-0 flex-1 pt-1 pb-1.5">
+            <h2 className="text-sm font-medium break-words text-foreground">{q.question}</h2>
+            {q.multi && <p className="text-xs text-muted-foreground">{t('askUser.chooseMany')}</p>}
+          </div>
+          {questions.length > 1 && (
+            <div className="flex h-7 items-center">
+              {questions.map((one, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={t('askUser.pageOf', { n: i + 1, total: questions.length })}
+                  title={one.header || one.question}
+                  aria-current={i === page ? 'step' : undefined}
+                  // Ahead only as far as there are answers behind.
+                  disabled={i > page && !draftAnswer(q, d)}
+                  onClick={() => setPage(i)}
+                  className="flex h-5 cursor-default items-center px-[3px]"
+                >
+                  <span className={cn('h-0.5 w-3.5 rounded-full', i === page ? 'bg-foreground' : draftAnswer(one, drafts[i]) ? 'bg-icon-muted' : 'bg-layer-4')} />
+                </button>
+              ))}
+            </div>
+          )}
+          <Button size="icon" variant="ghost-muted" aria-label={t('askUser.later')} title={t('askUser.later')} onClick={onDismiss}>
+            <XIcon />
+          </Button>
+        </header>
+        {q.options.length > 0 && (
+          <div key={page} role={q.multi ? 'group' : 'radiogroup'} aria-label={q.question} className="flex min-h-0 flex-col gap-px overflow-y-auto px-1.5 pb-1.5">
+            {q.options.map((option, i) => (
               <OptionRow
-                key={opt.label}
+                key={option.label}
+                number={i + 1}
                 multi={q.multi}
-                on={d.picked.includes(opt.label)}
-                disabled={disabled}
-                label={opt.label}
-                description={opt.description}
-                onClick={() => choose(opt.label)}
-                delay={i * 40}
+                on={d.picked.includes(option.label)}
+                highlighted={i === cursor}
+                label={option.label}
+                description={option.description}
+                onHover={() => setCursor(i)}
+                onClick={() => pick(i)}
               />
             ))}
-            {/* "Something else": not a row that opens a box, but the box itself.
-                Typing in it is choosing it. */}
-            <div
-              className="fade-up flex items-center gap-2.5 rounded-lg px-2.5 py-1.5"
-              style={{ animationDelay: `${q.options.length * 40}ms` }}
-            >
-              <button
-                type="button"
-                role={q.multi ? 'checkbox' : 'radio'}
-                aria-checked={d.other}
-                aria-label={t('askUser.other')}
-                disabled={disabled}
-                onClick={toggleOther}
-                className="shrink-0 disabled:pointer-events-none"
-              >
-                <Marker multi={q.multi} on={d.other} />
-              </button>
-              <input
-                ref={inputRef}
-                value={d.text}
-                disabled={disabled}
-                onChange={(e) =>
-                  patch(q.multi ? { text: e.target.value, other: true } : { text: e.target.value, other: true, picked: [] })
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && answer) {
-                    e.preventDefault();
-                    advance(false);
-                  }
-                }}
-                placeholder={t('askUser.somethingElse')}
-                aria-label={t('askUser.other')}
-                className="min-w-0 flex-1 bg-transparent text-lg text-strong outline-none placeholder:text-muted-foreground/70 disabled:opacity-60"
-              />
-            </div>
           </div>
         )}
-
-        {freeText && (
-          <div className="px-1 pt-0.5">
-            <textarea
-              ref={textRef}
-              value={d.text}
-              disabled={disabled}
-              onChange={(e) => patch({ text: e.target.value })}
-              placeholder={t('askUser.placeholder')}
-              rows={3}
-              className="fade-up w-full resize-y rounded-lg bg-muted px-3 py-2 text-lg text-strong outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
-            />
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 px-1 pt-2 pb-0.5">
-        {questions.length > 1 && (
-          <div className="flex items-center gap-0.5 text-xs text-muted-foreground">
-            <button
-              type="button"
-              aria-label={t('askUser.prev')}
-              disabled={page === 0}
-              onClick={() => setPage(page - 1)}
-              className="flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronLeftIcon className="size-3.5" />
-            </button>
-            <span className="tabular-nums" aria-label={t('askUser.pageOf', { n: page + 1, total: questions.length })}>
-              {page + 1}/{questions.length}
-            </span>
-            <button
-              type="button"
-              aria-label={t('askUser.next')}
-              disabled={last}
-              onClick={() => setPage(page + 1)}
-              className="flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronRightIcon className="size-3.5" />
-            </button>
-          </div>
-        )}
-        <div className="ml-auto flex items-center gap-1.5">
-          <Button size="sm" variant="secondary" disabled={disabled} onClick={() => advance(true)}>
-            {t('askUser.skip')}
-          </Button>
-          <Button size="sm" disabled={disabled || !answer} onClick={() => advance(false)}>
-            {last ? t('askUser.submit') : t('askUser.next')}
-            <KeybindingPill value="mod+enter" className="bg-primary-foreground/20 text-primary-foreground" />
-          </Button>
-        </div>
-      </div>
+      </section>
+      <section className="flex items-end gap-1 rounded-xl bg-(--composer) p-2 shadow-raised">
+        <textarea
+          ref={field}
+          rows={1}
+          value={d.text}
+          placeholder={t(q.options.length ? 'askUser.somethingElse' : 'askUser.placeholder')}
+          aria-label={t(q.options.length ? 'askUser.other' : 'askUser.placeholder')}
+          onChange={(e) => setDrafts(withDraft({ text: e.target.value, other: !!e.target.value.trim(), ...(q.multi ? {} : { picked: [] }) }))}
+          className="max-h-32 min-h-7 min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-faint pointer-coarse:text-[16px]"
+        />
+        <Button variant="ghost-muted" onClick={skip}>{t('askUser.skip')}</Button>
+        <Button disabled={!answer} onClick={() => advance(drafts)}>{t(last ? 'askUser.send' : 'askUser.next')}</Button>
+      </section>
     </div>
   );
 }
 
-/** The round (one of) or square (any of) mark in front of an option. */
-function Marker({ multi, on }: { multi: boolean; on: boolean }) {
-  return (
-    <span
-      className={cn(
-        'flex size-4 shrink-0 items-center justify-center border-[1.5px] transition-colors',
-        multi ? 'rounded-[5px]' : 'rounded-full',
-        on ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/45',
-      )}
-    >
-      {on && (multi ? <CheckIcon className="size-2.5" strokeWidth={2.4} /> : <span className="size-1.5 rounded-full bg-primary-foreground" />)}
-    </span>
-  );
-}
-
-function OptionRow({
-  multi,
-  on,
-  disabled,
-  label,
-  description,
-  onClick,
-  delay,
-}: {
+function OptionRow({ number, multi, on, highlighted, label, description, onHover, onClick }: {
+  number: number;
   multi: boolean;
   on: boolean;
-  disabled: boolean;
+  highlighted: boolean;
   label: string;
   description?: string;
+  onHover: () => void;
   onClick: () => void;
-  delay: number;
 }) {
+  const row = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (highlighted) row.current?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
   return (
     <button
+      ref={row}
       type="button"
+      tabIndex={-1}
       role={multi ? 'checkbox' : 'radio'}
       aria-checked={on}
-      disabled={disabled}
+      onPointerMove={onHover}
+      // Keeps the focus on the dock, where the keys are heard.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      style={{ animationDelay: `${delay}ms` }}
-      className="fade-up flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent disabled:pointer-events-none"
+      className={cn(
+        'flex min-h-8.5 w-full shrink-0 cursor-default items-start gap-2.5 rounded-md px-2.5 py-[7px] text-start pointer-coarse:min-h-11 pointer-coarse:py-3',
+        on ? 'bg-pressed' : highlighted && 'bg-hover',
+      )}
     >
-      <span className="flex h-[1.375rem] shrink-0 items-center">
-        <Marker multi={multi} on={on} />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="text-lg leading-[1.375rem] text-strong">{label}</span>
-        {description && <span className="text-sm leading-snug text-muted-foreground">{description}</span>}
+      {multi ? (
+        <span className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm', on ? 'bg-contrast text-contrast-foreground' : 'shadow-[inset_0_0_0_1px_var(--border-strong)]')}>
+          {on && <CheckIcon className="size-3.5" strokeWidth={1.5} />}
+        </span>
+      ) : (
+        <span className="keycap flex size-5 shrink-0 items-center justify-center rounded-sm text-2xs font-medium tabular-nums">{number}</span>
+      )}
+      <span className="min-w-0">
+        <span className="block text-sm break-words text-foreground">{label}</span>
+        {description && <span className="block text-xs break-words text-muted-foreground">{description}</span>}
       </span>
     </button>
   );
 }
 
-/** A user message that answered an `ask_user` card, drawn as the list of
- *  questions with the answer under each instead of a plain text bubble. */
+/** A user message that answered an `ask_user` card: the questions with the
+ *  answer under each, as one more line of the turn. */
 export function AskAnswers({ answers }: { answers: AskAnswer[] }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(true);
   return (
-    <div className="w-full divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
-      {answers.map((a, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed list, questions may repeat
-        <div key={i} className="px-4 py-2.5">
-          <div className="font-medium leading-snug text-strong">{a.question}</div>
-          <div className={cn('mt-0.5 whitespace-pre-wrap', a.answer ? 'text-muted-foreground' : 'italic text-muted-foreground/70')}>
-            {a.answer || t('askUser.skipped')}
+    <ActivityRow
+      labelId="answers"
+      label={<><span className="font-medium text-foreground">{t('askUser.answers')}</span>{answers.length > 1 && ` ${answers.length}`}</>}
+      open={open}
+      onOpenChange={setOpen}
+      rail
+    >
+      <dl className="flex flex-col gap-2.5 pt-1 pb-1.5 text-sm">
+        {answers.map((a, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed list, questions may repeat
+          <div key={i}>
+            <dt className="text-muted-foreground">{a.question}</dt>
+            <dd className={cn('selectable whitespace-pre-wrap', a.answer ? 'text-foreground' : 'text-faint')}>
+              {a.answer || t('askUser.skipped')}
+            </dd>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </dl>
+    </ActivityRow>
   );
 }

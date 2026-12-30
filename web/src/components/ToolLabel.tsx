@@ -1,37 +1,27 @@
 import type { LabelParts } from '@/lib/toolLabels';
 
-/** Renders a label's styled pieces:
+/** A settled call reads in two voices: what was done in grey, what it was done
+ *  to in the text colour. While it runs the line shimmers as a whole, so there
+ *  every piece keeps the row's own colour.
  *
- *  - the action verb turns red when the call failed. Success gets no colour —
- *    tinting it too would make every finished row shout and leave failures with
- *    nothing to stand out against. Red text IS the status; there is no icon.
- *  - the filename reads at full text brightness, because it is the part of the
- *    line a reader is actually looking for. Everything else stays muted.
- *
- *  A running call has no verb piece; its shimmer says it is still going. */
-export const TOOL_PASS_CLASS = 'text-tool-pass';
+ *  `failed` turns the verb red. The rows of the chat carry a badge instead;
+ *  this is for the places that have no room for one. */
+export const TOOL_PASS_CLASS = 'text-success';
 export const TOOL_FAIL_CLASS = 'text-tool-fail';
 
-export function ToolLabel({ parts, failed }: { parts: LabelParts; failed?: boolean }) {
+export function ToolLabel({ parts, failed, running }: { parts: LabelParts; failed?: boolean; running?: boolean }) {
   return (
     <>
-      {parts.map((seg, i) => {
-        if (seg.kind === 'name') {
-          return (
-            <span key={i} className="text-foreground">
-              {seg.text}
-            </span>
-          );
-        }
-        if (seg.kind === 'verb' && failed) {
-          return (
-            <span key={i} className={TOOL_FAIL_CLASS}>
-              {seg.text}
-            </span>
-          );
-        }
-        return <span key={i}>{seg.text}</span>;
-      })}
+      {parts.map((seg, i) => (
+        <span
+          key={i}
+          className={
+            running ? undefined : seg.kind === 'verb' ? (failed ? TOOL_FAIL_CLASS : undefined) : 'text-foreground'
+          }
+        >
+          {seg.text}
+        </span>
+      ))}
     </>
   );
 }

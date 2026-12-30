@@ -32,6 +32,8 @@ export interface UiMessage {
   citations?: Citation[];
   streaming?: boolean;
   error?: boolean;
+  /** The user stopped this turn before it was done. */
+  stopped?: boolean;
   /** Wall-clock the whole turn took, stamped on the terminal assistant bubble
    *  when streaming ends. Drives the settled "Worked for Xs" fold (t3code style);
    *  turns loaded cold from history fall back to summed metrics.response_time. */
@@ -653,6 +655,7 @@ export function coldLoadMessage(m: HistoryMessage, sessionId: string): UiMessage
       createdAt,
       content: pendingQuestion ? withoutAskedText(m.content, pendingQuestion.questions) : m.content,
       thinking: thinkingFromMetadata(m.metadata),
+      stopped: m.metadata?.stopped === true || undefined,
       metrics,
       tools,
       sources,
@@ -1358,6 +1361,7 @@ export const useChat = create<ChatState>((set, get) => {
       const startedAt = get().runtimes[sid]?.turnStartedAt;
       patchAi((m) => ({
         streaming: false,
+        stopped: abort.signal.aborted || undefined,
         turnElapsedMs: startedAt != null ? Date.now() - startedAt : m.turnElapsedMs,
       }));
       // Clear only this session's turn flags — a different chat may be active.
