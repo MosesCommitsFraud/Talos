@@ -254,7 +254,7 @@ export function MemoriesWorkspace() {
   });
 
   useEffect(() => {
-    if (!isAdmin) setView('chat');
+    if (!isAdmin) setView('chat', { replace: true });
   }, [isAdmin, setView]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['memories'] });

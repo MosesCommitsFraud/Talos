@@ -205,8 +205,8 @@
   visibility: hidden;
 }
 .sidebar-peek {
-  inset-block: 0.5rem;
-  inset-inline-start: 0.5rem;
+  inset-block: 3.25rem 1rem;
+  inset-inline-start: 1rem;
   border-radius: var(--radius-xl);
   box-shadow: var(--elevation-overlay);
   opacity: 0;
@@ -217,7 +217,7 @@
   visibility: visible;
   opacity: 1;
   transform: none;
-  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 180ms var(--ease-out-soft), visibility 0s;
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
 }
 .sidebar-drawer {
   inset-block: 0;

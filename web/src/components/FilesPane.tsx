@@ -95,21 +95,24 @@ export function FilesPane({ sessionId }: { sessionId: string }) {
           </div>
           <div className={cn('grid gap-3 p-2', featured.length > 1 && '@md:grid-cols-2')}>
             {featured.map((f) => (
-              <button
-                key={f.path}
-                type="button"
-                onClick={() => openSessionFile(sessionId, f)}
-                title={f.name}
-                className="group/poster min-w-0 rounded-lg text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <div className={cn('overflow-hidden rounded-lg bg-layer-1 shadow-field group-hover/poster:shadow-raised', featured.length > 1 ? 'h-32' : 'h-44')}>
+              // The button lies over the preview, not around it: a rendered
+              // document has buttons and links of its own.
+              <div key={f.path} className="group/poster relative min-w-0">
+                <button
+                  type="button"
+                  onClick={() => openSessionFile(sessionId, f)}
+                  title={f.name}
+                  aria-label={displayName(f.name)}
+                  className="absolute inset-0 z-10 rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                />
+                <div inert className={cn('overflow-hidden rounded-lg bg-layer-1 shadow-field group-hover/poster:shadow-raised', featured.length > 1 ? 'h-32' : 'h-44')}>
                   <FilePoster sessionId={sessionId} file={f} />
                 </div>
                 <div className="mt-2 truncate text-sm font-medium">{displayName(f.name)}</div>
                 <div className="truncate text-xs text-faint">
                   {[kindLabel(f), fileTypeLabel(f.name, f.mime), f.size ? formatSize(f.size) : null].filter(Boolean).join(' · ')}
                 </div>
-              </button>
+              </div>
             ))}
           </div>
           {rest.map((f) => (

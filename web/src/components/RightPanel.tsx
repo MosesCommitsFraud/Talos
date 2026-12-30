@@ -148,7 +148,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
         />
       )}
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-muted ps-2.5 pe-2">
-        <div role="tablist" className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div role="tablist" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
           {preview && (
             <Tab
               selected={tab === 'preview'}

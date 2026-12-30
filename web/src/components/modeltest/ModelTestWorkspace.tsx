@@ -19,7 +19,7 @@ export function ModelTestWorkspace() {
   const isAdmin = auth?.is_admin || auth?.auth_enabled === false;
   const [tab, setTab] = useState<Tab>('runs');
   useEffect(() => {
-    if (auth && !isAdmin) setView('chat');
+    if (auth && !isAdmin) setView('chat', { replace: true });
   }, [auth, isAdmin, setView]);
   if (!isAdmin) return null;
   return (

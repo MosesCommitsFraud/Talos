@@ -2,7 +2,7 @@ import { PlusIcon, SettingsIcon } from '@/lib/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRagBase } from '@/state/ragBase';
-import { useUi } from '@/state/ui';
+import { useUi, visit } from '@/state/ui';
 import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { Button } from '../ui/button';
 import { RagActivity } from './RagActivity';
@@ -81,7 +81,7 @@ export function RagWorkspace() {
       // Keep the base the activity rail ingests into in step with the space
       // being viewed, so a drop always lands where the user is looking.
       if (next.kind === 'base') setBaseId(next.id);
-      if (typeof history !== 'undefined') history.replaceState(null, '', hashFor(next));
+      visit(hashFor(next));
     },
     [setBaseId],
   );
@@ -99,6 +99,8 @@ export function RagWorkspace() {
   useEffect(() => {
     const onHash = () => {
       const next = spaceFromHash();
+      // Also when the address was put back because the page may not be left yet.
+      if (hashFor(next) === hashFor(space)) return;
       const guard = useUi.getState().leaveGuard;
       if (!guard) {
         setSpaceState(next);

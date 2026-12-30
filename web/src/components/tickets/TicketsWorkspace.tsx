@@ -94,7 +94,7 @@ export function TicketsWorkspace() {
   }, [rows, selectedId]);
 
   useEffect(() => {
-    if (!isAdmin) setView('chat');
+    if (!isAdmin) setView('chat', { replace: true });
   }, [isAdmin, setView]);
 
   const refresh = () => {

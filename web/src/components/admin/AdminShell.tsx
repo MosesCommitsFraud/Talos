@@ -218,7 +218,7 @@ export function AdminPanelPage({ panel }: { panel: AdminPanel }) {
     ? auth?.is_main_admin === true
     : auth?.is_admin || auth?.auth_enabled === false;
   useEffect(() => {
-    if (auth && !isAdmin) setView('chat');
+    if (auth && !isAdmin) setView('chat', { replace: true });
   }, [auth, isAdmin, setView]);
   if (!isAdmin) return null;
   if (panel === 'skills') {

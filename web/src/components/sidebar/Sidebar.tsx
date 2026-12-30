@@ -215,27 +215,31 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
 
   return (
     <div className="flex h-full w-full flex-col bg-deep">
-      <div className="flex h-12 shrink-0 items-center gap-1 ps-4 pe-2">
-        <div className="flex min-w-0 flex-1 items-center">
-          {brand.logoLarge ? (
-            <BrandImage src={brand.logoLarge} alt={brand.name} align="left" className="h-6 w-full text-foreground" />
-          ) : (
-            <span className="truncate text-lg font-semibold tracking-tight">{brand.name}</span>
-          )}
+      {/* The floating one hangs under the button that keeps it, which stays
+          clickable where the pointer already is. */}
+      {!peeking && (
+        <div className="flex h-12 shrink-0 items-center gap-1 ps-4 pe-2">
+          <div className="flex min-w-0 flex-1 items-center">
+            {brand.logoLarge ? (
+              <BrandImage src={brand.logoLarge} alt={brand.name} align="left" className="h-6 w-full text-foreground" />
+            ) : (
+              <span className="truncate text-lg font-semibold tracking-tight">{brand.name}</span>
+            )}
+          </div>
+          <Tooltip label={<span className="flex items-center gap-1.5">{t('sidebar.collapseSidebar')}<KeybindingPill value={keybinds.toggle_sidebar} /></span>}>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label={t('sidebar.collapseSidebar')}
+              className={cn(END_BUTTON, 'size-7 rounded-md')}
+            >
+              <PanelLeftIcon />
+            </button>
+          </Tooltip>
         </div>
-        <Tooltip label={<span className="flex items-center gap-1.5">{t(peeking ? 'sidebar.expandSidebar' : 'sidebar.collapseSidebar')}<KeybindingPill value={keybinds.toggle_sidebar} /></span>}>
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-label={t(peeking ? 'sidebar.expandSidebar' : 'sidebar.collapseSidebar')}
-            className={cn(END_BUTTON, 'size-7 rounded-md')}
-          >
-            <PanelLeftIcon />
-          </button>
-        </Tooltip>
-      </div>
+      )}
 
-      <div className="flex shrink-0 flex-col gap-0.5 px-2 pb-3">
+      <div className={cn('flex shrink-0 flex-col gap-0.5 px-2 pb-3', peeking && 'pt-2')}>
         <NavRow
           icon={<SquarePenIcon />}
           label={t('sidebar.newChat')}

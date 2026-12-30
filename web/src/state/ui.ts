@@ -81,10 +81,22 @@ function hashFor(view: AppView, openProject: string | null): string {
   return `#/${view}`;
 }
 
+/** Moves the address bar, so the workspace is shareable and refresh-safe without
+ *  a router. Every page gets an entry of its own, which is what the browser's
+ *  Back walks through; `replace` for a page that could not be shown. */
+export function visit(url: string, replace = false) {
+  if (typeof history === 'undefined') return;
+  if (url === location.hash || (!url.startsWith('#') && !location.hash)) return;
+  if (replace) history.replaceState(null, '', url);
+  else history.pushState(null, '', url);
+}
+
 interface UiState {
   /** Which top-level surface is shown (chat vs. the /rag workspace). */
   view: AppView;
-  setView: (view: AppView) => void;
+  /** `replace`: the page being left was no destination (not allowed, say), so
+   *  Back should not lead to it. */
+  setView: (view: AppView, opts?: { replace?: boolean }) => void;
   /** The panel the `admin` view shows. */
   adminPanel: AdminPanel;
   /** Open any page of the admin area, by its name. */
@@ -136,17 +148,10 @@ interface UiState {
 
 export const useUi = create<UiState>((set, get) => ({
   view: viewFromHash(),
-  setView: (view) => {
+  setView: (view, opts) => {
     const go = () => {
-      // Keep the URL hash in sync so the workspace is shareable/refresh-safe,
-      // without pulling in a router.
-      if (typeof history !== 'undefined') {
-        history.replaceState(
-          null,
-          '',
-          hashFor(view, get().openProject),
-        );
-      }
+      // A page's own sub-address (`#/rag/<id>`) stays when it is already open.
+      if (view !== get().view || view === 'projects') visit(hashFor(view, get().openProject), opts?.replace);
       set({ view });
     };
     const { leaveGuard, view: current } = get();
@@ -158,7 +163,7 @@ export const useUi = create<UiState>((set, get) => ({
     if ((ADMIN_PANELS as readonly string[]).includes(page)) {
       const go = () => {
         set({ adminPanel: page as AdminPanel, view: 'admin' });
-        if (typeof history !== 'undefined') history.replaceState(null, '', `#/admin/${page}`);
+        visit(`#/admin/${page}`);
       };
       const { leaveGuard, view, adminPanel } = get();
       if (leaveGuard && !(view === 'admin' && adminPanel === page)) leaveGuard(go);
@@ -198,9 +203,7 @@ export const useUi = create<UiState>((set, get) => ({
   openProject: projectFromHash(),
   setOpenProject: (openProject) => {
     set({ openProject });
-    if (typeof history !== 'undefined' && get().view === 'projects') {
-      history.replaceState(null, '', hashFor('projects', openProject));
-    }
+    if (get().view === 'projects') visit(hashFor('projects', openProject));
   },
   createProjectOpen: false,
   setCreateProjectOpen: (createProjectOpen) => set({ createProjectOpen }),
@@ -208,6 +211,32 @@ export const useUi = create<UiState>((set, get) => ({
   setSidebarNarrowOpen: (sidebarNarrowOpen) => set({ sidebarNarrowOpen }),
   sidebarPeek: false,
 }));
+
+/* Back, forward and an address typed by hand. The browser has already moved the
+ * address by the time it says so; where a form holds unsaved work, the old one
+ * goes back until the user has decided. Which part of a page is open
+ * (`#/rag/<id>`) is that page's own business. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', (e) => {
+    const next = { view: viewFromHash(), adminPanel: adminPanelFromHash(), openProject: projectFromHash() };
+    const now = useUi.getState();
+    const samePage = next.view === now.view && (next.view !== 'admin' || next.adminPanel === now.adminPanel);
+    const show = () => useUi.setState({
+      view: next.view,
+      ...(next.view === 'admin' && { adminPanel: next.adminPanel }),
+      ...(next.view === 'projects' && { openProject: next.openProject }),
+    });
+    if (samePage || !now.leaveGuard) {
+      show();
+      return;
+    }
+    history.replaceState(null, '', e.oldURL);
+    now.leaveGuard(() => {
+      history.replaceState(null, '', e.newURL);
+      show();
+    });
+  });
+}
 
 /* ── Per-chat dock layout ──
    The right dock (file preview, background tasks, metrics) belongs to the chat

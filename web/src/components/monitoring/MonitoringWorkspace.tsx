@@ -25,7 +25,7 @@ export function MonitoringWorkspace() {
   const setView = useUi((s) => s.setView);
   const isAdmin = auth?.is_admin || auth?.auth_enabled === false;
   useEffect(() => {
-    if (auth && !isAdmin) setView('chat');
+    if (auth && !isAdmin) setView('chat', { replace: true });
   }, [auth, isAdmin, setView]);
   if (!isAdmin) return null;
   return <Monitoring />;
