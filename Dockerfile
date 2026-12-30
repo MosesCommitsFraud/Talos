@@ -15,7 +15,7 @@ RUN pnpm run build
 # source, so the stage reads the build context through a bind mount instead.
 # That mount makes the step rerun on every context change; the pip cache mount
 # keeps the rerun to the mkdocs build itself.
-FROM python:3.12-slim AS docsbuild
+FROM python:3.15-slim AS docsbuild
 WORKDIR /docs
 RUN --mount=type=bind,target=/context \
     --mount=type=cache,target=/root/.cache/pip \
@@ -36,7 +36,7 @@ RUN --mount=type=bind,target=/context \
 FROM node:24-bookworm-slim AS noderuntime
 
 # ---- Stage 2: the Talos app ----
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # System deps for the Talos web/API container. Agent code execution happens in
 # the separate talos-sandbox container, not in this app container.
