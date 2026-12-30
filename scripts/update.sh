@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # Update a Talos that is built from this checkout:  bash scripts/update.sh
 #
-# Plain `docker compose up` reads only docker-compose.yml and so recreates the app
-# without its overlays: no plugins, no SQL sandbox, no monitoring. This finds the
-# files in use, writes them to .env as COMPOSE_FILE (from then on plain
-# `docker compose` knows them too), and restarts the app, the ingest worker and
-# the plugin runner. Talos restarts the plugins itself when it starts.
+# An overlay that is started with -f but is not in COMPOSE_FILE in .env gets lost
+# with the next plain `docker compose up`: the app comes back without plugins, for
+# one. This adds the files the running containers were started with to that line
+# (from then on plain `docker compose` knows them too) and restarts the app, the
+# ingest worker and the plugin runner. Talos restarts the plugins itself.
 set -euo pipefail
 
 files_in_use() {
-  # The app may have lost its overlays already; the containers started with them
-  # still carry the full list, so the longest one in the project counts.
+  # The app may have lost an overlay already; the services of that overlay still
+  # carry it, so all running containers of the project count.
   local project
   project=$(docker inspect talos --format '{{index .Config.Labels "com.docker.compose.project"}}')
-  docker ps -a --filter "label=com.docker.compose.project=$project" \
-    --format '{{.Label "com.docker.compose.project.config_files"}}' |
-    awk -F, 'NF > n { n = NF; best = $0 } END { print best }'
+  docker ps --filter "label=com.docker.compose.project=$project" \
+    --format '{{.Label "com.docker.compose.project.config_files"}}' | tr ',' '\n' | awk 'NF && !seen[$0]++'
 }
 
 main() {
@@ -25,16 +24,17 @@ main() {
   fi
   git pull --ff-only
   touch .env
-  if ! grep -q '^COMPOSE_FILE=.' .env; then
-    local list=() names=() f
-    IFS=, read -ra list <<< "$(files_in_use)"
-    for f in "${list[@]}"; do
-      [ -f "$f" ] || { echo "STOP: compose file $f is gone"; exit 1; }
-      names+=("${f#"$PWD"/}")
-    done
-    [ ${#names[@]} -gt 0 ] || { echo "STOP: no compose files found, set COMPOSE_FILE in .env"; exit 1; }
+  local have files f
+  have=$(sed -n 's/^COMPOSE_FILE=//p' .env | tail -n 1 | tr -d "\"'")
+  files=${have:-docker-compose.yml}
+  while IFS= read -r f; do
+    f=${f#"$PWD"/}
+    if [ -f "$f" ] && [[ ":$files:" != *":$f:"* ]]; then files+=":$f"; fi
+  done < <(files_in_use)
+  if [ "$files" != "$have" ]; then
     cp -p .env ".env.bak-$(date +%Y%m%d-%H%M%S)"
-    printf '\nCOMPOSE_FILE=%s\n' "$(IFS=:; echo "${names[*]}")" >> .env
+    sed -i '/^COMPOSE_FILE=/d' .env
+    printf '\nCOMPOSE_FILE=%s\n' "$files" >> .env
   fi
   grep '^COMPOSE_FILE=' .env
   docker compose config -q
