@@ -159,8 +159,8 @@ export function ChatHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
   const project = projects?.find((p) => p.id === projectId);
 
   return (
-    <header className={cn('flex h-12 shrink-0 items-center gap-1 pe-2', sidebarAway ? 'ps-2' : 'ps-3')}>
-      {sidebarAway && <SidebarAwayButtons onOpenPalette={onOpenPalette} />}
+    <header className={cn('flex h-12 shrink-0 items-center gap-1 pe-2 transition-[padding] duration-400 ease-spring motion-reduce:transition-none', sidebarAway ? 'ps-2' : 'ps-3')}>
+      <SidebarAwayButtons onOpenPalette={onOpenPalette} />
       <div className="flex min-w-0 flex-1 items-center">
         {project && (
           <>

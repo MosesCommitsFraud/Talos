@@ -7,14 +7,12 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from './menu';
 
 /** Tabs that are all in view or not there at all: where the row in `children`
  *  is wider than its place, a menu with the same entries stands in for it. */
-export function FitTabs<T extends string>({ value, onChange, options, label, className, extra, children }: {
+export function FitTabs<T extends string>({ value, onChange, options, label, className, children }: {
   value: T;
   onChange: (v: T) => void;
   options: Array<{ value: T; label: React.ReactNode }>;
   label: string;
   className?: string;
-  /** What the tabs carry besides their names, as menu items below them. */
-  extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [fits, setFits] = useState(true);
@@ -51,7 +49,6 @@ export function FitTabs<T extends string>({ value, onChange, options, label, cla
                 {o.value === value && <CheckIcon className="size-4 shrink-0 text-icon" />}
               </MenuItem>
             ))}
-            {extra}
           </MenuPopup>
         </Menu>
       )}

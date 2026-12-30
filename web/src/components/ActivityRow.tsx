@@ -106,8 +106,9 @@ export function ActivityRow({
   children,
 }: {
   label: ReactNode;
-  /** Changes when the words do, see RollingLabel. */
-  labelId: string;
+  /** Changes when the words do, see RollingLabel. Without it the label takes
+   *  care of its own movement. */
+  labelId?: string;
   after?: ReactNode;
   live?: boolean;
   open: boolean;
@@ -122,7 +123,7 @@ export function ActivityRow({
   if (open && !mounted) setMounted(true);
   const opens = children != null && children !== false;
   return (
-    <div className="min-w-0">
+    <div data-activity-row className="min-w-0">
       <button
         type="button"
         aria-expanded={opens ? open : undefined}
@@ -131,9 +132,11 @@ export function ActivityRow({
         onClick={() => onOpenChange(!open)}
         className="group/row flex h-7 max-w-full min-w-0 cursor-default items-center gap-1 rounded-sm text-start text-sm font-normal text-muted-foreground outline-offset-0 pointer-coarse:h-9"
       >
-        <RollingLabel id={labelId} textClassName={live ? 'shimmer-text' : undefined}>
-          {label}
-        </RollingLabel>
+        {labelId === undefined ? label : (
+          <RollingLabel id={labelId} textClassName={live ? 'shimmer-text' : undefined}>
+            {label}
+          </RollingLabel>
+        )}
         {after}
         {opens && <RowArrow open={open} />}
       </button>

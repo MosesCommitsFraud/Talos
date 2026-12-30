@@ -126,6 +126,8 @@
   /* Hover answers at once: a colour that trails the pointer feels slow. */
   --default-transition-duration: 0ms;
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* A spring without bounce, 0.3 s: the side panels, played over 400 ms. */
+  --ease-spring: linear(0, 0.0977, 0.2822, 0.4666, 0.6203, 0.7377, 0.8228, 0.8825, 0.9233, 0.9507, 0.9689, 0.9808, 0.9885, 0.9935, 0.9967, 0.9987, 1);
 }
 
 :root {

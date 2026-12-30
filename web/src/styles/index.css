@@ -257,6 +257,48 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar-peek, .sidebar-drawer, .sidebar-scrim { transition-duration: 1ms !important; }
 }
+/* ── Panels at the sides ──
+   The place a panel takes opens and closes, the panel itself keeps its width
+   and travels with the edge, out of the window. Only the very end of the way
+   out fades. See useSlide. */
+.side-slot { position: relative; flex-shrink: 0; }
+.side-slot.is-sliding { transition: width 400ms var(--ease-spring); }
+.side-slot.is-sliding > * { transition: opacity 32ms linear; }
+.side-slot.is-closed > * { opacity: 0; pointer-events: none; }
+.side-slot.is-sliding.is-closed > * { transition: opacity 200ms ease-out 180ms; }
+.side-cover-in { animation: side-cover 400ms var(--ease-spring) both; }
+.side-cover-out { animation: side-cover-out 400ms var(--ease-spring) both; }
+@keyframes side-cover {
+  from { transform: translateX(100%); }
+}
+@keyframes side-cover-out {
+  to { transform: translateX(100%); }
+}
+/* What takes the place of something that has slid away opens beside it. */
+.slide-open { animation: slide-open 400ms var(--ease-spring) both; overflow: hidden; }
+.slide-shut { animation: slide-shut 400ms var(--ease-spring) both; overflow: hidden; }
+@keyframes slide-shut {
+  from { max-width: 8rem; opacity: 1; }
+  to { max-width: 0; opacity: 0; }
+}
+@keyframes slide-open {
+  from { max-width: 0; opacity: 0; }
+  to { max-width: 8rem; opacity: 1; }
+}
+/* A tab opens and closes in its own width, the others move up. */
+.tab-slot { display: grid; grid-template-columns: 1fr; }
+.tab-slot > * { min-width: 0; }
+.tab-slot.is-leaving {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 120ms ease-out;
+}
+.tab-slot.is-leaving > * { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .side-slot.is-sliding, .side-slot.is-sliding > *, .side-slot.is-sliding.is-closed > *, .tab-slot.is-leaving { transition: none; }
+  .side-cover-in, .side-cover-out, .slide-open, .slide-shut { animation: none; }
+}
 /* A frame under the pointer would swallow a resize. */
 .is-dragging iframe { pointer-events: none; }
 
@@ -513,6 +555,18 @@
 @media (prefers-reduced-motion: reduce) {
   .roll-in, .roll-in.shimmer-text { animation: none; }
 }
+
+/* A piece joining a line that is already there opens from nothing to its own
+   width, pushing what stands behind it along. */
+.line-piece { display: inline-grid; vertical-align: top; }
+.line-piece > * { min-width: 0; white-space: pre; }
+.unroll > * { overflow: hidden; }
+.unroll { animation: unroll 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes unroll {
+  from { grid-template-columns: 0fr; opacity: 0; }
+  to { grid-template-columns: 1fr; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .unroll { animation: none; } }
 
 /* The tick that says "copied". */
 .copied-tick { animation: copied-tick 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }

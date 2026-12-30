@@ -725,8 +725,9 @@ export function Composer() {
               showMic={!!caps?.voice}
             />
           )}
+          <ModelEffortPicker visible={prefs.visibility.composerModelPicker} />
           <DeepResearchChip />
-          <div className="ms-auto flex shrink-0 items-center gap-1.5">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             {caps?.voice && (
               <MicButton
                 status={dictation.status}
@@ -754,12 +755,6 @@ export function Composer() {
             onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ''; }}
           />
         </div>
-      </div>
-
-      {/* The model stands under the box, not in it: the box holds the message
-          and nothing to choose from. */}
-      <div className="mt-1.5 flex min-w-0 items-center px-1">
-        <ModelEffortPicker visible={prefs.visibility.composerModelPicker} />
       </div>
 
       {goal && !['completed', 'cancelled'].includes(goal.status) && (

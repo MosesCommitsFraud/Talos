@@ -22,7 +22,7 @@ export function Page({
   const sidebarAway = useSidebarAway();
   return (
     <main className="@container/page flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-      <div className={cn('mx-auto w-full max-w-[1100px] px-4 pb-8 @lg:px-8', sidebarAway ? 'pt-12' : 'pt-8')}>
+      <div className={cn('mx-auto w-full max-w-[1100px] px-4 pb-8 transition-[padding] duration-400 ease-spring motion-reduce:transition-none @lg:px-8', sidebarAway ? 'pt-12' : 'pt-8')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-strong">{title}</h1>
           {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}

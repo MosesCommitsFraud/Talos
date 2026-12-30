@@ -142,7 +142,7 @@ export default function App() {
             )}
             {/* The cards. A full-screen preview covers exactly this box and
                 leaves the sidebar alone. */}
-            <div className={cn('relative flex min-w-0 flex-1 gap-2 p-2 max-sm:p-0', !sidebarAway && !inSettings && 'ps-1')}>
+            <div className={cn('relative flex min-w-0 flex-1 overflow-x-clip p-2 max-sm:p-0 transition-[padding] duration-400 ease-spring motion-reduce:transition-none', !sidebarAway && !inSettings && 'ps-1')}>
               {view === 'chat' ? (
                 <>
                   <main className="app-card @container/chat flex min-w-0 flex-1 flex-col">
@@ -167,7 +167,7 @@ export default function App() {
                     {inSettings && (
                       <Suspense fallback={<div className="w-64 shrink-0 max-[860px]:h-12 max-[860px]:w-full" />}><SettingsNav /></Suspense>
                     )}
-                    {sidebarAway && <div className="absolute start-2 top-2.5 z-20"><SidebarAwayButtons compact /></div>}
+                    {!inSettings && <div className="absolute start-2 top-2.5 z-20"><SidebarAwayButtons compact /></div>}
                     <PageBoundary page={`${view}/${settingsPanel}/${adminPanel}/${openProject ?? ''}`}><Suspense>
                       {view === 'settings' ? (
                         <PersonalPage panel={settingsPanel} />

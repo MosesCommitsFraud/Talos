@@ -16,7 +16,7 @@ export function ToolLabel({ parts, failed, running }: { parts: LabelParts; faile
         <span
           key={i}
           className={
-            running ? undefined : seg.kind === 'verb' ? (failed ? TOOL_FAIL_CLASS : undefined) : 'text-foreground'
+            running ? undefined : seg.kind !== 'verb' ? 'text-foreground' : failed ? TOOL_FAIL_CLASS : undefined
           }
         >
           {seg.text}

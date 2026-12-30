@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArchiveIcon,
   BugIcon,
   ChevronDownIcon,
+  FolderIcon,
   PanelLeftIcon,
   PlusIcon,
   SearchIcon,
@@ -17,8 +17,9 @@ import { brand } from '@/lib/brand';
 import { startDrag } from '@/lib/drag';
 import { matchesBinding, useKeybinds } from '@/lib/keybinds';
 import { anyTitlePending } from '@/lib/sessionTitle';
-import { useNarrowWindow } from '@/lib/useNarrowWindow';
+import { useNarrowWindow, useSidebarAway } from '@/lib/useNarrowWindow';
 import { useMoveStoredProjects, useProjects } from '@/lib/useProjects';
+import { useSlide } from '@/lib/useSlide';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
 import { SIDEBAR_WIDTH, usePrefs } from '@/state/prefs';
@@ -137,6 +138,9 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
   const sorter = compareSessions(sortMode);
   const active = (sessions ?? []).filter((s) => !s.archived);
   const sortedProjects = (projects ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
+  // Only projects with something in them take up room here, and the one whose
+  // page is open. The rest are opened from the Projects page.
+  const listedProjects = sortedProjects.filter((p) => p.id === openProject || active.some((s) => s.project_id === p.id));
   const projectOptions = sortedProjects.map((p) => ({ value: p.id, label: p.name }));
   const awaiting = awaitingIds.split(' ');
   const shown = unreadOnly
@@ -249,7 +253,7 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
         />
         <NavRow icon={<SearchIcon />} label={t('sidebar.search')} shortcut={keybinds.search} onClick={onOpenPalette} />
         <NavRow
-          icon={<ArchiveIcon />}
+          icon={<FolderIcon />}
           label={t('sidebar.projects')}
           active={view === 'projects' && openProject === null}
           onClick={() => { setOpenProject(null); setView('projects'); }}
@@ -271,35 +275,34 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
       {/* Everything below scrolls as one: projects with their chats, pinned
           chats, each section, then the chats in none. */}
       <div className="scroll-fade min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4">
-        <div className={GROUP}>
-          <div className={HEADER}>
-            <span className="flex-1 truncate">{t('sidebar.projects')}</span>
-            <Tooltip label={t('sidebar.newProject')}>
-              <button
-                type="button"
-                onClick={() => setCreateProjectOpen(true)}
-                aria-label={t('sidebar.newProject')}
-                className={cn(END_BUTTON, '-me-1', sortedProjects.length > 0 && ON_HEAD_HOVER)}
-              >
-                <PlusIcon />
-              </button>
-            </Tooltip>
+        {listedProjects.length > 0 && (
+          <div className={GROUP}>
+            <div className={HEADER}>
+              <span className="flex-1 truncate">{t('sidebar.projects')}</span>
+              <Tooltip label={t('sidebar.newProject')}>
+                <button
+                  type="button"
+                  onClick={() => setCreateProjectOpen(true)}
+                  aria-label={t('sidebar.newProject')}
+                  className={cn(END_BUTTON, '-me-1', ON_HEAD_HOVER)}
+                >
+                  <PlusIcon />
+                </button>
+              </Tooltip>
+            </div>
+            {listedProjects.map((project) => (
+              <ProjectRow
+                key={project.id}
+                project={project}
+                members={active.filter((s) => s.project_id === project.id)}
+                chats={shown.filter((s) => s.project_id === project.id).sort(sorter)}
+                projects={projectOptions}
+                sections={sectionNames}
+                grouped={grouped}
+              />
+            ))}
           </div>
-          {sortedProjects.map((project) => (
-            <ProjectRow
-              key={project.id}
-              project={project}
-              members={active.filter((s) => s.project_id === project.id)}
-              chats={shown.filter((s) => s.project_id === project.id).sort(sorter)}
-              projects={projectOptions}
-              sections={sectionNames}
-              grouped={grouped}
-            />
-          ))}
-          {sortedProjects.length === 0 && (
-            <div className="flex h-7 items-center px-2 text-xs text-faint">{t('sidebar.noProjects')}</div>
-          )}
-        </div>
+        )}
 
         {creatingSection && (
           <div className={GROUP}>
@@ -413,6 +416,7 @@ export function Sidebar(props: SidebarProps) {
   const peek = useUi((s) => s.sidebarPeek);
   useEffect(() => { if (!narrow) setNarrowOpen(false); }, [narrow, setNarrowOpen]);
   const collapsed = narrow || prefCollapsed;
+  const { sliding } = useSlide(!collapsed, narrow);
   const toggleSidebar = useCallback(() => {
     if (narrow) setNarrowOpen(!useUi.getState().sidebarNarrowOpen);
     else togglePref();
@@ -470,49 +474,52 @@ export function Sidebar(props: SidebarProps) {
     );
   }
 
-  if (collapsed) {
-    return (
-      <nav aria-label={t('sidebar.navLabel')} className="contents">
-        <div className="fixed inset-y-0 start-0 z-30 w-2" onPointerEnter={holdPeek} onPointerLeave={releasePeek} />
-        <div
-          inert={!peek}
-          className={cn('sidebar-peek', peek && 'is-open')}
-          style={{ width }}
-          onPointerEnter={holdPeek}
-          onPointerLeave={releasePeek}
-        >
-          <SidebarBody {...props} onToggle={toggleSidebar} peeking />
-        </div>
-      </nav>
-    );
-  }
-
   const clamp = (px: number) => Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, px));
+  // Out of its column, the body waits at the window's edge to be peeked at.
+  const floating = collapsed && !sliding;
   return (
-    <nav className="relative shrink-0" style={{ width }} aria-label={t('sidebar.navLabel')}>
-      <SidebarBody {...props} onToggle={toggleSidebar} />
+    <nav
+      aria-label={t('sidebar.navLabel')}
+      className={cn('side-slot', sliding && 'is-sliding', sliding && collapsed && 'is-closed')}
+      style={{ width: collapsed ? 0 : width }}
+    >
+      {floating && <div className="fixed inset-y-0 start-0 z-30 w-2" onPointerEnter={holdPeek} onPointerLeave={releasePeek} />}
+      <div
+        inert={collapsed && !(floating && peek)}
+        className={floating ? cn('sidebar-peek', peek && 'is-open') : 'absolute inset-y-0 end-0'}
+        style={{ width }}
+        onPointerEnter={floating ? holdPeek : undefined}
+        onPointerLeave={floating ? releasePeek : undefined}
+      >
+        <SidebarBody {...props} onToggle={toggleSidebar} peeking={floating} />
+      </div>
       {/* The gap between sidebar and card is the handle; a double click puts
           the width back. */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t('sidebar.resize')}
-        className="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize"
-        onDoubleClick={() => setWidth(SIDEBAR_WIDTH.default)}
-        onPointerDown={(e) => {
-          const startX = e.clientX;
-          const at = (ev: PointerEvent) => clamp(storedWidth + ev.clientX - startX);
-          startDrag(e, 'col-resize', (ev) => setDragWidth(at(ev)), (ev) => { setWidth(at(ev)); setDragWidth(null); });
-        }}
-      />
+      {!collapsed && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('sidebar.resize')}
+          className="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize"
+          onDoubleClick={() => setWidth(SIDEBAR_WIDTH.default)}
+          onPointerDown={(e) => {
+            const startX = e.clientX;
+            const at = (ev: PointerEvent) => clamp(storedWidth + ev.clientX - startX);
+            startDrag(e, 'col-resize', (ev) => setDragWidth(at(ev)), (ev) => { setWidth(at(ev)); setDragWidth(null); });
+          }}
+        />
+      )}
     </nav>
   );
 }
 
 /** What stands at the top left of a page while the sidebar is away: the button
- *  that brings it back and, where there is room, search and a new chat. */
+ *  that brings it back and, where there is room, search and a new chat. It
+ *  opens its place as the sidebar gives up its own, and the other way round. */
 export function SidebarAwayButtons({ onOpenPalette, compact }: { onOpenPalette?: () => void; compact?: boolean }) {
   const { t } = useTranslation();
+  const away = useSidebarAway();
+  const { present, sliding } = useSlide(away);
   const narrow = useNarrowWindow();
   const togglePref = usePrefs((s) => s.toggleSidebar);
   const setNarrowOpen = useUi((s) => s.setSidebarNarrowOpen);
@@ -524,8 +531,9 @@ export function SidebarAwayButtons({ onOpenPalette, compact }: { onOpenPalette?:
   const tip = (label: string, keys: string) => (
     <span className="flex items-center gap-1.5">{label}<KeybindingPill value={keys} /></span>
   );
+  if (!present) return null;
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
+    <div inert={!away} className={cn('flex shrink-0 items-center gap-0.5', sliding && (away ? 'slide-open' : 'slide-shut'))}>
       <Tooltip open={peek ? false : undefined} label={tip(t('sidebar.expandSidebar'), keybinds.toggle_sidebar)}>
         <button
           type="button"

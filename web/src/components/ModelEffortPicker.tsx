@@ -7,20 +7,20 @@ import { fetchAppSettings, fetchModels } from '@/api/client';
 import { useChat } from '@/state/chat';
 import { usePrefs } from '@/state/prefs';
 import { cn } from '@/lib/utils';
-import { Menu, MenuItem, MenuLabel, MenuPopup, MenuSeparator, MenuCheck, MenuTrigger } from './ui/menu';
+import { Menu, MenuItem, MenuLabel, MenuPopup, MenuCheck, MenuTrigger } from './ui/menu';
 import { ModelIcon, iconOf } from './ModelIcon';
 import { activeEffort, effortName, useReasoningEfforts } from './EffortPicker';
 
-/** Model + reasoning in one control, Claude-style: the trigger reads
- *  "<model> <effort>" and its menu has two headed parts in the same chrome as
- *  the composer's "+" menu: the models (name, and the endpoint it runs on at
- *  the row's end), then how much the model thinks. The effort levels are the
- *  ones this model has (measured, or pinned by the admin), laid out in the menu
- *  itself, one click each, rather than behind a submenu.
+/** Ghost button of the composer's bottom row that opens a menu upwards. */
+const TRIGGER =
+  'group/model flex h-7 min-w-0 cursor-default items-center gap-1 rounded-md ps-2.5 pe-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-pressed data-[state=open]:text-foreground pointer-coarse:h-9';
+
+/** The model that answers and, beside it, how much it thinks: two quiet
+ *  buttons in the composer's bottom row, each with a menu of its own. The
+ *  levels are the ones this model has (measured, or pinned by the admin).
  *
- *  Models without the effort knob (see `useReasoningEfforts`) get a plain
- *  Reasoning switch instead, and their trigger shows "Reasoning"/"No
- *  Reasoning" in the effort slot.
+ *  Models without the effort knob (see `useReasoningEfforts`) are only asked
+ *  whether to think at all.
  *
  *  Stays mounted while hidden so the default-model effect keeps running. */
 export function ModelEffortPicker({
@@ -76,22 +76,16 @@ export function ModelEffortPicker({
   const currentIcon = iconOf(endpoints, pendingModel?.endpointId, pendingModel?.model);
 
   return (
+    <>
     <Menu>
       <MenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={t('modelPicker.switchModel')}
-          className="group/model flex h-7 min-w-0 shrink items-center gap-1.5 rounded-md px-2 text-sm whitespace-nowrap text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-pressed data-[state=open]:text-foreground pointer-coarse:h-9"
-        >
-          <ModelIcon icon={currentIcon} className="size-4" />
-          <span className="min-w-0 max-w-56 truncate text-left">{modelLabel}</span>
-          {/* The effort reads as a qualifier of the model, not a second control. */}
-          <span className="max-w-32 shrink-0 truncate text-faint">{effortLabel}</span>
-          <ChevronDownIcon className="size-4 shrink-0 text-icon-muted @max-xs/composer:hidden" />
+        <button type="button" aria-label={`${t('modelPicker.switchModel')}: ${modelLabel}`} title={modelLabel} className={cn(TRIGGER, 'shrink')}>
+          <ModelIcon icon={currentIcon} className="me-0.5 size-4 shrink-0 @max-xs/composer:hidden" />
+          <span className="min-w-0 max-w-56 truncate text-start">{modelLabel}</span>
+          <ChevronDownIcon className="size-4 shrink-0 text-icon-muted" />
         </button>
       </MenuTrigger>
-
-      <MenuPopup align="start" side="top" className={'w-64 max-w-[calc(100vw-1.5rem)]'}>
+      <MenuPopup align="start" side="top" className="w-64 max-w-[calc(100vw-1.5rem)]">
         <MenuLabel>{t('modelPicker.model')}</MenuLabel>
         {options.length === 0 && (
           <div className="px-2 pb-1.5 text-xs text-muted-foreground">{t('modelPicker.noEndpoints')}</div>
@@ -116,11 +110,20 @@ export function ModelEffortPicker({
           );
         })}
 
-        <MenuSeparator />
+      </MenuPopup>
+    </Menu>
 
+    <Menu>
+      <MenuTrigger asChild>
+        <button type="button" aria-label={`${t('composer.effort.label')}: ${effortLabel}`} className={cn(TRIGGER, 'shrink-0')}>
+          <span className="max-w-32 truncate">{effortLabel}</span>
+          <ChevronDownIcon className="size-4 shrink-0 text-icon-muted @max-xs/composer:hidden" />
+        </button>
+      </MenuTrigger>
+      <MenuPopup align="start" side="top" className="w-56 max-w-[calc(100vw-1.5rem)]">
+        <MenuLabel title={t('composer.effort.help')}>{t('composer.effort.label')}</MenuLabel>
         {hasEffort ? (
           <>
-            <MenuLabel title={t('composer.effort.help')}>{t('composer.effort.label')}</MenuLabel>
             {levels.map((level, i) => (
               <MenuItem
                 key={level}
@@ -154,21 +157,22 @@ export function ModelEffortPicker({
             </MenuItem>
           </>
         ) : (
-          // No effort knob on this model: one row for the only decision there is.
-          <MenuItem
-            role="menuitemcheckbox"
-            aria-checked={reasoning}
-            title={reasoning ? t('composer.reasoning.onDesc') : t('composer.reasoning.offDesc')}
-            onSelect={(e) => {
-              e.preventDefault();
-              toggle('reasoning');
-            }}
-          >
-            <span className="min-w-0 flex-1 truncate">{t('composer.reasoning.on')}</span>
-            <MenuCheck on={reasoning} />
-          </MenuItem>
+          // No effort knob on this model: thinking is on or off.
+          [true, false].map((on) => (
+            <MenuItem
+              key={String(on)}
+              role="menuitemradio"
+              aria-checked={reasoning === on}
+              title={t(on ? 'composer.reasoning.onDesc' : 'composer.reasoning.offDesc')}
+              onSelect={() => { if (reasoning !== on) toggle('reasoning'); }}
+            >
+              <span className="min-w-0 flex-1 truncate">{t(on ? 'composer.reasoning.on' : 'composer.reasoning.off')}</span>
+              <MenuCheck on={reasoning === on} />
+            </MenuItem>
+          ))
         )}
       </MenuPopup>
     </Menu>
+    </>
   );
 }

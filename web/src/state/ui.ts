@@ -40,6 +40,21 @@ export const MAIN_ADMIN_PAGES: readonly SettingsPage[] = ['device', 'plugins'];
 
 /** The tabs of the card right of the chat. */
 export type DockTab = 'preview' | 'files' | 'tasks' | 'metrics' | 'context';
+/** Those that are not a file: opened from the "+" beside the tabs, closed like
+ *  any other, and the same in every chat. */
+export type DockPane = Exclude<DockTab, 'preview'>;
+export const DOCK_PANES: readonly DockPane[] = ['files', 'tasks', 'context', 'metrics'];
+
+const PANES_KEY = 'talos-dock-panes';
+function storedPanes(): DockPane[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(PANES_KEY) ?? 'null');
+    if (Array.isArray(stored)) return DOCK_PANES.filter((p) => stored.includes(p)).sort((a, b) => stored.indexOf(a) - stored.indexOf(b));
+  } catch {
+    /* nothing stored, or nothing readable */
+  }
+  return ['files', 'context'];
+}
 
 export interface PreviewFile {
   sessionId: string;
@@ -134,6 +149,11 @@ interface UiState {
   toggleDock: () => void;
   /** The tab the card was on when it was last open. */
   lastDock: DockTab;
+  /** The open tabs besides the file, in their order. */
+  dockPanes: DockPane[];
+  /** Closes a tab. The one beside it takes over; with the last one the card
+   *  closes. */
+  closeDockTab: (tab: DockTab) => void;
   /** Preview spread over the chat column (the sidebar stays). Dropped whenever
    *  the preview leaves the screen, so the next file opens beside the chat. */
   previewFullscreen: boolean;
@@ -149,6 +169,9 @@ interface UiState {
   openPreview: (file: PreviewFile) => void;
   updatePreview: (patch: Partial<PreviewFile>) => void;
   closePreview: () => void;
+  /** What the card showed when a file opened over it: closing the file goes
+   *  back there, or closes the card if it was closed. */
+  dockBefore: DockTab | null;
   artifactSelection: ArtifactSelection | null;
   setArtifactSelection: (selection: ArtifactSelection | null) => void;
   /** Id of the project on screen. The Projects page shows it, and the sidebar list
@@ -202,11 +225,26 @@ export const useUi = create<UiState>((set, get) => ({
   dock: null,
   setDock: (dock) => set(dock === 'preview' ? { dock } : { dock, previewFullscreen: false }),
   toggleDock: () => {
-    const { dock, lastDock, preview, setDock } = get();
+    const { dock, lastDock, preview, dockPanes, setDock } = get();
+    const there = lastDock === 'preview' ? !!preview : dockPanes.includes(lastDock);
     if (dock) setDock(null);
-    else setDock(lastDock === 'preview' && !preview ? 'files' : lastDock);
+    else setDock(there ? lastDock : dockPanes[0] ?? 'files');
   },
   lastDock: 'files',
+  dockPanes: storedPanes(),
+  closeDockTab: (tab) => {
+    const { dock, preview, dockPanes, closePreview, setDock } = get();
+    if (tab === 'preview') {
+      closePreview();
+      return;
+    }
+    if (dock === tab) {
+      const row: DockTab[] = [...(preview ? ['preview' as const] : []), ...dockPanes];
+      const at = row.indexOf(tab);
+      setDock(row[at + 1] ?? row[at - 1] ?? null);
+    }
+    set({ dockPanes: dockPanes.filter((p) => p !== tab) });
+  },
   previewFullscreen: false,
   setPreviewFullscreen: (previewFullscreen) => set({ previewFullscreen }),
   lightbox: null,
@@ -214,14 +252,15 @@ export const useUi = create<UiState>((set, get) => ({
   closeLightbox: () => set({ lightbox: null }),
   preview: null,
   // Selecting a file opens the panel on it.
-  openPreview: (preview) => set({ preview, dock: 'preview' }),
+  openPreview: (preview) => set((s) => ({ preview, dock: 'preview', dockBefore: s.dock === 'preview' ? s.dockBefore : s.dock })),
+  dockBefore: null,
   updatePreview: (patch) => set((state) => ({
     preview: state.preview ? { ...state.preview, ...patch } : null,
   })),
   closePreview: () => set((s) => ({
     preview: null,
     previewFullscreen: false,
-    dock: s.dock === 'preview' ? null : s.dock,
+    dock: s.dock === 'preview' ? s.dockBefore : s.dock,
   })),
   artifactSelection: null,
   setArtifactSelection: (artifactSelection) => set({ artifactSelection }),
@@ -352,6 +391,7 @@ export function switchDockLayout(from: string | null, to: string | null, adopt =
   const dock = dockOf(next);
   useUi.setState({
     dock,
+    dockBefore: null,
     preview: next.preview ?? null,
     previewFullscreen: dock === 'preview' && !!next.fullscreen,
   });
@@ -374,6 +414,16 @@ export const selectSettingsPage = (s: UiState): SettingsPage | null =>
 useUi.subscribe((s, before) => {
   // Whatever opened a tab, the card comes back on it the next time.
   if (s.dock && s.dock !== before.dock) useUi.setState({ lastDock: s.dock });
+  // And whatever is shown has a tab.
+  const { dock, dockPanes } = s;
+  if (dock && dock !== 'preview' && !dockPanes.includes(dock)) useUi.setState({ dockPanes: [...dockPanes, dock] });
+  if (dockPanes !== before.dockPanes) {
+    try {
+      localStorage.setItem(PANES_KEY, JSON.stringify(dockPanes));
+    } catch {
+      /* private mode: they are back to the usual ones next time */
+    }
+  }
   // Whatever opened the settings, closing them goes back there.
   if (isSettingsView(s.view) && !isSettingsView(before.view)) useUi.setState({ settingsFrom: before.view });
 });

@@ -5,7 +5,7 @@ import type { ToolCall } from '@/api/types';
 export type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
 /** Tool families that share one phrasing. Anything not listed falls back to the
- *  generic "Running <tool>" / "Ran <tool>" wording, so a new backend tool (or an
+ *  generic "Using <tool>" / "Used <tool>" wording, so a new backend tool (or an
  *  MCP tool with an arbitrary name) still renders sensibly. */
 const FAMILY: Record<string, string> = {
   bash: 'command',
@@ -101,16 +101,23 @@ function firstLine(text: string): string {
   return text.split('\n', 1)[0]?.trim() ?? '';
 }
 
-/** A subject is only elided when the LINE is too wide for the chat column,
- *  which is a CSS question the label box answers with `text-overflow`. Cutting
- *  at a character count here instead put an ellipsis on labels that had room to
- *  spare. This cap exists purely so a pathological argument — a pasted file, a
- *  minified blob — cannot put kilobytes of text into the DOM to be measured; it
- *  sits far past anything a chat column can show. */
-const SUBJECT_MAX = 300;
+/** A row names what a call worked on, it does not quote it: about as much as
+ *  one line of the chat column holds. The rest is in the call's details. */
+const SUBJECT_MAX = 72;
 
+/** Cut at a word where there is one near the end. */
 function clip(text: string): string {
-  return text.length > SUBJECT_MAX ? `${text.slice(0, SUBJECT_MAX - 1)}…` : text;
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line.length <= SUBJECT_MAX) return line;
+  const cut = line.slice(0, SUBJECT_MAX);
+  const space = cut.lastIndexOf(' ');
+  return `${cut.slice(0, space > SUBJECT_MAX * 0.6 ? space : SUBJECT_MAX).trimEnd()}…`;
+}
+
+/** The command itself, without the `cd … &&` in front of it. */
+function commandLine(raw: string): string {
+  const line = raw.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#')) ?? '';
+  return line.replace(/^(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*)+/, '') || line;
 }
 
 function basename(path: string): string {
@@ -142,12 +149,12 @@ export function callSubject(call: ToolCall): string {
     return '';
   };
 
+  // An argument object without the expected key names nothing.
+  const line = raw.startsWith('{') ? '' : firstLine(raw);
+
   switch (callFamily(call)) {
-    // No per-call description comes from the backend, so a row full of "Ran a
-    // command" would be unreadable. Show the command itself — the group summary
-    // uses its own counted phrasing and stays clean.
     case 'command':
-      return clip(firstLine(raw));
+      return clip(commandLine(raw));
     // Nothing worth naming: the family wording says it all, and the block
     // itself is one click away in the row. `ask` and `chatSend` carry their
     // text in a card of their own, so repeating it here would be noise.
@@ -162,7 +169,7 @@ export function callSubject(call: ToolCall): string {
       return '';
     case 'skills':
     case 'chats':
-      return pick('query', 'name', 'skill') || firstLine(raw);
+      return clip(pick('query', 'name', 'skill') || line);
     case 'task':
       return clip(pick('description', 'prompt', 'task'));
     case 'chatNew':
@@ -178,18 +185,18 @@ export function callSubject(call: ToolCall): string {
     case 'write':
     case 'edit':
     case 'ls':
-      return basename(pick('path', 'file', 'filename') || firstLine(raw));
+      return basename(pick('path', 'file', 'filename') || line);
     case 'grep':
     case 'glob':
-      return pick('pattern', 'query') || firstLine(raw);
+      return clip(pick('pattern', 'query') || line);
     case 'web':
     case 'knowledge':
     case 'news':
-      return pick('query', 'q', 'topic') || firstLine(raw);
+      return clip(pick('query', 'q', 'topic') || line);
     case 'knowledgeList':
-      return pick('query');
+      return clip(pick('query'));
     case 'continueTask':
-      return clip(pick('prompt').replace(/\s+/g, ' '));
+      return clip(pick('prompt'));
     case 'delegate': {
       const tasks = Array.isArray(args.tasks) ? args.tasks : [];
       const titles = tasks
@@ -198,7 +205,7 @@ export function callSubject(call: ToolCall): string {
       return clip(titles.join(' · '));
     }
     case 'knowledgeGrep':
-      return pick('pattern', 'query') || firstLine(raw);
+      return clip(pick('pattern', 'query') || line);
     case 'memory':
       return clip(pick('title', 'text'));
     case 'knowledgeRead': {
@@ -212,16 +219,16 @@ export function callSubject(call: ToolCall): string {
       return clip([doc, part].filter(Boolean).join(' · '));
     }
     case 'fetch':
-      return pick('url') || firstLine(raw);
+      return clip((pick('url') || line).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
     case 'ui':
-      return clip(pick('title') || (raw.startsWith('{') ? '' : firstLine(raw)));
+      return clip(pick('title') || line);
     case 'weather':
-      return clip(pick('location', 'place', 'city') || firstLine(raw));
+      return clip(pick('location', 'place', 'city') || line);
     case 'sql': {
       const action = pick('action');
       if (action && action !== 'query') return action.replace(/_/g, ' ');
       const sql = pick('sql', 'query');
-      return sql ? clip(sql.replace(/\s+/g, ' ')) : '';
+      return sql ? clip(sql) : '';
     }
     case 'image':
       return clip(pick('prompt', 'description', 'caption'));
@@ -237,224 +244,167 @@ export function callSubject(call: ToolCall): string {
       const first = Object.entries(args).find(
         ([, value]) => typeof value === 'string' && value.trim().length > 0,
       );
-      if (first) return clip((first[1] as string).replace(/\s+/g, ' ').trim());
-      return raw.startsWith('{') ? '' : clip(firstLine(raw));
+      if (first) return clip(first[1] as string);
+      return clip(line);
     }
   }
 }
 
-/** Families whose wording is built around a subject ("Reading {{subject}}").
- *  Without one they would render a dangling "Reading " / "Searched for ", so
- *  they fall back to the generic tool-name phrasing instead. */
-const NEEDS_SUBJECT = new Set(['present', 'look', 'read', 'write', 'edit', 'ls', 'grep', 'glob', 'fetch']);
-
-/** Families whose subject is a FILE. The UI prints those at full text
- *  brightness — the filename is what a reader scans the row for. Grep patterns
- *  and shell commands are subjects too, but they are long and would light up
- *  half the line. */
-const FILE_SUBJECT = new Set(['present', 'look', 'read', 'write', 'edit', 'ls']);
-
-/** A label cut into styled pieces. Position cannot do this job: English fronts
- *  the verb ("Edited test.py"), German ends on the participle ("test.py
- *  bearbeitet"), so "colour the first word" would hit the wrong one in German
- *  and "the last" the wrong one in English. */
-export type LabelSegment = { text: string; kind: 'plain' | 'verb' | 'name' };
+/** A label cut into styled pieces: what was done, in grey, and what it was done
+ *  to, in the text colour. */
+export type LabelSegment = { text: string; kind: 'plain' | 'verb' };
 export type LabelParts = LabelSegment[];
-
-/** Placeholders interpolated where the verb and the filename belong, then split
- *  back out. Control characters cannot collide with real content the way `*`
- *  would — glob patterns are full of asterisks ("Searched *.md"). */
-const VERB_MARK = String.fromCharCode(0);
-const NAME_MARK = String.fromCharCode(1);
-
-/** Cuts a rendered phrase apart at the two placeholders, keeping order. */
-function toSegments(rendered: string, verb: string, name: string): LabelParts {
-  const out: LabelParts = [];
-  let buf = '';
-  for (const ch of rendered) {
-    if (ch !== VERB_MARK && ch !== NAME_MARK) {
-      buf += ch;
-      continue;
-    }
-    if (buf) out.push({ text: buf, kind: 'plain' });
-    buf = '';
-    out.push(ch === VERB_MARK ? { text: verb, kind: 'verb' } : { text: name, kind: 'name' });
-  }
-  if (buf) out.push({ text: buf, kind: 'plain' });
-  const trimmed = out.filter((s) => s.text);
-  // Trim the outer edges only; inner spacing holds the phrase together.
-  if (trimmed.length) {
-    const last = trimmed.length - 1;
-    trimmed[0] = { ...trimmed[0], text: trimmed[0].text.trimStart() };
-    trimmed[last] = { ...trimmed[last], text: trimmed[last].text.trimEnd() };
-  }
-  return trimmed.filter((s) => s.text);
-}
 
 export function partsToString(parts: LabelParts): string {
   return parts.map((s) => s.text).join('').trim();
 }
 
-/** Label for ONE call. `tense: 'running'` yields the live present participle
- *  ("Reading TODO.md") and carries no verb segment — a call in flight has no
- *  pass/fail to show. `'past'` yields the settled form ("Read TODO.md").
- *
- *  Both tenses say as much as they can about the call: "Searching the web for
- *  WM 2026 winner" while it runs, "Searched the web for WM 2026 winner" once it
- *  settles. A row is read one call at a time, so naming the subject is what
- *  makes the list scannable — the short recap ("Searched the web") belongs to
- *  the collapsed group header, which `summarizeCalls` builds instead. Families
- *  whose plain `past` carries no subject supply that detail via `pastNamed`,
- *  the mirror of `runningNamed`. */
+/** A tool's own name, readable: `mcp__crm__find_contact` → "find contact". */
+const toolTitle = (tool: string) => (tool.startsWith('mcp__') ? tool.split('__').slice(2).join('__') || tool : tool).replace(/_/g, ' ');
+
+/** Label for ONE call, what was done first and what it was done to after it:
+ *  "Reading TODO.md" while it runs, "Read TODO.md" once it is over. In this
+ *  order a line that is too long loses the end of a name, never what happened. */
 export function describeCall(call: ToolCall, t: Translate, tense: 'running' | 'past'): LabelParts {
   const family = callFamily(call);
-  const subject = callSubject(call);
-  // A shell/python call names the command it ran; without one it falls back to
-  // the plain "Running a command" wording.
-  const named = family === 'command' && subject;
-  const usable = named || subject || !NEEDS_SUBJECT.has(family) ? family : 'generic';
-  let key = named ? `toolGroup.command.${tense}Named` : `toolGroup.${usable}.${tense}`;
-  // Rows prefer the detailed phrasing when the family defines one and the call
-  // actually carries a subject. `defaultValue` keeps this optional: a family
-  // without `runningNamed` / `pastNamed` just keeps its plain wording.
-  if (subject && !named) {
-    const detailed = `toolGroup.${usable}.${tense}Named`;
-    if (t(detailed, { defaultValue: '' })) key = detailed;
-  }
-  const isFile = !!subject && FILE_SUBJECT.has(usable);
-  const rendered = t(key, {
-    subject: isFile ? NAME_MARK : subject,
-    tool: call.tool,
-    count: 1,
-    verb: tense === 'past' ? VERB_MARK : '',
-  });
-  return toSegments(rendered, tense === 'past' ? t(`toolGroup.${usable}.verbPast`) : '', subject);
+  const found = callSubject(call);
+  const subject = family === 'generic' ? [toolTitle(call.tool), found].filter(Boolean).join(' · ') : found;
+  const lead = subject && t(`toolGroup.${family}.${tense === 'past' ? 'done' : 'doing'}`, { defaultValue: '' });
+  if (!lead) return [{ text: t(`toolGroup.${family}.${tense}`), kind: 'plain' }];
+  return [{ text: lead, kind: 'verb' }, { text: ` ${subject}`, kind: 'plain' }];
 }
 
 /** Short live caption for the activity status beside the working timer. Never
  *  names the subject — a search query or a file path turns the caption into a
- *  sentence ("Searching the knowledge base for 3 …"). Families whose plain
- *  wording needs a subject supply a subject-free `brief` instead. */
+ *  sentence ("Searching the knowledge base for 3 …"). */
 export function describeStatus(call: ToolCall, t: Translate): string {
   const family = callFamily(call);
-  const brief = t(`toolGroup.${family}.brief`, { defaultValue: '' });
-  if (brief) return brief;
-  const usable = NEEDS_SUBJECT.has(family) ? 'generic' : family;
-  return t(`toolGroup.${usable}.running`, { tool: call.tool, subject: '', count: 1, verb: '' }).trim();
+  return family === 'generic' ? `${t('toolGroup.generic.doing')} ${toolTitle(call.tool)}` : t(`toolGroup.${family}.running`);
 }
 
-/** How many times an action repeated, as a suffix: "" / "twice" / "7 times".
- *  Plain digits past two — the exact number is the useful part. */
-function repeatSuffix(count: number, t: Translate): string {
-  if (count <= 1) return '';
-  if (count === 2) return t('toolGroup.twice');
-  return t('toolGroup.nTimes', { count });
+/* ── The line above a batch ──
+   What a batch did is counted, never quoted: "Edited a.md, b.md · Ran 16
+   commands · Read 29 files, 3 searches". Each kind of work is a part with a
+   verb of its own; the parts keep their order, so one that grows or joins in
+   while the batch is running does not rearrange the others. */
+
+/** One fact of a part. `count` is the number its text starts with. */
+export interface Fact {
+  id: string;
+  text: string;
+  count?: number;
+}
+export interface ActivityPart {
+  id: 'edit' | 'run' | 'use' | 'explore';
+  verb: string;
+  facts: Fact[];
+  /** The same in fewer words, for a line that is short of room. */
+  short?: Fact[];
 }
 
-/** Groups adjacent calls by family, preserving first-seen order. */
-function byFamily(calls: ToolCall[]): Array<{ family: string; calls: ToolCall[] }> {
-  const out: Array<{ family: string; calls: ToolCall[] }> = [];
-  for (const call of calls) {
+/** What a family counts as in the summary. Everything else is named by its
+ *  noun, or by the tool's own name. */
+const EXPLORES: Record<string, string> = {
+  read: 'files',
+  look: 'images',
+  knowledgeRead: 'documents',
+  fetch: 'pages',
+  grep: 'searches',
+  glob: 'searches',
+  ls: 'searches',
+  knowledge: 'searches',
+  knowledgeList: 'searches',
+  knowledgeGrep: 'searches',
+  chats: 'searches',
+  web: 'webSearches',
+  news: 'webSearches',
+};
+const RUNS: Record<string, string> = {
+  command: 'commands',
+  code: 'scripts',
+  sql: 'queries',
+  delegate: 'tasks',
+  continueTask: 'tasks',
+  task: 'tasks',
+};
+const EDITS = new Set(['write', 'edit', 'document']);
+/** Reading comes before searching, whatever happened first. */
+const EXPLORE_ORDER = ['files', 'documents', 'images', 'searches', 'webSearches', 'pages', 'skills'];
+const READ = new Set(['files', 'documents', 'images', 'pages']);
+const RUN_ORDER = ['commands', 'scripts', 'queries', 'tasks'];
+
+export function summarizeCalls(calls: ToolCall[], t: Translate): ActivityPart[] {
+  const explored = new Map<string, Set<string>>();
+  const ran = new Map<string, number>();
+  const edited = new Set<string>();
+  const used = new Set<string>();
+  calls.forEach((call, i) => {
     const family = callFamily(call);
-    const last = out[out.length - 1];
-    if (last && last.family === family) last.calls.push(call);
-    else out.push({ family, calls: [call] });
+    if (EDITS.has(family)) {
+      edited.add(callSubject(call) || t(`toolGroup.${family}.past`));
+    } else if (RUNS[family]) {
+      ran.set(RUNS[family], (ran.get(RUNS[family]) ?? 0) + 1);
+    } else if (EXPLORES[family] || family === 'skills') {
+      const kind = EXPLORES[family] ?? (call.tool === 'read_skill' ? 'skills' : 'searches');
+      // The same file read twice is one file; two searches are two searches.
+      const key = READ.has(kind) || kind === 'skills' ? (call.command ?? '').split('\n', 1)[0] || `${i}` : `${i}`;
+      explored.set(kind, (explored.get(kind) ?? new Set()).add(key));
+    } else {
+      used.add(t(`toolGroup.${family}.noun`, { defaultValue: '' }) || toolTitle(call.tool));
+    }
+  });
+
+  const counted = (kind: string, count: number): Fact => ({ id: kind, count, text: t(`activity.${kind}`, { count }) });
+  const parts: ActivityPart[] = [
+    {
+      id: 'edit',
+      verb: t('activity.edited'),
+      facts: edited.size > 2 ? [counted('files', edited.size)] : [...edited].map((name) => ({ id: name, text: name })),
+      short: [counted('files', edited.size)],
+    },
+    { id: 'run', verb: t('activity.ran'), facts: RUN_ORDER.flatMap((kind) => (ran.has(kind) ? [counted(kind, ran.get(kind)!)] : [])) },
+    { id: 'use', verb: t('activity.used'), facts: [...used].map((name) => ({ id: name, text: name })) },
+    {
+      id: 'explore',
+      verb: t([...explored.keys()].some((kind) => READ.has(kind)) ? 'activity.read' : 'activity.explored'),
+      facts: EXPLORE_ORDER.flatMap((kind) => (explored.has(kind) ? [counted(kind, explored.get(kind)!.size)] : [])),
+    },
+  ];
+  return parts.filter((part) => part.facts.length > 0);
+}
+
+export const summaryToString = (parts: ActivityPart[]) =>
+  parts.map((part) => `${part.verb} ${part.facts.map((f) => f.text).join(', ')}`).join(' · ');
+
+export interface ActivityLine {
+  parts: ActivityPart[];
+  /** Facts this wording leaves out. */
+  more: number;
+}
+
+/** The summary in ever fewer words, for the line to take the first that fits:
+ *  file names become a number, then each part is cut down to its main fact, the
+ *  last part first, and only then do parts go. */
+export function shorterSummaries(parts: ActivityPart[]): ActivityLine[] {
+  const size = (list: ActivityPart[]) => list.reduce((n, part) => n + part.facts.length, 0);
+  const lines: ActivityLine[] = [{ parts, more: 0 }];
+  // The one thing a batch did is worth its name, even a long one.
+  if (size(parts) < 2) return lines;
+  let left = parts.map((part) => ({ ...part, facts: part.short ?? part.facts }));
+  const total = size(left);
+  const push = () => lines.push({ parts: left, more: total - size(left) });
+  push();
+  for (let i = left.length - 1; i >= 0; i--) {
+    while (left[i].facts.length > 1) {
+      left = left.map((part, j) => (j === i ? { ...part, facts: part.facts.slice(0, -1) } : part));
+      push();
+    }
   }
-  return out;
-}
-
-export interface Clause {
-  segments: LabelParts;
-  /** True when any call in the clause failed, so its verb reads red. */
-  failed: boolean;
-}
-
-/** De-capitalizes every clause after the first so the line reads as one
- *  sentence. That is an English convention: German clauses start with a noun
- *  ("Dateien gelesen"), which must keep its capital, so callers pass false for
- *  those languages.
- *
- *  Kept separate from `summarizeCalls` because a caller may put its own clause
- *  in front (the group header prepends "Thought"), and only the clause that
- *  ends up FIRST may keep its capital. */
-export function joinClauses(clauses: Clause[], lowerJoin: boolean): Clause[] {
-  if (!lowerJoin || clauses.length < 2) return clauses;
-  return clauses.map((clause, i) => {
-    if (i === 0) return clause;
-    // Lower-case the leading glyph wherever it sits — static text or verb,
-    // depending on word order. Never a filename: its case is meaningful, and
-    // "Test.py" is not the same file as "test.py".
-    const at = clause.segments.findIndex((s) => s.kind !== 'name');
-    if (at < 0) return clause;
-    return {
-      ...clause,
-      segments: clause.segments.map((s, j) =>
-        j === at ? { ...s, text: s.text.charAt(0).toLocaleLowerCase() + s.text.slice(1) } : s,
-      ),
-    };
-  });
-}
-
-/** Past-tense summary for a settled group, Claude-style: one clause per action
- *  family — "Edited agent_loop.py", "ran a command". Run the result through
- *  `joinClauses` before rendering. */
-export function summarizeCalls(calls: ToolCall[], t: Translate): Clause[] {
-  if (calls.length === 0) return [];
-  const clauses: Clause[] = byFamily(calls).map(({ family, calls: group }) => {
-    const count = group.length;
-    const subject = count === 1 ? callSubject(group[0]) : '';
-    const failed = group.some((c) => c.status === 'error');
-
-    const build = (key: string, usable: string, extra: Record<string, unknown> = {}): Clause => {
-      const isFile = !!subject && FILE_SUBJECT.has(usable);
-      const rendered = t(key, {
-        count,
-        subject: isFile ? NAME_MARK : subject,
-        tool: group[0].tool,
-        verb: VERB_MARK,
-        ...extra,
-      });
-      return {
-        segments: toSegments(rendered, t(`toolGroup.${usable}.verbPast`), subject),
-        failed,
-      };
-    };
-
-    // A batch has no single subject to name, so a subject-hungry family needs
-    // its own counted plural — without one, "Searched for {{subject}}" renders
-    // as a dangling "Searched for twice". `count > 1` therefore keeps the
-    // family alive here even when NEEDS_SUBJECT would drop it to 'generic'.
-    const usable = subject || count > 1 || !NEEDS_SUBJECT.has(family) ? family : 'generic';
-    // A real plural ("Ran 3 commands", "Listed 2 directories") reads better
-    // than a repeat suffix ("Ran a command 3 times"). Families without
-    // `summary` keys fall through to the suffix wording below.
-    if (t(`toolGroup.${usable}.summary`, { count, defaultValue: '' })) {
-      return build(`toolGroup.${usable}.summary`, usable);
-    }
-
-    const times = repeatSuffix(count, t);
-    if (times) {
-      // The repeat count cannot be appended language-neutrally: English puts it
-      // last ("Queried SQL twice"), German before the participle ("Datenbank
-      // zweimal abgefragt"). So the placement lives in the `pastN` phrasing.
-      const repeated = t(`toolGroup.${usable}.pastN`, {
-        count,
-        subject,
-        tool: group[0].tool,
-        verb: VERB_MARK,
-        times,
-        defaultValue: '',
-      }).trim();
-      if (repeated) {
-        return { segments: toSegments(repeated, t(`toolGroup.${usable}.verbPast`), subject), failed };
-      }
-    }
-    const base = build(`toolGroup.${usable}.past`, usable);
-    if (!times) return base;
-    return { ...base, segments: [...base.segments, { text: ` ${times}`, kind: 'plain' as const }] };
-  });
-
-  return clauses;
+  while (left.length > 1) {
+    left = left.slice(0, -1);
+    push();
+  }
+  return lines;
 }
 
 export interface DiffStat {
