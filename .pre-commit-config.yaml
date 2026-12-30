@@ -8,7 +8,7 @@
 # After that it runs automatically on `git commit`, touching only staged files.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.9.6
+    rev: v0.15.22
     hooks:
       # Lint (auto-fixes what it safely can, e.g. import sorting / unused imports).
       - id: ruff

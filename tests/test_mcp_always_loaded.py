@@ -42,8 +42,10 @@ def test_the_setting_becomes_qualified_names(monkeypatch):
     monkeypatch.setattr(
         settings,
         "get_setting",
-        lambda key, default=None: {"erp": ["orders", "invoices"], "bad": "x", 3: ["y"]}
-        if key == tool_catalog.ALWAYS_LOADED_SETTING
-        else default,
+        lambda key, default=None: (
+            {"erp": ["orders", "invoices"], "bad": "x", 3: ["y"]}
+            if key == tool_catalog.ALWAYS_LOADED_SETTING
+            else default
+        ),
     )
     assert tool_catalog.always_loaded_mcp_tools() == {"mcp__erp__orders", "mcp__erp__invoices"}

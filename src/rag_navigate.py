@@ -215,7 +215,7 @@ def _pages(meta: Dict[str, Any]) -> List[int]:
 
 def _ordered_chunks(manager: Any, source: str) -> List[Dict[str, Any]]:
     rows = manager.get_document_chunks(source) or []
-    return sorted(rows, key=lambda r: (_num(r.get("seq")) or 0))
+    return sorted(rows, key=lambda r: _num(r.get("seq")) or 0)
 
 
 def build_sections(chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

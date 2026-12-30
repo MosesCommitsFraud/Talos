@@ -1286,7 +1286,7 @@ async def run_scheduled_skill_audit(
     skills = skills_manager.load(owner=owner)
     # Oldest-audited first (never-audited sort to the very front via -1), so each
     # night picks up where the last left off and we don't repeat fresh ones.
-    skills.sort(key=lambda s: (s.get("audited_at") if s.get("audited_at") is not None else -1.0))
+    skills.sort(key=lambda s: s.get("audited_at") if s.get("audited_at") is not None else -1.0)
     names = [s.get("name") for s in skills if s.get("name")][: max(1, max_skills)]
     if not names:
         return {"status": "done", "total": 0}

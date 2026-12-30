@@ -73,9 +73,9 @@ def naming(monkeypatch):
         monkeypatch.setattr(
             settings,
             "get_setting",
-            lambda key, default=None: "ep-small"
-            if key == "subagent_endpoint_id" and subagent
-            else default,
+            lambda key, default=None: (
+                "ep-small" if key == "subagent_endpoint_id" and subagent else default
+            ),
         )
 
     async def fake_llm(candidates, messages, **kwargs):

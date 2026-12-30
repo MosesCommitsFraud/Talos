@@ -31,7 +31,7 @@ updates:
       interval: weekly
 
   # Sandbox base image (sandbox/Dockerfile — the agent code-execution container;
-  # node:22-bookworm-slim). Separate entry because directory "/" above only scans
+  # node:24-trixie-slim). Separate entry because directory "/" above only scans
   # the root Dockerfile.
   - package-ecosystem: docker
     directory: "/sandbox"

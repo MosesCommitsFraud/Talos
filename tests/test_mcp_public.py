@@ -689,7 +689,7 @@ def test_each_shared_skill_becomes_its_own_tool(shared_library):
 
 
 def test_the_mcp_gate_narrows_the_shared_library(shared_library, monkeypatch):
-    monkeypatch.setattr(mcp_public, "_skill_filter", lambda: (lambda name: name == "deploy"))
+    monkeypatch.setattr(mcp_public, "_skill_filter", lambda: lambda name: name == "deploy")
     text, _ = call("skills_list", {}, sm=FakeSkills(index=[]))
     assert "deploy" in text and "angebot-erstellen" not in text
     text, is_error = call("skills_get", {"name": "angebot-erstellen"}, sm=FakeSkills())
@@ -781,7 +781,7 @@ def test_skill_tools_disappear_when_skills_are_switched_off(monkeypatch):
 
 def test_a_gated_skill_gets_no_tool(monkeypatch):
     """The administrator's MCP skill allowlist narrows the tool list too."""
-    monkeypatch.setattr(mcp_public, "_skill_filter", lambda: (lambda name: name != "geheim"))
+    monkeypatch.setattr(mcp_public, "_skill_filter", lambda: lambda name: name != "geheim")
     tools = mcp_public.list_tools({SKILLS}, skills_manager=_sm_with("deploy", "geheim"))
     names = {t["name"] for t in tools}
     assert "skill_deploy" in names
