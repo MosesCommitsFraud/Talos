@@ -1,5 +1,5 @@
 # ---- Stage 1: build the new React UI (web/ → web/dist) ----
-FROM node:24-alpine AS webbuild
+FROM node:26-alpine AS webbuild
 WORKDIR /web
 # corepack picks the pnpm version pinned in package.json ("packageManager")
 RUN corepack enable
@@ -33,7 +33,7 @@ RUN --mount=type=bind,target=/context \
 # Debian's nodejs is too old for current MCP servers (REA needs >=22.19), so the
 # app image takes node/npm/npx from the official multi-arch Node 24 image
 # instead. glibc-based (not alpine) so the binary runs on python:3.12-slim.
-FROM node:24-bookworm-slim AS noderuntime
+FROM node:26-bookworm-slim AS noderuntime
 
 # ---- Stage 2: the Talos app ----
 FROM python:3.12-slim
