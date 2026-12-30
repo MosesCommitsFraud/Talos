@@ -41,6 +41,7 @@ services:
       - TALOS_ADMIN_PASSWORD=${TALOS_ADMIN_PASSWORD:-}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1}
       - DATABASE_URL=${DATABASE_URL:-sqlite:///./data/app.db}
+      - SQLITE_JOURNAL_MODE=${SQLITE_JOURNAL_MODE:-WAL}
       # Optional. Model servers on this machine (also in other containers) are
       # found without them: "Discover local" scans the Docker host. Set these
       # only for model servers on OTHER machines (comma-separated for LLM_HOSTS).
