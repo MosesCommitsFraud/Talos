@@ -7,6 +7,7 @@ Provides token estimation for context usage tracking.
 
 import logging
 import sys
+import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -215,6 +216,17 @@ KNOWN_CONTEXT_WINDOWS = {
 # ---------------------------------------------------------------------------
 _context_cache: Dict[Tuple[str, str], int] = {}
 
+# A local server can come back with another --max-model-len under the same model
+# id, so its answer is kept only briefly. Asking before every message instead
+# held up each answer, and the whole app whenever the server was slow. A failed
+# lookup is retried sooner.
+_LOCAL_TTL_SECONDS = 60.0
+_LOCAL_FAILED_TTL_SECONDS = 10.0
+_local_cache: Dict[Tuple[str, str], Tuple[float, int]] = {}
+# Servers without llama.cpp's /slots (vLLM), so it is not asked for every time.
+_NO_SLOTS_TTL_SECONDS = 600.0
+_no_slots_until: Dict[str, float] = {}
+
 
 def get_context_length(endpoint_url: str, model: str) -> int:
     """Get the context window size for a model.
@@ -232,11 +244,17 @@ def get_context_length(endpoint_url: str, model: str) -> int:
     cache_key = (endpoint_url, model)
     if not is_local and cache_key in _context_cache:
         return _context_cache[cache_key]
+    if is_local:
+        cached = _local_cache.get(cache_key)
+        if cached and time.monotonic() < cached[0]:
+            return cached[1]
 
     ctx = _query_context_length(endpoint_url, model)
+    if is_local:
+        ttl = _LOCAL_FAILED_TTL_SECONDS if ctx == DEFAULT_CONTEXT else _LOCAL_TTL_SECONDS
+        _local_cache[cache_key] = (time.monotonic() + ttl, ctx)
     # Only cache non-default values to allow retry on next request.
-    # Local endpoints can restart with a different --max-model-len while keeping
-    # the same model id, so always re-query them instead of serving stale cache.
+    # Local endpoints are in the short-lived cache above instead.
     if not is_local and (ctx != DEFAULT_CONTEXT or configured_kind in ("api", "proxy")):
         _context_cache[cache_key] = ctx
     logger.info(f"Context length for {model}: {ctx}")
@@ -278,14 +296,12 @@ def _query_context_length(endpoint_url: str, model: str) -> int:
         return DEFAULT_CONTEXT
 
     # Try llama.cpp /slots endpoint first — reports actual serving context
-    if _is_local_endpoint(endpoint_url):
+    base = endpoint_url.split("/v1")[0] if "/v1" in endpoint_url else endpoint_url.rsplit("/", 1)[0]
+    if _is_local_endpoint(endpoint_url) and time.monotonic() >= _no_slots_until.get(base, 0.0):
         try:
-            base = (
-                endpoint_url.split("/v1")[0]
-                if "/v1" in endpoint_url
-                else endpoint_url.rsplit("/", 1)[0]
-            )
             r = httpx.get(f"{base}/slots", timeout=REQUEST_TIMEOUT)
+            if r.status_code == 404:
+                _no_slots_until[base] = time.monotonic() + _NO_SLOTS_TTL_SECONDS
             if r.is_success:
                 slots = r.json()
                 if isinstance(slots, list) and slots:

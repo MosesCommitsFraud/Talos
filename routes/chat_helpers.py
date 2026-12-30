@@ -973,7 +973,7 @@ async def build_chat_context(
     # writes a checkpoint from the prompt the server has cached, which needs the
     # system prompt and tool list that only exist once the loop has built them.
     if get_compaction_mode() == "main":
-        context_length = get_context_length(sess.endpoint_url, sess.model)
+        context_length = await asyncio.to_thread(get_context_length, sess.endpoint_url, sess.model)
         was_compacted = False
     else:
         messages, context_length, was_compacted = await maybe_compact(

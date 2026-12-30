@@ -5,6 +5,7 @@ Auto-compacts conversation history when approaching context window limits.
 Summarizes older messages via the same LLM, preserving key context.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -341,7 +342,7 @@ async def maybe_compact(
 
     Returns (messages, context_length, was_compacted).
     """
-    context_length = get_context_length(endpoint_url, model)
+    context_length = await asyncio.to_thread(get_context_length, endpoint_url, model)
     threshold = get_compact_threshold()
     est_used = estimate_tokens(messages)
 
@@ -354,7 +355,9 @@ async def maybe_compact(
     if context_length and est_used >= threshold * context_length * 0.8:
         from src.model_context import count_tokens_exact
 
-        real = count_tokens_exact(endpoint_url, model, messages, headers=headers)
+        real = await asyncio.to_thread(
+            count_tokens_exact, endpoint_url, model, messages, headers=headers
+        )
         if real:
             used, exact = real, True
 

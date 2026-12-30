@@ -222,7 +222,10 @@ class ChatHandler:
                             except Exception:
                                 vl_desc = None
                         if not vl_desc:
-                            vl_result = analyze_image_with_vl_result(file_info["path"])
+                            # Seconds per image: on the loop it would stall every user.
+                            vl_result = await asyncio.to_thread(
+                                analyze_image_with_vl_result, file_info["path"]
+                            )
                             vl_desc = vl_result.get("text", "")
                             vl_model = vl_result.get("model", "")
                             if vl_desc and not vl_desc.startswith("["):
@@ -243,7 +246,9 @@ class ChatHandler:
                             _m["vision"] = vl_desc
                             _m["vision_model"] = vl_model
 
-        user_content = build_user_content(
+        # Reads and base64-encodes the attached files.
+        user_content = await asyncio.to_thread(
+            build_user_content,
             enhanced_message,
             att_ids,
             UPLOAD_DIR,
