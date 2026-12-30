@@ -17,12 +17,13 @@ FastAPI app at `/`.
 | Build | Vite |
 | Language | TypeScript |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
-| Primitives | Radix UI (`dialog`, `dropdown-menu`, `tooltip`, `switch`, `context-menu`) |
+| Primitives | Radix UI (`dialog`, `dropdown-menu`, `tooltip`, `context-menu`) |
 | Server state | TanStack Query (`@tanstack/react-query`) |
 | Client state | Zustand (`web/src/state/`) |
 | i18n | i18next / react-i18next |
 | Markdown | react-markdown + remark-gfm + rehype-highlight |
-| Icons | lucide-react |
+| Icons | own set, `src/lib/icons.tsx` (16 px grid, 1 px lines) |
+| Fonts | Inter, IBM Plex Mono (`@fontsource*`, bundled) |
 
 ## Layout
 
@@ -41,6 +42,25 @@ web/src/
 - **`state/`** holds Zustand stores split by concern — chat session, user prefs, and UI.
 - **`components/ui/`** are the low-level reusable primitives; the files directly under
   `components/` are feature-level pieces (Composer, Messages, Sidebar, …).
+
+## Look
+
+- **Colours, sizes, shadows** are tokens in `styles/tokens.css`; components use the
+  Tailwind names made from them (`bg-layer-1`, `text-muted-foreground`, `shadow-raised`,
+  `text-2xs`). No hex values in components.
+- The one hue is `--brand-accent`. A branding profile sets it (`"accent"` in `brand.json`).
+- Type is 13 px for the interface and 14 px for reading. Everything is in rem, so the
+  density setting scales it.
+- Something that is on or off is an `OnOff` in a settings row, a `Checkbox` in lists and
+  tables, and a tick (`MenuCheck`) in menus.
+- Ask with `askConfirm` / `askText` (`components/ui/ask.tsx`), not with the browser's
+  `confirm` and `prompt`.
+
+## What loads when
+
+The start bundle holds the chat only. Pages, dialogs and side panels are chunks of their
+own (`lazyNamed` in `lib/lazyNamed.ts`), as are the second language, formulas, code
+colours and the logo animation (`lib/lazyModule.ts`).
 
 ## Running it
 

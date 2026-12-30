@@ -26,6 +26,7 @@ docs/
 *.md
 # The license terms travel with every copy of the software, including the image.
 !LICENSE.md
+!THIRD_PARTY_NOTICES.md
 *.db
 *.sqlite
 *.sqlite3
