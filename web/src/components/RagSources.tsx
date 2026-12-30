@@ -4,7 +4,6 @@ import {
   DatabaseIcon,
   FileTextIcon,
   GlobeIcon,
-  ImageIcon,
   PlayCircleIcon,
   SparklesIcon,
   TextIcon,
@@ -137,12 +136,6 @@ function buildGroups(sources: RagSource[]): SourceGroup[] {
   });
 }
 
-function KindIcon({ kind, className }: { kind: Kind; className?: string }) {
-  if (kind === 'video') return <PlayCircleIcon className={className} />;
-  if (kind === 'image') return <ImageIcon className={className} />;
-  return <FileTextIcon className={className} />;
-}
-
 const DATA_ICONS: Record<string, typeof DatabaseIcon> = {
   sql: DatabaseIcon,
   knowledge: FileTextIcon,
@@ -177,10 +170,11 @@ function StackMark({ entry }: { entry: Entry }) {
   }
   const host = entry.type === 'data' ? dataHost(entry.s) : null;
   if (host) return <SiteAvatar site={host} className={cn(disc, 'text-[8px]')} />;
-  const Icon = entry.type === 'data' ? (DATA_ICONS[entry.s.kind] ?? SparklesIcon) : null;
+  if (entry.type === 'file') return <FileTypeIcon path={entry.g.label} className={cn(disc, 'rounded-sm bg-background')} />;
+  const Icon = entry.type === 'data' ? (DATA_ICONS[entry.s.kind] ?? SparklesIcon) : SparklesIcon;
   return (
     <span aria-hidden className={cn(disc, 'flex items-center justify-center bg-layer-3 text-icon')}>
-      {Icon ? <Icon className="size-2" /> : entry.type === 'file' ? <KindIcon kind={entry.g.kind} className="size-2" /> : null}
+      <Icon className="size-2.5" strokeWidth={1.4} />
     </span>
   );
 }

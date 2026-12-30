@@ -26,5 +26,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    // Fonts stay files: the page's CSP lets none in as a data: URL.
+    assetsInlineLimit: (path) => (/\.(woff2?|ttf|otf)$/.test(path) ? false : undefined),
   },
 });

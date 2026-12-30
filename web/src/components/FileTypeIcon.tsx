@@ -1,59 +1,64 @@
-import {
-  BsFiletypeAac, BsFiletypeAi, BsFiletypeBmp, BsFiletypeCs, BsFiletypeCss, BsFiletypeCsv,
-  BsFiletypeDoc, BsFiletypeDocx, BsFiletypeExe, BsFiletypeGif, BsFiletypeHeic, BsFiletypeHtml,
-  BsFiletypeJava, BsFiletypeJpg, BsFiletypeJs, BsFiletypeJson, BsFiletypeJsx, BsFiletypeMd,
-  BsFiletypeMdx, BsFiletypeMov, BsFiletypeMp3, BsFiletypeMp4, BsFiletypePdf, BsFiletypePhp,
-  BsFiletypePng, BsFiletypePpt, BsFiletypePptx, BsFiletypePy, BsFiletypeRb, BsFiletypeSass,
-  BsFiletypeScss, BsFiletypeSh, BsFiletypeSql, BsFiletypeSvg, BsFiletypeTiff, BsFiletypeTsx,
-  BsFiletypeTxt, BsFiletypeXls, BsFiletypeXlsx, BsFiletypeXml, BsFiletypeYml,
-} from 'react-icons/bs';
-import type { IconType } from 'react-icons';
-import { FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, ImageIcon } from '@/lib/icons';
+import { FILE_GLYPHS, type FileGlyphName } from '@/lib/fileIcons';
 import { fileExt, previewKind, type PreviewKind } from '@/lib/files';
+import { cn } from '@/lib/utils';
 
-/** Per-extension icons that have a real Bootstrap "Filetype" glyph (the type
- *  name is baked into the icon, so XLSX/DOCX/PY/… read at a glance). Aliases map
- *  to the closest available glyph. */
-const BY_EXT: Record<string, IconType> = {
-  pdf: BsFiletypePdf,
-  doc: BsFiletypeDoc, docx: BsFiletypeDocx,
-  xls: BsFiletypeXls, xlsx: BsFiletypeXlsx, xlsm: BsFiletypeXlsx,
-  ppt: BsFiletypePpt, pptx: BsFiletypePptx,
-  csv: BsFiletypeCsv, tsv: BsFiletypeCsv,
-  txt: BsFiletypeTxt, text: BsFiletypeTxt, log: BsFiletypeTxt,
-  md: BsFiletypeMd, markdown: BsFiletypeMd, mdx: BsFiletypeMdx,
-  json: BsFiletypeJson,
-  xml: BsFiletypeXml,
-  yml: BsFiletypeYml, yaml: BsFiletypeYml,
-  html: BsFiletypeHtml, htm: BsFiletypeHtml,
-  css: BsFiletypeCss, scss: BsFiletypeScss, sass: BsFiletypeSass,
-  js: BsFiletypeJs, mjs: BsFiletypeJs, cjs: BsFiletypeJs,
-  jsx: BsFiletypeJsx, ts: BsFiletypeTsx, tsx: BsFiletypeTsx,
-  py: BsFiletypePy,
-  java: BsFiletypeJava, cs: BsFiletypeCs,
-  php: BsFiletypePhp, rb: BsFiletypeRb,
-  sh: BsFiletypeSh, bash: BsFiletypeSh, zsh: BsFiletypeSh,
-  sql: BsFiletypeSql,
-  png: BsFiletypePng, jpg: BsFiletypeJpg, jpeg: BsFiletypeJpg, gif: BsFiletypeGif,
-  svg: BsFiletypeSvg, bmp: BsFiletypeBmp, tiff: BsFiletypeTiff, tif: BsFiletypeTiff,
-  heic: BsFiletypeHeic, ai: BsFiletypeAi,
-  mp3: BsFiletypeMp3, aac: BsFiletypeAac, wav: BsFiletypeAac,
-  mp4: BsFiletypeMp4, mov: BsFiletypeMov,
-  exe: BsFiletypeExe,
+/** Extensions by the icon they share. */
+const EXTENSIONS: Partial<Record<FileGlyphName, string>> = {
+  pdf: 'pdf',
+  word: 'doc docx docm dotx odt rtf',
+  table: 'xls xlsx xlsm xltx ods csv tsv parquet feather',
+  powerpoint: 'ppt pptx potx odp',
+  document: 'txt text',
+  log: 'log',
+  markdown: 'md markdown mdx',
+  json: 'json jsonl ndjson',
+  xml: 'xml xsd xsl',
+  yaml: 'yml yaml',
+  settings: 'ini toml cfg conf env properties',
+  html: 'html htm',
+  css: 'css',
+  sass: 'scss sass',
+  javascript: 'js mjs cjs',
+  react: 'jsx',
+  react_ts: 'tsx',
+  typescript: 'ts mts cts',
+  python: 'py pyw pyi',
+  jupyter: 'ipynb',
+  java: 'java',
+  csharp: 'cs',
+  php: 'php',
+  ruby: 'rb',
+  c: 'c h',
+  cpp: 'cpp cc cxx hpp',
+  go: 'go',
+  rust: 'rs',
+  r: 'r rmd',
+  console: 'sh bash zsh bat cmd',
+  powershell: 'ps1 psm1',
+  database: 'sql db sqlite sqlite3 duckdb',
+  svg: 'svg ai',
+  image: 'png jpg jpeg gif bmp tiff tif heic webp avif ico',
+  audio: 'mp3 aac wav ogg opus flac m4a',
+  video: 'mp4 mov webm mkv avi',
+  exe: 'exe msi dll',
+  zip: 'zip tar gz tgz 7z rar',
+  email: 'eml msg',
+};
+const BY_EXT = new Map(
+  Object.entries(EXTENSIONS).flatMap(([glyph, list]) => list.split(' ').map((ext) => [ext, glyph as FileGlyphName] as const)),
+);
+
+const BY_KIND: Partial<Record<PreviewKind, FileGlyphName>> = {
+  excel: 'table', csv: 'table', word: 'word', presentation: 'powerpoint', pdf: 'pdf', image: 'image', markdown: 'markdown', code: 'console',
 };
 
-/** Generic fallback when no extension-specific glyph exists. */
-function fallback(kind: PreviewKind): IconType {
-  if (kind === 'excel' || kind === 'csv') return FileSpreadsheetIcon;
-  if (kind === 'code') return FileCodeIcon;
-  if (kind === 'image') return ImageIcon;
-  if (kind === 'word' || kind === 'pdf' || kind === 'markdown' || kind === 'text') return FileTextIcon;
-  return FileIcon;
-}
-
-/** Resolve the best icon for a file: the extension-specific Bootstrap glyph if
- *  one exists, otherwise a generic icon for the preview kind. */
+/** The coloured icon of a file's type, by its extension or else by what the
+ *  preview makes of it. */
 export function FileTypeIcon({ path, mime, className }: { path: string; mime?: string; className?: string }) {
-  const Icon = BY_EXT[fileExt(path)] ?? fallback(previewKind(path, mime));
-  return <Icon className={className} />;
+  const { box, paths } = FILE_GLYPHS[BY_EXT.get(fileExt(path)) ?? BY_KIND[previewKind(path, mime)] ?? 'document'];
+  return (
+    <svg viewBox={box} width="16" height="16" aria-hidden="true" className={cn('file-glyph', className)}>
+      {paths.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}
+    </svg>
+  );
 }
