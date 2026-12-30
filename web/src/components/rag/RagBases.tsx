@@ -149,7 +149,7 @@ function AccessEditor({
           ) : regular.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t('rag.access.noUsers')}</p>
           ) : (
-            <div className="grid max-h-44 gap-1 overflow-y-auto sm:grid-cols-2">
+            <div className="grid grid-cols-1 max-h-44 gap-1 overflow-y-auto @lg:grid-cols-2">
               {regular.map((u) => (
                 <label key={u.username} className="flex items-center gap-2 text-sm">
                   <input
@@ -267,7 +267,7 @@ function BaseFormDialog({
               {t('rag.bases.descriptionHint')}
             </span>
           </label>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
             <label className="block space-y-1.5">
               <span className="text-sm font-semibold">{t('rag.bases.language')}</span>
               {/* Drives keyword-search stemming and stopwords, so it is a
@@ -377,7 +377,7 @@ function DeleteDialog({
 
 function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
   return (
-    <span title={title} className={cn('inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground', className)}>
+    <span title={title} className={cn('inline-flex max-w-full shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground', className)}>
       {children}
     </span>
   );
@@ -387,8 +387,10 @@ function Chip({ children, className, title }: { children: React.ReactNode; class
 function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400">
-      <AlertTriangleIcon className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 basis-56">{children}</span>
+      <span className="flex min-w-0 flex-1 basis-56 items-start gap-3">
+        <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+        <span className="min-w-0">{children}</span>
+      </span>
       {action}
     </div>
   );
@@ -514,8 +516,8 @@ function LegacySqlBanner({ count, minis }: { count: number; minis: RagBase[] }) 
                 options={targets.map((m) => ({ value: m.id, label: m.name }))}
               />
             )}
-            <Button size="sm" variant="outline" disabled={adopt.isPending} onClick={() => adopt.mutate()}>
-              {t('rag.mini.legacy.action', { name: targets.find((m) => m.id === target)?.name ?? '' })}
+            <Button size="sm" variant="outline" className="max-w-full" disabled={adopt.isPending} onClick={() => adopt.mutate()}>
+              <span className="min-w-0 truncate">{t('rag.mini.legacy.action', { name: targets.find((m) => m.id === target)?.name ?? '' })}</span>
             </Button>
           </div>
         )
@@ -556,8 +558,8 @@ function BaseRow({
   const description = base.description || (mini ? '' : t('rag.bases.noDescription'));
   return (
     <div className="border-t-[0.5px] border-border first:border-t-0">
-      <div className="flex items-center gap-3 py-3">
-        <button type="button" onClick={onOpen} className="group flex min-w-0 flex-1 items-start gap-3 text-left">
+      <div className="flex flex-wrap items-center gap-3 py-3">
+        <button type="button" onClick={onOpen} className="group flex min-w-0 flex-1 basis-52 items-start gap-3 text-left">
           <DatabaseIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -592,15 +594,15 @@ function BaseRow({
                   <MiniRagBinding base={base} />
                 </>
               )}
-              <span aria-hidden className="max-sm:hidden">·</span>
-              <code className="truncate font-mono text-2xs max-sm:hidden">{base.id}</code>
+              <span aria-hidden className="@max-lg:hidden">·</span>
+              <code className="truncate font-mono text-2xs @max-lg:hidden">{base.id}</code>
             </span>
           </span>
         </button>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {!mini && (
             <label className="mr-1 flex items-center gap-2" title={t('rag.bases.chatEnabled')}>
-              <span className="text-xs text-muted-foreground max-sm:hidden">
+              <span className="text-xs text-muted-foreground @max-lg:hidden">
                 {t('rag.bases.inChat', { defaultValue: 'In chat' })}
               </span>
               <OnOff

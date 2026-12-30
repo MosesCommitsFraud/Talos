@@ -69,3 +69,9 @@ export function useFmt() {
       new Date(t * 1000).toLocaleString(lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
   };
 }
+
+/* The columns of the live tables, shared with their loading state. */
+export const SERVER_HEADS = ['server', 'running', 'waiting', 'kv', 'genTps', 'promptTps', 'ttft', 'last15'];
+export const SERVER_COLS = '@3xl/table:grid-cols-[minmax(10rem,1.6fr)_4.5rem_4.5rem_4.5rem_5rem_5rem_4.5rem_6.5rem]';
+export const CALL_HEADS = ['user', 'model', 'phase', 'elapsed', 'ttft', 'speed'];
+export const CALL_COLS = '@xl/table:grid-cols-[minmax(6.5rem,1fr)_minmax(6.5rem,1fr)_5.5rem_4rem_4rem_4.5rem]';

@@ -84,9 +84,9 @@ export function ModelEffortPicker({
           className="group/model flex h-7 min-w-0 shrink items-center gap-1.5 rounded-md px-2 text-sm whitespace-nowrap text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-pressed data-[state=open]:text-foreground pointer-coarse:h-9"
         >
           <ModelIcon icon={currentIcon} className="size-4" />
-          <span className="min-w-0 max-w-32 truncate text-left md:max-w-56">{modelLabel}</span>
+          <span className="min-w-0 max-w-56 truncate text-left">{modelLabel}</span>
           {/* The effort reads as a qualifier of the model, not a second control. */}
-          <span className="shrink-0 text-faint">{effortLabel}</span>
+          <span className="max-w-32 shrink-0 truncate text-faint">{effortLabel}</span>
           <ChevronDownIcon className="size-4 shrink-0 text-icon-muted @max-xs/composer:hidden" />
         </button>
       </MenuTrigger>

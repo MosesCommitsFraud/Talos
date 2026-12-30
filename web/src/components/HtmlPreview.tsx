@@ -122,7 +122,7 @@ export function HtmlPreview({text, url, name}: {text: string; url: string; name:
   };
   const button = 'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed';
   return <div className="flex h-full min-h-[32rem] flex-col">
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-card px-2 py-1" aria-label={t('preview.htmlActions')}>
+    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 border-b bg-card px-2 py-1" aria-label={t('preview.htmlActions')}>
       <button type="button" aria-pressed={!source} onClick={() => setSource(false)} className={button}><EyeIcon className="size-3.5" />{t('preview.htmlRendered')}</button>
       <button type="button" aria-pressed={source} onClick={() => setSource(true)} className={button}><CodeIcon className="size-3.5" />{t('preview.htmlSource')}</button>
       <button type="button" aria-pressed={mode === 'desktop'} disabled={source} onClick={() => setMode(mode === 'desktop' ? 'panel' : 'desktop')} className={button}

@@ -17,6 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useRagConsole } from '@/state/ragConsole';
 import { useUi } from '@/state/ui';
+import { AdminTabs } from '../admin/AdminShell';
 import { Row, Section } from '../settings/parts';
 import { Segmented } from '../ui/segmented';
 import { Button } from '../ui/button';
@@ -133,7 +134,7 @@ function FeatureRow({
         </div>
       </div>
       {children && (
-        <div className="mt-3 grid gap-3 border-l-2 border-border/60 pl-4 @lg:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 border-l-2 border-border/60 pl-4 @lg:grid-cols-2">
           {children}
         </div>
       )}
@@ -162,7 +163,7 @@ function ServiceBlock({
         </div>
         {action}
       </div>
-      <div className="grid gap-3 @xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {children}
       </div>
     </div>
@@ -733,7 +734,7 @@ export function RagSettingsForm({
       </Section>
 
       <Section title={t('settings.rag.group.chunking')}>
-        <div className="grid gap-3 py-4 @lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 py-4 @lg:grid-cols-2">
           {field('chunk_max_chars', t('settings.rag.chunkMaxChars'), { type: 'number', hint: t('settings.rag.hint.chunkMaxChars'), def: 4000 })}
           {field('chunk_overlap_chars', t('settings.rag.chunkOverlapChars'), { type: 'number', hint: t('settings.rag.hint.chunkOverlapChars'), def: 200 })}
           {field('embedding_tokenizer', t('settings.rag.embeddingTokenizer'), { hint: t('settings.rag.hint.embeddingTokenizer') })}
@@ -743,7 +744,7 @@ export function RagSettingsForm({
 
       <Section title={t('settings.rag.group.enrichment')}>
         {toggle('contextual_retrieval_enabled', t('settings.rag.contextualEnabled'), t('settings.rag.note.contextual'), t('settings.rag.hint.contextualEnabled'))}
-        <div className="grid gap-3 border-t-[0.5px] border-border py-4 @lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 border-t-[0.5px] border-border py-4 @lg:grid-cols-2">
           {field('auto_keywords_n', t('settings.rag.autoKeywords'), { type: 'number', hint: t('settings.rag.hint.autoKeywords'), def: 0 })}
           {field('auto_questions_n', t('settings.rag.autoQuestions'), { type: 'number', hint: t('settings.rag.hint.autoQuestions'), def: 0 })}
         </div>
@@ -817,7 +818,7 @@ export function RagSettingsForm({
           header doesn't shift as soon as a field is touched. */}
       <Button size="sm" variant="ghost" disabled={!dirty || save.isPending} onClick={discard}>
         <RotateCcwIcon />
-        <span className="max-sm:hidden">{t('settings.rag.discard')}</span>
+        <span className="@max-lg:hidden">{t('settings.rag.discard')}</span>
       </Button>
       <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate(draft)}>
         {save.isPending ? t('common.saving') : t('common.save')}
@@ -912,8 +913,8 @@ export function RagSettingsForm({
       )}
 
       {tabs.length > 1 && (
-        <div className="-mx-1 -mb-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-          <Segmented<Tab>
+        <div className="-mb-2 pb-1">
+          <AdminTabs<Tab>
             label={t('rag.tab.settings')}
             value={shownTab}
             onChange={setTab}

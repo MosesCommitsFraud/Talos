@@ -23,6 +23,7 @@ import {
   type RunSummary,
 } from '@/api/modeltest';
 import { cn } from '@/lib/utils';
+import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
 import { askConfirm } from '../ui/ask';
 import { Markdown } from '../Markdown';
 import { StatusBadge, type TaskState } from '../TaskRow';
@@ -59,7 +60,7 @@ export function RunsTab({ onOpenSettings }: { onOpenSettings: () => void }) {
   const runs = data?.runs ?? [];
   const current = selected ?? runs[0]?.id ?? null;
   return (
-    <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-[280px_minmax(0,1fr)]">
       <div className="space-y-2">
         <Button size="sm" className="w-full" onClick={() => setStarting(true)} disabled={!!data?.active}>
           <PlusIcon className="size-4" /> {t('modelTest.runs.new')}
@@ -77,8 +78,8 @@ export function RunsTab({ onOpenSettings }: { onOpenSettings: () => void }) {
                 )}
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-strong">{r.label}</span>
-                  <StatusBadge state={badgeState(r.status)} className="ml-auto">
+                  <span className="min-w-0 truncate font-medium text-strong">{r.label}</span>
+                  <StatusBadge state={badgeState(r.status)} className="ml-auto shrink-0">
                     {t(`modelTest.status.${r.status}`)}
                   </StatusBadge>
                 </div>
@@ -144,8 +145,8 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-strong">
+        <div className="min-w-0 flex-1 basis-52">
+          <h2 className="text-lg font-semibold [overflow-wrap:anywhere] text-strong">
             {run.label} <span className="font-normal text-muted-foreground">· {run.model}</span>
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -263,46 +264,37 @@ function ResultsTable({ rows, onOpen }: { rows: ResultRow[]; onOpen: (id: number
   const num = (v: unknown, digits = 0) =>
     typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: digits }) : '–';
   return (
-    <div className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted">
-      <table className="w-full text-sm">
-        <thead className="bg-foreground/[0.03] text-left text-xs text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2">{t('modelTest.cols.question')}</th>
-            <th className="px-2 py-2">{t('modelTest.cols.run')}</th>
-            <th className="px-2 py-2">{t('modelTest.cols.status')}</th>
-            <th className="px-2 py-2 text-right">{t('modelTest.cols.time')}</th>
-            <th className="px-2 py-2 text-right">{t('modelTest.cols.tps')}</th>
-            <th className="px-2 py-2 text-right">{t('modelTest.cols.tools')}</th>
-            <th className="px-2 py-2">{t('modelTest.cols.solved')}</th>
-            <th className="px-2 py-2 text-right">{t('modelTest.cols.score')}</th>
-            <th className="px-3 py-2">{t('modelTest.cols.note')}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((r) => (
-            <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer align-top hover:bg-accent/50">
-              <td className="px-3 py-2 font-mono text-xs">{r.question_id}</td>
-              <td className="px-2 py-2">{r.run_no}</td>
-              <td className="px-2 py-2">
-                <StatusBadge state={badgeState(r.status)}>{t(`modelTest.status.${r.status}`)}</StatusBadge>
-              </td>
-              <td className="px-2 py-2 text-right tabular-nums">{num(r.metrics['Antwortzeit [s]'])}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{num(r.metrics['Tokens/s'])}</td>
-              <td className="px-2 py-2 text-right tabular-nums">
+    <div className="overflow-hidden rounded-lg bg-card shadow-hairline-muted">
+      <FigureTable
+        at="xl"
+        inset="px-4"
+        cols="@xl/table:grid-cols-[minmax(5.5rem,1fr)_2.5rem_5.5rem_3rem_3.5rem_3.5rem_4.5rem_2rem]"
+        heads={(['question', 'run', 'status', 'time', 'tps', 'tools', 'solved', 'score'] as const).map((k, i) => ({
+          label: t(`modelTest.cols.${k}`),
+          left: [0, 1, 2, 6].includes(i),
+        }))}
+      >
+        {rows.map((r) => {
+          const failed = r.metrics['Fehlerhafte Tool-Calls'];
+          const note = r.grade?.note || r.grade_error || r.notes.join(' · ');
+          return (
+            <FigureRow key={r.id} onClick={() => onOpen(r.id)}>
+              <FigureLead className="truncate font-mono">{r.question_id}</FigureLead>
+              <Figure col={1}>{r.run_no}</Figure>
+              <Figure col={2}><StatusBadge state={badgeState(r.status)}>{t(`modelTest.status.${r.status}`)}</StatusBadge></Figure>
+              <Figure col={3}>{num(r.metrics['Antwortzeit [s]'])}</Figure>
+              <Figure col={4}>{num(r.metrics['Tokens/s'])}</Figure>
+              <Figure col={5}>
                 {num(r.metrics['Tool-Calls'])}
-                {typeof r.metrics['Fehlerhafte Tool-Calls'] === 'number' && (r.metrics['Fehlerhafte Tool-Calls'] as number) > 0 && (
-                  <span className="text-destructive-foreground"> ({r.metrics['Fehlerhafte Tool-Calls']}✗)</span>
-                )}
-              </td>
-              <td className="px-2 py-2">{r.grade?.solved ?? '–'}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{r.grade?.score ?? '–'}</td>
-              <td className="max-w-[360px] px-3 py-2 text-xs text-muted-foreground">
-                <span className="line-clamp-2">{r.grade?.note || r.grade_error || r.notes.join(' · ')}</span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                {typeof failed === 'number' && failed > 0 && <span className="text-destructive-foreground"> ({failed}✗)</span>}
+              </Figure>
+              <Figure col={6}>{r.grade?.solved ?? '–'}</Figure>
+              <Figure col={7}>{r.grade?.score ?? '–'}</Figure>
+              {note && <span className="col-span-full line-clamp-2 text-muted-foreground">{note}</span>}
+            </FigureRow>
+          );
+        })}
+      </FigureTable>
     </div>
   );
 }
@@ -326,7 +318,7 @@ function ResultDialog({ runId, resultId, onClose }: { runId: string; resultId: n
             {r.grade && (
               <section>
                 <h4 className="mb-2 font-semibold text-strong">{t('modelTest.result.grade')}</h4>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 @lg:grid-cols-3">
                   {GRADE_KEYS.filter((k) => k !== 'note').map((k) => (
                     <div key={k} className="flex justify-between gap-2 border-b border-dashed py-0.5">
                       <dt className="text-muted-foreground">{t(`modelTest.grade.${k}`)}</dt>

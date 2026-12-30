@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { CHARTS } from './metrics';
+import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
+import { CALL_COLS, CALL_HEADS, SERVER_COLS, SERVER_HEADS } from './shared';
 
 /* Loading placeholders shaped like the monitoring tabs themselves: the real
    labels, column heads and chart titles are there at once, and only the values
@@ -42,7 +44,7 @@ export function ChartSkeleton({ height = 170 }: { height?: number }) {
 function ChartGrid() {
   const { t } = useTranslation();
   return (
-    <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-8 gap-y-6 @2xl:grid-cols-2">
       {CHARTS.map((def) => (
         <section key={def.id} className="min-w-0">
           <div className="mb-1 flex min-h-7 items-center">
@@ -64,41 +66,31 @@ function SectionHead({ title }: { title: string }) {
 }
 
 /** Rows of a table under real column heads. */
-function Rows({ heads, rows, cols, tall }: { heads: string[]; rows: number; cols: string; tall?: boolean }) {
+function Rows({ heads, rows, at, cols, left = 1, tall }: {
+  heads: string[]; rows: number; at: 'xl' | '3xl'; cols: string; left?: number; tall?: boolean;
+}) {
   return (
-    <div className="overflow-x-auto text-xs">
-      <div className="min-w-[560px]">
-        <div className={cn('grid items-end gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground', cols)}>
-          {heads.map((h, i) => (
-            <span key={h} className={cn(i > 0 && 'text-right')}>
-              {h}
-            </span>
+    <FigureTable at={at} cols={cols} heads={heads.map((label, i) => ({ label, left: i < left }))}>
+      {Array.from({ length: rows }, (_, r) => (
+        <FigureRow key={r}>
+          <FigureLead className="flex flex-col gap-1.5">
+            <Bar className={w(r)} />
+            {tall && <Bar className="h-2 w-1/3" />}
+          </FigureLead>
+          {heads.slice(1).map((h, i) => (
+            <Figure key={h} col={i + 1}><Bar className={cn('inline-block', i % 2 ? 'w-10' : 'w-8')} /></Figure>
           ))}
-        </div>
-        {Array.from({ length: rows }, (_, r) => (
-          <div key={r} className={cn('grid items-center gap-x-3 border-b border-border', tall ? 'py-2' : 'py-1.5', cols)}>
-            {heads.map((h, i) =>
-              i === 0 ? (
-                <span key={h} className="flex flex-col gap-1.5">
-                  <Bar className={w(r)} />
-                  {tall && <Bar className="h-2 w-1/3" />}
-                </span>
-              ) : (
-                <Bar key={h} className={cn('ml-auto', i % 2 ? 'w-8' : 'w-10')} />
-              ),
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
+        </FigureRow>
+      ))}
+    </FigureTable>
   );
 }
 
 export function LiveSkeleton() {
   const { t } = useTranslation();
   const stats = ['statRunning', 'statWaiting', 'statGen', 'statPrompt', 'statCalls', 'statUsers', 'statServers', 'statReq'];
-  const serverHeads = ['server', 'running', 'waiting', 'kv', 'genTps', 'promptTps', 'ttft', 'last15'].map((k) => t(`monitoring.live.${k}`));
-  const callHeads = ['user', 'model', 'phase', 'elapsed', 'ttft', 'speed'].map((k) => t(`monitoring.live.${k}`));
+  const serverHeads = SERVER_HEADS.map((k) => t(`monitoring.live.${k}`));
+  const callHeads = CALL_HEADS.map((k) => t(`monitoring.live.${k}`));
   return (
     <div role="status" aria-label={t('monitoring.transport.connecting')} className="flex flex-col gap-8">
       <div className="@container/stats overflow-hidden rounded-lg bg-card shadow-hairline-muted">
@@ -117,14 +109,14 @@ export function LiveSkeleton() {
 
       <section>
         <SectionHead title={t('monitoring.live.servers')} />
-        <Rows heads={serverHeads} rows={2} tall cols="grid-cols-[minmax(10rem,1.6fr)_4.5rem_4.5rem_4.5rem_5rem_5rem_4.5rem_6.5rem]" />
+        <Rows heads={serverHeads} rows={2} tall at="3xl" cols={SERVER_COLS} />
       </section>
 
       <ChartGrid />
 
       <section>
         <SectionHead title={t('monitoring.live.calls')} />
-        <Rows heads={callHeads} rows={2} cols="grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_6rem_5rem_5rem_5rem]" />
+        <Rows heads={callHeads} rows={2} at="xl" left={3} cols={CALL_COLS} />
       </section>
     </div>
   );

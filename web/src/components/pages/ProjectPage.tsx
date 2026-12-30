@@ -810,7 +810,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
           {project && <ProjectMenu project={project} onEdit={() => setEditing(true)} onGone={gone} />}
         </div>
 
-        <div className="mt-6 grid gap-x-12 gap-y-8 @3xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="mt-6 grid grid-cols-1 gap-x-12 gap-y-8 @3xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0">
             <div className="-mx-4">
               <Composer />

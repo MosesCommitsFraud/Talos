@@ -49,7 +49,7 @@ export function UiDraftView({ draft, widget }: { draft: UiDraft; widget?: Widget
       {!finalReady && (
         <div aria-busy="true" className="rounded-xl bg-(--chat-card) p-2.5">
           <div className="mb-1 flex h-[18px] items-center gap-1">
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-faint">{ui.title}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-[12.5px] font-medium text-faint">{ui.title}</span>
             <span className="shimmer-text text-2xs text-muted-foreground">{t('interactive.building')}</span>
           </div>
           <UiFrame ui={ui} preview />

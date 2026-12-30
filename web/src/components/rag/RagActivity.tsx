@@ -185,7 +185,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
         <div className="text-xs text-muted-foreground">{t('rag.dropHintShort', { defaultValue: 'or click to choose' })}</div>
         {/* Name the target base explicitly — dropping into the wrong index is
             expensive to undo (re-ingest). */}
-        {targetName && <div className="text-xs font-medium text-foreground/70">{t('rag.dropTarget', { name: targetName })}</div>}
+        {targetName && <div className="max-w-full text-xs font-medium [overflow-wrap:anywhere] text-foreground/70">{t('rag.dropTarget', { name: targetName })}</div>}
         <input ref={fileInput} type="file" multiple hidden
           onChange={(e) => { if (e.target.files?.length) upload.mutate(Array.from(e.target.files)); e.target.value = ''; }} />
       </div>
@@ -237,9 +237,9 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
               const total = j.total_count ?? 0;
               return (
                 <div key={j.id} className="border-t-[0.5px] border-border py-2 text-xs first:border-t-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-baseline gap-2">
                     <span className="shrink-0 font-medium">{t(`settings.rag.status.${j.status}`, j.status)}</span>
-                    <span className={cn('min-w-0 flex-1 truncate', j.status === 'failed' ? 'text-destructive-foreground' : 'text-muted-foreground')} title={j.message}>
+                    <span className={cn('line-clamp-3 min-w-0 flex-1', j.status === 'failed' ? 'text-destructive-foreground' : 'text-muted-foreground')} title={j.message}>
                       {name}
                     </span>
                     <button

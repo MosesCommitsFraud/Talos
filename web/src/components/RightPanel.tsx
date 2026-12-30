@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DownloadIcon, Maximize2Icon, Minimize2Icon, PanelRightIcon, XIcon } from '@/lib/icons';
 import { downloadPreviewFile } from '@/api/client';
@@ -15,6 +15,8 @@ import { useUi, type DockTab } from '@/state/ui';
 import { useAuth } from './auth/AuthGate';
 import { FileTypeIcon } from './FileTypeIcon';
 import { Button } from './ui/button';
+import { FitTabs } from './ui/fit-tabs';
+import { MenuItem, MenuSeparator } from './ui/menu';
 import { Tooltip } from './ui/misc';
 
 const ContextPane = lazyNamed(() => import('./ContextPane'), 'ContextPane');
@@ -79,6 +81,24 @@ function Tab({ selected, onSelect, label, icon, count, onClose, closeLabel }: {
   );
 }
 
+/** The chat and the card side by side need at least this much. */
+const ROOM_FOR_BOTH = 700;
+
+/** Whether the row the card stands in is too short to share it with the chat. */
+function useTightRow(card: React.RefObject<HTMLElement | null>, shown: boolean): boolean {
+  const [tight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    const row = card.current?.parentElement;
+    if (!row) return;
+    const measure = () => setTight(row.clientWidth < ROOM_FOR_BOTH);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(row);
+    return () => watch.disconnect();
+  }, [card, shown]);
+  return tight;
+}
+
 /** The card right of the chat: the open file, the chat's files, its background
  *  tasks, for admins its metrics, and what fills the context window. One of
  *  them at a time, picked in the card's head. Its left edge resizes it; spread
@@ -115,6 +135,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
     dock === 'preview' ? (preview ? 'preview' : null)
     : previewOnly || !sessionId || (dock === 'metrics' && !isAdmin) ? null
     : dock;
+  const tight = useTightRow(card, !!tab);
   const fullscreen = tab === 'preview' && wantsFullscreen;
 
   // Escape steps out of full screen (before anything closes the panel).
@@ -128,8 +149,18 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
   }, [fullscreen, setFullscreen]);
 
   if (!tab) return null;
+  const entries: Array<{ value: DockTab; label: string }> = [
+    ...(preview ? [{ value: 'preview' as const, label: displayName(preview.name) }] : []),
+    ...(previewOnly ? [] : [
+      { value: 'files' as const, label: t('dock.files') },
+      ...(tasks.length > 0 || tab === 'tasks' ? [{ value: 'tasks' as const, label: t('dock.tasks') }] : []),
+      { value: 'context' as const, label: t('dock.context') },
+      ...(isAdmin ? [{ value: 'metrics' as const, label: t('dock.metrics') }] : []),
+    ]),
+  ];
   // Where there is no room beside the chat, the card lies over it.
-  const over = narrow || fullscreen;
+  const covers = narrow || tight;
+  const over = covers || fullscreen;
   return (
     <aside
       ref={card}
@@ -148,7 +179,8 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
         />
       )}
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-muted ps-2.5 pe-2">
-        <div role="tablist" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        <FitTabs<DockTab> className="flex-1" label={t('dock.label')} value={tab} onChange={setDock} extra={preview && <><MenuSeparator /><MenuItem onSelect={closePreview}>{t('preview.close')}</MenuItem></>} options={entries}>
+        <div role="tablist" className="flex items-center gap-1">
           {preview && (
             <Tab
               selected={tab === 'preview'}
@@ -170,6 +202,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
             </>
           )}
         </div>
+        </FitTabs>
         {tab === 'preview' && preview && (
           <>
             {!preview.streaming && (
@@ -179,7 +212,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
                 </Button>
               </Tooltip>
             )}
-            {!narrow && (
+            {!covers && (
               <Tooltip label={t(fullscreen ? 'preview.exitFullscreen' : 'preview.fullscreen')}>
                 <Button
                   size="icon"
@@ -196,7 +229,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
         )}
         <Tooltip label={t('dock.close')}>
           <Button size="icon" variant="ghost-muted" aria-label={t('dock.close')} onClick={() => setDock(null)}>
-            {narrow ? <XIcon /> : <PanelRightIcon />}
+            {covers ? <XIcon /> : <PanelRightIcon />}
           </Button>
         </Tooltip>
       </div>

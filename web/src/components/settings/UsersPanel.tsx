@@ -263,7 +263,7 @@ function UserRow({ user, currentUser, adminCount, onChanged }: {
             {user.display_name ? user.username : t('settings.users.manageHint')}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button variant="ghost" size="sm" onClick={rename}>{t('settings.users.rename')}</Button>
           <Button variant="ghost" size="sm" onClick={resetPassword}>{t('settings.users.resetPassword')}</Button>
           {user.is_admin

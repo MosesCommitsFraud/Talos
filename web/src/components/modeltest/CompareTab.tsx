@@ -59,7 +59,7 @@ export function CompareTab() {
       </div>
 
       {runs.length > 0 && (
-        <div className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted">
+        <div className="scroll-x rounded-lg bg-card shadow-hairline-muted">
           <table className="w-full text-sm">
             <thead className="bg-foreground/[0.03] text-left text-xs text-muted-foreground">
               <tr>
@@ -98,7 +98,7 @@ export function CompareTab() {
       {questions.length > 0 && (
         <section>
           <h3 className="mb-2 text-sm font-semibold text-strong">{t('modelTest.compare.perQuestion')}</h3>
-          <div className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted">
+          <div className="scroll-x rounded-lg bg-card shadow-hairline-muted">
             <table className="w-full text-sm">
               <thead className="bg-foreground/[0.03] text-left text-xs text-muted-foreground">
                 <tr>

@@ -111,7 +111,7 @@ function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
         {seen && <CardFoot className="-mx-4 -mb-4 mt-4">{seen}</CardFoot>}
       </Section>
 
-      <div className="grid items-start gap-x-6 gap-y-8 @3xl/settings:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 @3xl/settings:grid-cols-2">
         <Section title={t('users.section.tools')}>
           <RankedRows
             empty={t('users.empty.tools')}

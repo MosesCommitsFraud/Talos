@@ -113,8 +113,8 @@ export function AssistantsPanel() {
         {!editing && (
           <div>
             {(assistants ?? []).map((a) => (
-              <div key={a.id} className="flex items-center justify-between gap-2 border-t-[0.5px] border-border py-2.5 first:border-t-0">
-                <div className="min-w-0">
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-border py-2.5 first:border-t-0">
+                <div className="min-w-0 flex-1 basis-44">
                   <div className="flex items-center gap-2 truncate text-sm">
                     {a.name}
                     <code className="rounded bg-muted px-1 text-2xs text-muted-foreground">{a.slug}</code>
@@ -141,7 +141,7 @@ export function AssistantsPanel() {
       </Section>
 
       <Section title={t('settings.assistants.usageTitle')} padded>
-        <pre className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted p-3 text-2xs leading-relaxed">{`curl ${origin}/v1/chat/completions \\
+        <pre className="rounded-lg whitespace-pre-wrap [overflow-wrap:anywhere] bg-card shadow-hairline-muted p-3 text-2xs leading-relaxed">{`curl ${origin}/v1/chat/completions \\
   -H "Authorization: Bearer ody_..." \\
   -H "Content-Type: application/json" \\
   -d '{"model": "<slug>", "messages": [{"role":"user","content":"hi"}]}'`}</pre>

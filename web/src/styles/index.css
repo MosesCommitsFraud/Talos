@@ -95,6 +95,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans font-normal antialiased;
+    /* A word longer than its line breaks instead of running out of its box. */
+    overflow-wrap: break-word;
     /* The interface is not a document: labels, rows and buttons do not
        highlight when the pointer drags across them. What a person writes or
        reads stays selectable, see below. */
@@ -178,6 +180,16 @@
   /* What scrolls dissolves at both ends instead of being cut off. */
   .scroll-fade {
     mask-image: linear-gradient(to bottom, transparent, black 8px, black calc(100% - 20px), transparent);
+  }
+  /* What is wider than its place scrolls sideways, and fades on the side where
+     there is more to see. */
+  .scroll-x { overflow-x: auto; scrollbar-width: thin; }
+  @supports (animation-timeline: scroll()) {
+    .scroll-x {
+      mask-image: linear-gradient(to right, transparent, black var(--more-left), black calc(100% - var(--more-right)), transparent);
+      animation: more-to-see linear both;
+      animation-timeline: scroll(self inline);
+    }
   }
   /* The small lettered tile standing for an account. */
   .keycap {
@@ -725,3 +737,11 @@
 .hljs-tag .hljs-attr { color: var(--syntax-attribute); }
 .hljs-addition { color: var(--success); }
 .hljs-deletion { color: var(--destructive); }
+
+@property --more-left { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --more-right { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes more-to-see {
+  from { --more-left: 0px; --more-right: 28px; }
+  10%, 90% { --more-left: 28px; --more-right: 28px; }
+  to { --more-left: 28px; --more-right: 0px; }
+}

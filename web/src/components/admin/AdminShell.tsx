@@ -1,9 +1,10 @@
 import { ArrowLeftIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { FitTabs } from '../ui/fit-tabs';
 import { Segmented } from '../ui/segmented';
 
 /** Tabs under a page title, for the parts of one page: the app's segmented
- *  control, scrolling sideways when the window is too narrow for all of it. */
+ *  control, or a menu with the same entries where they do not all fit. */
 export function AdminTabs<T extends string>({
   value,
   onChange,
@@ -12,13 +13,13 @@ export function AdminTabs<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: Array<{ value: T; label: string }>;
+  options: Array<{ value: T; label: React.ReactNode }>;
   label: string;
 }) {
   return (
-    <div className="-mx-1 overflow-x-auto px-1 py-px [scrollbar-width:none]">
+    <FitTabs<T> label={label} value={value} onChange={onChange} options={options}>
       <Segmented<T> label={label} value={value} onChange={onChange} options={options} />
-    </div>
+    </FitTabs>
   );
 }
 
@@ -48,7 +49,7 @@ export function AdminPage({
   children: React.ReactNode;
 }) {
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="@container/page flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className={cn(PAGE_COLUMN, 'shrink-0 pt-12 pb-4 max-[860px]:pt-5')}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
@@ -68,7 +69,7 @@ export function AdminPage({
             </h1>
             {description && <p className="mt-1 text-sm leading-5 text-muted-foreground">{description}</p>}
           </div>
-          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
         </div>
         {tabs && <div className="pt-4">{tabs}</div>}
       </header>

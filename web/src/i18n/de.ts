@@ -2012,6 +2012,7 @@ const de: typeof en = {
         '"{{name}}" löschen? Die indexierten Dokumente und Vektoren werden endgültig verworfen. Das lässt sich nicht rückgängig machen.',
     },
     explorer: {
+      backToFiles: 'Zurück zur Dateiliste',
       open: 'Explorer',
       title: 'Explorer für indexierte Dateien',
       files: 'Dateien ({{n}})',

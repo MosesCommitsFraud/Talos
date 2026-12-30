@@ -258,9 +258,9 @@ function EndpointCard({
 
   return (
     <div className={cn('rounded-lg bg-card shadow-hairline-muted', !e.is_enabled && 'opacity-70')}>
-      <div className="flex items-start gap-3 px-4 py-3">
+      <div className="flex flex-wrap items-start gap-3 px-4 py-3">
         <StatusDot status={status} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-44 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-medium text-strong">{e.name}</span>
             {server && <Chip>{server}</Chip>}
@@ -277,7 +277,7 @@ function EndpointCard({
         <div className="flex shrink-0 items-center gap-1">
           <Button size="sm" variant="ghost" disabled={!e.is_enabled || checking} onClick={onCheck}>
             <RefreshCwIcon className={cn(checking && 'animate-spin')} />
-            <span className="max-sm:hidden">{t('settings.models.page.check')}</span>
+            <span className="@max-lg:hidden">{t('settings.models.page.check')}</span>
           </Button>
           <OnOff
             checked={!!e.is_enabled}
@@ -314,7 +314,7 @@ function EndpointCard({
                   )}
                 </div>
                 <Input
-                  className="h-7 w-full text-sm sm:w-52"
+                  className="h-7 w-full text-sm @lg:w-52"
                   aria-label={t('settings.models.page.displayName')}
                   placeholder={t('settings.models.page.displayName')}
                   title={t('settings.models.page.displayNameHint')}

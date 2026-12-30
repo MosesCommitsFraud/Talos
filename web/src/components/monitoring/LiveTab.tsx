@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRightIcon } from '@/lib/icons';
 import type { Call, Live, Point, Server } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
+import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
 import { Segmented } from '../ui/segmented';
 import { Badge, Empty, Section, StatGrid } from '../users/parts';
 import { ChartBoard, type DataFn } from './ChartBoard';
 import { Sparkline } from './LineChart';
-import { ROLE_ORDER, hostOf, serverColor, serverName, useFmt } from './shared';
+import { CALL_COLS, CALL_HEADS, ROLE_ORDER, SERVER_COLS, SERVER_HEADS, hostOf, serverColor, serverName, useFmt } from './shared';
 
 
 function num(v: unknown): number | null {
@@ -56,36 +57,20 @@ function ServerTable({ servers }: { servers: Server[] }) {
   const { t } = useTranslation();
   const f = useFmt();
   const [open, setOpen] = useState<string | null>(null);
-  const cols = 'grid-cols-[minmax(10rem,1.6fr)_4.5rem_4.5rem_4.5rem_5rem_5rem_4.5rem_6.5rem]';
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[760px] text-xs">
-        <div className={cn('grid items-end gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground', cols)}>
-          <span>{t('monitoring.live.server')}</span>
-          <span className="text-right">{t('monitoring.live.running')}</span>
-          <span className="text-right">{t('monitoring.live.waiting')}</span>
-          <span className="text-right">{t('monitoring.live.kv')}</span>
-          <span className="text-right">{t('monitoring.live.genTps')}</span>
-          <span className="text-right">{t('monitoring.live.promptTps')}</span>
-          <span className="text-right">{t('monitoring.live.ttft')}</span>
-          <span className="text-right">{t('monitoring.live.last15')}</span>
-        </div>
+    <FigureTable
+      at="3xl"
+      cols={SERVER_COLS}
+      heads={SERVER_HEADS.map((k, i) => ({ label: t(`monitoring.live.${k}`), left: i === 0 }))}
+    >
         {servers.map((s, i) => {
           const now = s.now;
           const isOpen = open === s.id;
           const ok = s.status === 'ok';
           return (
             <Fragment key={s.id}>
-              <button
-                type="button"
-                onClick={() => setOpen(isOpen ? null : s.id)}
-                className={cn(
-                  'grid w-full cursor-pointer items-center gap-x-3 border-b border-border py-1.5 text-left hover:bg-accent/40',
-                  cols,
-                )}
-                aria-expanded={isOpen}
-              >
-                <span className="flex min-w-0 items-center gap-2">
+              <FigureRow onClick={() => setOpen(isOpen ? null : s.id)} open={isOpen}>
+                <FigureLead className="flex items-center gap-2">
                   <ChevronRightIcon className={cn('size-3 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')} />
                   <span className="size-2.5 shrink-0 rounded-sm" style={{ background: serverColor(i) }} />
                   <span className="min-w-0">
@@ -99,43 +84,34 @@ function ServerTable({ servers }: { servers: Server[] }) {
                       <Roles server={s} />
                     </span>
                   </span>
-                </span>
+                </FigureLead>
                 {ok ? (
                   <>
-                    <span className={cn('text-right tabular-nums', (now?.running ?? 0) > 0 && 'font-semibold text-foreground')}>
-                      {f.int(now?.running)}
-                    </span>
-                    <span className={cn('text-right tabular-nums', (now?.waiting ?? 0) > 0 && 'font-semibold text-warning')}>
-                      {f.int(now?.waiting)}
-                    </span>
-                    <span className={cn('text-right tabular-nums', (now?.kv_usage ?? 0) > 0.85 && 'font-semibold text-warning')}>
-                      {f.pct(now?.kv_usage)}
-                    </span>
-                    <span className="text-right tabular-nums">{f.tps(now?.gen_tps)}</span>
-                    <span className="text-right tabular-nums">{f.tps(now?.prompt_tps)}</span>
-                    <span className="text-right tabular-nums" title={t('monitoring.live.ttftHint')}>
-                      {f.secs(now?.ttft_p95 as number | null | undefined)}
-                    </span>
-                    <span className="flex justify-end">
+                    <Figure col={1} className={cn((now?.running ?? 0) > 0 && 'font-semibold text-foreground')}>{f.int(now?.running)}</Figure>
+                    <Figure col={2} className={cn((now?.waiting ?? 0) > 0 && 'font-semibold text-warning')}>{f.int(now?.waiting)}</Figure>
+                    <Figure col={3} className={cn((now?.kv_usage ?? 0) > 0.85 && 'font-semibold text-warning')}>{f.pct(now?.kv_usage)}</Figure>
+                    <Figure col={4}>{f.tps(now?.gen_tps)}</Figure>
+                    <Figure col={5}>{f.tps(now?.prompt_tps)}</Figure>
+                    <Figure col={6} title={t('monitoring.live.ttftHint')}>{f.secs(now?.ttft_p95 as number | null | undefined)}</Figure>
+                    <Figure col={7} className="[&_svg]:ml-auto [&_svg]:block [&_svg]:max-w-full @max-3xl/table:[&_svg]:ml-0">
                       <Sparkline
                         values={s.points.slice(-120).map((p) => (p.up ? (p.gen_tps ?? null) : null))}
                         color={serverColor(i)}
                       />
-                    </span>
+                    </Figure>
                   </>
                 ) : (
-                  <span className="col-span-7 truncate text-right text-muted-foreground" title={s.error ?? undefined}>
+                  <span className="col-span-full break-words text-muted-foreground @3xl/table:col-span-7 @3xl/table:truncate @3xl/table:text-right" title={s.error ?? undefined}>
                     {t(`monitoring.status.${s.status}`)}
                     {s.error ? ` · ${s.error}` : ''}
                   </span>
                 )}
-              </button>
+              </FigureRow>
               {isOpen && <ServerDetails server={s} />}
             </Fragment>
           );
         })}
-      </div>
-    </div>
+    </FigureTable>
   );
 }
 
@@ -167,10 +143,10 @@ function ServerDetails({ server: s }: { server: Server }) {
     rows.push([t('monitoring.details.specAccept'), `${f.pct(now?.spec_accept)} · ${t('monitoring.details.sinceStart')} ${f.pct(tot.spec_accept)}`]);
   }
   return (
-    <dl className="grid grid-cols-[12rem_1fr] gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-7 py-2 text-xs">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 border-b-[0.5px] border-border bg-muted/30 px-4 py-3 text-xs @lg/table:grid-cols-[12rem_minmax(0,1fr)] @lg/table:px-7">
       {rows.map(([k, v]) => (
         <Fragment key={k}>
-          <dt className="text-muted-foreground">{k}</dt>
+          <dt className="text-muted-foreground @max-lg/table:mt-1">{k}</dt>
           <dd className="min-w-0 break-words tabular-nums">{v}</dd>
         </Fragment>
       ))}
@@ -182,42 +158,33 @@ function CallsTable({ calls, now }: { calls: Call[]; now: number }) {
   const { t } = useTranslation();
   const f = useFmt();
   if (!calls.length) return <Empty>{t('monitoring.live.noCalls')}</Empty>;
-  const cols = 'grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_6rem_5rem_5rem_5rem]';
   return (
-    <div className="overflow-x-auto text-xs">
-      <div className="min-w-[560px]">
-        <div className={cn('grid gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground', cols)}>
-          <span>{t('monitoring.live.user')}</span>
-          <span>{t('monitoring.live.model')}</span>
-          <span>{t('monitoring.live.phase')}</span>
-          <span className="text-right">{t('monitoring.live.elapsed')}</span>
-          <span className="text-right">{t('monitoring.live.ttft')}</span>
-          <span className="text-right">{t('monitoring.live.speed')}</span>
-        </div>
-        {calls.map((c) => (
-          <div key={c.id} className={cn('grid items-center gap-x-3 border-b border-border py-1.5', cols)}>
-            <span className="truncate">
-              {c.anonymous ? (
-                <span className="text-muted-foreground italic">{t('monitoring.live.incognito')}</span>
-              ) : (
-                c.owner ?? <span className="text-muted-foreground">{t('monitoring.live.system')}</span>
-              )}
-            </span>
-            <span className="truncate" title={c.endpoint}>
-              {c.model}
-            </span>
-            <span>
-              <Badge tone={c.phase === 'generating' ? 'primary' : 'muted'}>{t(`monitoring.live.phases.${c.phase}`)}</Badge>
-            </span>
-            <span className="text-right tabular-nums">{f.secs(Math.max(c.elapsed, now - c.started))}</span>
-            <span className="text-right tabular-nums">{f.secs(c.ttft)}</span>
-            <span className="text-right tabular-nums" title={t('monitoring.live.speedHint')}>
-              {c.chars_per_s == null ? '–' : t('monitoring.live.charsPerSec', { v: f.tps(c.chars_per_s) })}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <FigureTable
+      at="xl"
+      cols={CALL_COLS}
+      heads={CALL_HEADS.map((k, i) => ({ label: t(`monitoring.live.${k}`), left: i < 3 }))}
+    >
+      {calls.map((c) => (
+        <FigureRow key={c.id}>
+          <Figure col={0} className="truncate">
+            {c.anonymous ? (
+              <span className="text-muted-foreground italic">{t('monitoring.live.incognito')}</span>
+            ) : (
+              c.owner ?? <span className="text-muted-foreground">{t('monitoring.live.system')}</span>
+            )}
+          </Figure>
+          <Figure col={1} className="truncate" title={c.endpoint}>{c.model}</Figure>
+          <Figure col={2}>
+            <Badge tone={c.phase === 'generating' ? 'primary' : 'muted'}>{t(`monitoring.live.phases.${c.phase}`)}</Badge>
+          </Figure>
+          <Figure col={3}>{f.secs(Math.max(c.elapsed, now - c.started))}</Figure>
+          <Figure col={4}>{f.secs(c.ttft)}</Figure>
+          <Figure col={5} title={t('monitoring.live.speedHint')}>
+            {c.chars_per_s == null ? '–' : t('monitoring.live.charsPerSec', { v: f.tps(c.chars_per_s) })}
+          </Figure>
+        </FigureRow>
+      ))}
+    </FigureTable>
   );
 }
 
@@ -227,7 +194,7 @@ function UsersTable({ live }: { live: Live }) {
   if (!live.users.length) return <Empty>{t('monitoring.live.noUsers')}</Empty>;
   const max = Math.max(1, ...live.users.map((u) => u.running + u.finished));
   return (
-    <div className="grid grid-cols-[minmax(0,auto)_minmax(3rem,1fr)_auto_auto] items-center gap-x-3 text-xs">
+    <div className="grid grid-cols-[minmax(6.5rem,auto)_minmax(1rem,1fr)_auto_auto] items-center gap-x-3 text-xs">
       {live.users.map((u) => (
         <div key={u.user} className="col-span-4 grid h-7 grid-cols-subgrid items-center">
           <span className="max-w-48 truncate" title={u.models.join(', ')}>

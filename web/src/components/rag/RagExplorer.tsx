@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BracesIcon, DownloadIcon, FileDownIcon, FileTextIcon, PencilIcon, RotateCcwIcon, SearchIcon, Trash2Icon } from '@/lib/icons';
+import { ArrowLeftIcon, BracesIcon, DownloadIcon, FileDownIcon, FileTextIcon, PencilIcon, RotateCcwIcon, SearchIcon, Trash2Icon } from '@/lib/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -73,7 +73,7 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
         highlight && 'border-primary/60 ring-1 ring-primary/40',
       )}
     >
-      <div className="flex items-center gap-2 border-b px-3 py-1.5 text-2xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5 text-2xs text-muted-foreground">
         <span className="font-mono tabular-nums">#{chunk.seq}</span>
         {badges.map((b) => (
           <span key={b} className="rounded bg-muted px-1.5 py-0.5 font-mono">{b}</span>
@@ -237,7 +237,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
       >
         <div className="flex h-full min-h-0">
           {/* File list */}
-          <div className="flex w-80 shrink-0 flex-col border-r">
+          <div className={cn('flex w-full shrink-0 flex-col @2xl:w-72 @2xl:border-r @4xl:w-80', selected && '@max-2xl:hidden')}>
             <div className="border-b px-3 py-2 text-2xs font-semibold tracking-[0.08em] text-foreground/50 uppercase">
               {t('rag.explorer.files', { n: q ? filtered.length : docList.length })}
             </div>
@@ -318,7 +318,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
           </div>
 
           {/* Chunk inspector */}
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className={cn('flex min-w-0 flex-1 flex-col', !selected && '@max-2xl:hidden')}>
             {!selected ? (
               <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-muted-foreground">
                 {t('rag.explorer.pickFile')}
@@ -326,6 +326,9 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
             ) : (
               <>
                 <div className="flex items-center gap-2 border-b px-4 py-2">
+                  <Button size="icon-sm" variant="ghost-muted" className="-ms-1.5 @2xl:hidden" aria-label={t('rag.explorer.backToFiles')} title={t('rag.explorer.backToFiles')} onClick={() => { setSelected(null); setHighlighted(null); }}>
+                    <ArrowLeftIcon />
+                  </Button>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium" title={selected}>{selectedDoc?.filename ?? selected}</span>
                   <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                     {t('settings.rag.chunksN', { n: chunks.data?.chunks?.length ?? selectedDoc?.chunks ?? 0 })}

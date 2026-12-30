@@ -464,7 +464,7 @@ export function TurnSources({
                   </button>
                 )}
               </div>
-              <div className="grid gap-1.5 @xl/chat:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5 @xl/chat:grid-cols-2">
                 {shown.map(({ g, s, index }) => (
                   <ChunkCard key={`${g.key}:${index}`} group={g} s={s} index={index} />
                 ))}

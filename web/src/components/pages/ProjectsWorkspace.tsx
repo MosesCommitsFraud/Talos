@@ -87,9 +87,9 @@ function ProjectCard({ project, onOpen }: { project: ProjectSummary; onOpen: () 
         <span className="truncate text-lg font-semibold text-strong">{project.name}</span>
       )}
       {project.description && (
-        <span className="mt-2 line-clamp-3 text-sm text-muted-foreground">{project.description}</span>
+        <span className="mt-2 line-clamp-3 text-sm break-words text-muted-foreground">{project.description}</span>
       )}
-      <span className="mt-auto flex items-center gap-1.5 pt-3 text-xs text-muted-foreground">
+      <span className="mt-auto flex flex-wrap items-center gap-x-1.5 pt-3 text-xs text-muted-foreground">
         <span>{t('projects.chatCount', { count: project.chat_count })}</span>
         {project.member_count > 1 && (
           <>
@@ -157,7 +157,7 @@ export function ProjectsWorkspace() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('projects.searchPlaceholder')}
-            wrapperClassName="w-56"
+            wrapperClassName="w-56 max-w-full"
           />
           <Menu>
             <MenuTrigger asChild>

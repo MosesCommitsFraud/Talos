@@ -154,7 +154,7 @@ export function RagWorkspace() {
           aria-label={t('rag.globalSettings')}
         >
           <SettingsIcon />
-          <span className="max-sm:hidden">{t('rag.globalSettings')}</span>
+          <span className="@max-lg:hidden">{t('rag.globalSettings')}</span>
         </Button>
         <Button size="sm" onClick={() => setCreating(true)} disabled={creating}>
           <PlusIcon /> {t('rag.bases.new')}

@@ -389,7 +389,7 @@ export function MetricsPane() {
             {/* The same numbers as a table — the readable fallback for every
                 chart above (and what the CSV export holds). */}
             <Card title={t('metrics.tableTitle')}>
-              <div className="overflow-x-auto">
+              <div className="scroll-x">
                 <table className="w-full text-2xs tabular-nums">
                   <thead className="text-muted-foreground">
                     <tr className="text-right [&>th]:px-1.5 [&>th]:pb-1 [&>th]:font-normal">

@@ -455,7 +455,7 @@ function CopyField({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-card shadow-hairline-muted px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre">{value}</pre>
+      <pre className="min-w-0 flex-1 rounded-lg [overflow-wrap:anywhere] bg-card shadow-hairline-muted px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap">{value}</pre>
       <Button
         size="icon-sm"
         variant="ghost"
@@ -483,7 +483,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
     <div>
       <p className="max-w-[70ch] text-sm leading-relaxed text-muted-foreground">{t('mcpServer.overview.intro')}</p>
 
-      <ol className="mt-6 grid gap-3 @2xl/settings:grid-cols-3">
+      <ol className="mt-6 grid grid-cols-1 gap-3 @2xl/settings:grid-cols-3">
         {(['offer', 'token', 'connect'] as const).map((step, i) => (
           <li key={step} className="rounded-lg bg-card shadow-hairline-muted px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -497,7 +497,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
       <p className="mt-3 max-w-[70ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.overview.rule')}</p>
 
       <h3 className="mt-8 pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.familiesTitle')}</h3>
-      <div className="grid gap-3 @xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
         {families.map((f) => {
           const st = status[f];
           return (
@@ -584,7 +584,7 @@ function AccessSection({ s }: { s: Draft }) {
       <section className="mb-8">
         <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
         <p className="mt-0.5 mb-2 max-w-[68ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.access.profilesHint')}</p>
-        <div className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted">
+        <div className="scroll-x rounded-lg bg-card shadow-hairline-muted">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-muted-foreground">
@@ -827,7 +827,7 @@ function WebSection({ s }: { s: Draft }) {
 
               <section className="mb-8">
                 <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.web.domains')}</h3>
-                <div className="mt-2 grid gap-4 @2xl/settings:grid-cols-2">
+                <div className="mt-2 grid grid-cols-1 gap-4 @2xl/settings:grid-cols-2">
                   <label className="block">
                     <span className="text-sm text-foreground">{t('settings.mcp.allowlist')}</span>
                     <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t('settings.mcp.allowlistHint')}</span>

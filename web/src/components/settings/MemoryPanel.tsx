@@ -102,7 +102,7 @@ export function MemoryRow({ entry, onEdit, onDelete }: { entry: UserMemoryEntry;
           <p className="mt-1 text-2xs text-muted-foreground/80">{formatRelativeTime(entry.updated_at)}</p>
         )}
       </div>
-      <div className="flex shrink-0 gap-0.5 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+      <div className="flex shrink-0 gap-0.5 transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
         <button
           type="button"
           onClick={onEdit}

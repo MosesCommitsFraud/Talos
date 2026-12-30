@@ -112,7 +112,7 @@ function NoteRow({
               (entry.updated_at ? ` · ${formatRelativeTime(entry.updated_at)}` : '')}
         </p>
       </div>
-      <div className="flex shrink-0 gap-0.5 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+      <div className="flex shrink-0 gap-0.5 transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
         <button
           type="button"
           onClick={onEdit}
@@ -174,7 +174,7 @@ function DatabaseSection({
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h2 className="text-sm leading-4 font-medium">{database.name}</h2>
+        <h2 className="min-w-0 text-sm leading-4 font-medium [overflow-wrap:anywhere]">{database.name}</h2>
         {database.removed && <span className="text-2xs text-muted-foreground">{t('memories.removed')}</span>}
         {!database.removed && !database.enabled && (
           <span className="text-2xs text-muted-foreground">{t('memories.disabled')}</span>

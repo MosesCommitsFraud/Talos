@@ -3,6 +3,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Call, Live } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
+import { Figure, FigureRow, FigureTable } from '../ui/figures';
 import { Button } from '../ui/button';
 import { Select } from '../ui/select';
 import { Segmented } from '../ui/segmented';
@@ -311,7 +312,7 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
           </div>
         </div>
       )}
-      <dl className="grid grid-cols-[11rem_1fr] gap-x-4 gap-y-1 text-xs">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs @lg:grid-cols-[11rem_minmax(0,1fr)]">
         {rows.map(([k, v]) => (
           <Fragment key={k}>
             <dt className="text-muted-foreground">{k}</dt>
@@ -444,54 +445,51 @@ export function RequestsTab({ live }: { live: Live }) {
         {listed.length === 0 ? (
           <Empty>{t('monitoring.requests.none')}</Empty>
         ) : (
-          <div className="overflow-x-auto text-xs">
-            <div className="min-w-[860px]">
-              <div className="grid grid-cols-[5.5rem_minmax(7rem,1fr)_minmax(7rem,1fr)_4rem_5rem_5rem_6rem_5rem_5rem_6rem] gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground">
-                <span>{t('monitoring.requests.started')}</span>
-                <span>{t('monitoring.live.user')}</span>
-                <span>{t('monitoring.live.model')}</span>
-                <span>{t('monitoring.requests.kind')}</span>
-                <span className="text-right">{t('monitoring.requests.wait')}</span>
-                <span className="text-right">{t('monitoring.requests.duration')}</span>
-                <span className="text-right">{t('monitoring.requests.promptTokens')}</span>
-                <span className="text-right">{t('monitoring.requests.outputTokensShort')}</span>
-                <span className="text-right">tok/s</span>
-                <span>{t('monitoring.requests.state')}</span>
-              </div>
+          <FigureTable
+            at="4xl"
+            cols="@4xl/table:grid-cols-[4.5rem_minmax(6rem,1fr)_minmax(6rem,1fr)_3.5rem_4.5rem_4.5rem_5rem_4.5rem_4rem_5.5rem]"
+            heads={[
+              { label: t('monitoring.requests.started'), left: true },
+              { label: t('monitoring.live.user'), left: true },
+              { label: t('monitoring.live.model'), left: true },
+              { label: t('monitoring.requests.kind'), left: true },
+              { label: t('monitoring.requests.wait') },
+              { label: t('monitoring.requests.duration') },
+              { label: t('monitoring.requests.promptTokens') },
+              { label: t('monitoring.requests.outputTokensShort') },
+              { label: 'tok/s' },
+              { label: t('monitoring.requests.state'), left: true },
+            ]}
+          >
               {listed.slice(0, limit).map((c) => (
-                <button
+                <FigureRow
                   key={c.id}
-                  type="button"
                   onClick={() => setSelected(c.id === selected ? null : c.id)}
-                  className={cn(
-                    'grid w-full cursor-pointer grid-cols-[5.5rem_minmax(7rem,1fr)_minmax(7rem,1fr)_4rem_5rem_5rem_6rem_5rem_5rem_6rem] items-center gap-x-3 border-b border-border py-1 text-left tabular-nums hover:bg-accent/40',
-                    c.id === selected && 'bg-accent/60',
-                  )}
+                  className={cn(c.id === selected && 'bg-pressed')}
                 >
-                  <span>{f.clock(c.started)}</span>
-                  <span className={cn('truncate', c.anonymous && 'italic text-muted-foreground')}>{who(c, t)}</span>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(c.model) }} />
-                    <span className="truncate">{c.model}</span>
-                  </span>
-                  <span className="text-muted-foreground">{t(`monitoring.requests.kinds.${c.kind}`)}</span>
-                  <span className="text-right">{c.kind === 'call' ? '–' : f.secs(c.ttft ?? (c.status === 'running' ? live.now - c.started : null))}</span>
-                  <span className="text-right">{f.secs((c.ended ?? live.now) - c.started)}</span>
-                  <span className="text-right">{f.tokens(c.input_tokens)}</span>
-                  <span className="text-right">{f.tokens(c.output_tokens)}</span>
-                  <span className="text-right">{f.tps(c.tokens_per_s)}</span>
-                  <span>
-                    <StatusBadge call={c} />
-                  </span>
-                </button>
+                  <Figure col={0}>{f.clock(c.started)}</Figure>
+                  <Figure col={1} className={cn('truncate', c.anonymous && 'italic text-muted-foreground')}>{who(c, t)}</Figure>
+                  <Figure col={2}>
+                    <span className="flex min-w-0 items-center gap-1.5" title={c.model}>
+                      <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(c.model) }} />
+                      <span className="truncate">{c.model}</span>
+                    </span>
+                  </Figure>
+                  <Figure col={3} className="text-muted-foreground">{t(`monitoring.requests.kinds.${c.kind}`)}</Figure>
+                  <Figure col={4}>{c.kind === 'call' ? '–' : f.secs(c.ttft ?? (c.status === 'running' ? live.now - c.started : null))}</Figure>
+                  <Figure col={5}>{f.secs((c.ended ?? live.now) - c.started)}</Figure>
+                  <Figure col={6}>{f.tokens(c.input_tokens)}</Figure>
+                  <Figure col={7}>{f.tokens(c.output_tokens)}</Figure>
+                  <Figure col={8}>{f.tps(c.tokens_per_s)}</Figure>
+                  <Figure col={9}><StatusBadge call={c} /></Figure>
+                </FigureRow>
               ))}
               {listed.length > limit && (
                 <button type="button" className="mt-2 cursor-pointer text-xs text-primary" onClick={() => setLimit((l) => l + 200)}>
                   {t('monitoring.requests.more', { n: listed.length - limit })}
                 </button>
               )}
-            </div>
-          </div>
+          </FigureTable>
         )}
       </Section>
     </div>

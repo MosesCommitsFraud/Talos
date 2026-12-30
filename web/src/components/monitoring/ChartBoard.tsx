@@ -68,7 +68,7 @@ function MetricChart({
     : sources.map((s) => ({ key: s.id, label: s.name, color: s.color, points: data(current.key, s.id) }));
 
   return (
-    <section className={cn('min-w-0', big && 'md:col-span-2')}>
+    <section className={cn('min-w-0', big && '@2xl:col-span-2')}>
       <div className="mb-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
         <h2 className="mr-auto text-sm font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
         {!focus && def.metrics.length > 1 && (
@@ -192,7 +192,7 @@ export function ChartBoard({
           )}
         </div>
       </div>
-      <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 @2xl:grid-cols-2">
         {CHARTS.map((def) => (
           <MetricChart
             key={def.id}

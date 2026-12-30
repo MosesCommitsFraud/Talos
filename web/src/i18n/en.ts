@@ -2005,6 +2005,7 @@ const en = {
         'Delete "{{name}}"? Its indexed documents and vectors are dropped permanently. This cannot be undone.',
     },
     explorer: {
+      backToFiles: 'Back to the file list',
       open: 'Explorer',
       title: 'Indexed file explorer',
       files: 'Files ({{n}})',

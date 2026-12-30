@@ -162,7 +162,7 @@ export function TicketsWorkspace() {
         ) : (
           <div className="space-y-6">
             <header className="space-y-2">
-              <h2 className="text-lg font-[640]">{detail.title}</h2>
+              <h2 className="text-lg font-[640] [overflow-wrap:anywhere]">{detail.title}</h2>
               <p className="text-sm text-muted-foreground">
                 {t('tickets.filedBy', { user: detail.created_by || t('tickets.unknownUser') })}
                 {detail.created_at && ` · ${formatRelativeTime(detail.created_at)}`}
@@ -187,7 +187,7 @@ export function TicketsWorkspace() {
             </header>
 
             {detail.body && (
-              <section className="rounded-lg bg-card p-5 shadow-hairline-muted text-sm leading-relaxed whitespace-pre-wrap">
+              <section className="rounded-lg bg-card p-5 shadow-hairline-muted text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
                 {detail.body}
               </section>
             )}

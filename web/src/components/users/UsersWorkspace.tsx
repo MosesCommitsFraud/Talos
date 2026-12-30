@@ -57,7 +57,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
             {row.is_admin && <Badge tone="primary">{t('settings.users.admin')}</Badge>}
             {row.orphaned && <Badge>{t('users.orphaned')}</Badge>}
           </span>
-          <span className="block truncate text-2xs text-muted-foreground">
+          <span className="block text-2xs text-muted-foreground">
             {row.display_name && <span className="@xl/settings:inline hidden">{row.username}</span>}
             <span className="@xl/settings:hidden">
               {idle ? t('users.list.idle') : `${t('users.list.turns', { count: row.turns })} · ${last}`}

@@ -53,8 +53,8 @@ export function IntegrationsPanel() {
           {(integrations ?? []).map((it, i) => {
             const id = String(it.id ?? i);
             return (
-              <div key={id} className="flex items-center gap-3 border-b-[0.5px] border-border py-2.5">
-                <div className="min-w-0 flex-1">
+              <div key={id} className="flex flex-wrap items-center gap-3 border-b-[0.5px] border-border py-2.5">
+                <div className="min-w-0 basis-44 flex-1">
                   <div className="truncate text-sm">{String(it.name ?? id)}</div>
                   {typeof it.base_url === 'string' && it.base_url && <div className="truncate text-xs text-muted-foreground">{it.base_url}</div>}
                 </div>
@@ -127,9 +127,9 @@ function SqlMiniRagSection() {
       <div>
         {minis.length === 0 && <p className="py-3 text-sm text-muted-foreground">{t('settings.sql.knowledgeEmpty')}</p>}
         {minis.map((m) => (
-          <div key={m.id} className="flex items-center gap-3 border-t-[0.5px] border-border py-2.5 first:border-t-0">
+          <div key={m.id} className="flex flex-wrap items-center gap-3 border-t-[0.5px] border-border py-2.5 first:border-t-0">
             <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-44 flex-1">
               <div className="truncate text-sm">{m.name}</div>
               <div className="truncate text-xs text-muted-foreground">
                 {t('rag.bases.counts', { docs: m.content_count ?? 0, chunks: m.chunk_count ?? 0 })}
@@ -235,7 +235,7 @@ function SqlDatabaseSection() {
                   onClick={() => setDraft(draft.filter((_, idx) => idx !== i))}
                 >{t('common.remove')}</Button>
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+              <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-3 @lg:grid-cols-2">
                 <SqlField label={t('settings.sql.type')}>
                   <Select
                     className="w-full" value={row.db_type} onChange={(v) => setRow(i, 'db_type', v)}
@@ -266,7 +266,7 @@ function SqlDatabaseSection() {
                     value={row.password ?? ''} onChange={(e) => setRow(i, 'password', e.target.value)}
                   />
                 </SqlField>
-                <SqlField label={t('settings.sql.odbcDriver')} className="sm:col-span-2">
+                <SqlField label={t('settings.sql.odbcDriver')} className="@lg:col-span-2">
                   <Input placeholder="ODBC Driver 18 for SQL Server" value={row.odbc_driver} onChange={(e) => setRow(i, 'odbc_driver', e.target.value)} />
                 </SqlField>
               </div>

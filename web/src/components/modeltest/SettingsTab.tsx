@@ -235,7 +235,7 @@ function ClaudeCard({ model }: { model: string }) {
       </div>
       {status && !status.cli && <p className="text-sm text-destructive-foreground">{t('modelTest.settings.cliMissing')}</p>}
 
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm @md:grid-cols-[max-content_minmax(0,1fr)]">
         <dt className="text-muted-foreground">{t('modelTest.settings.account')}</dt>
         <dd className="min-w-0">
           {signedIn ? (

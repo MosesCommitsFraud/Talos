@@ -132,7 +132,7 @@ export function Field({ label, hint, className, children }: {
 export function FormGrid({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="@container/form">
-      <div className={cn('grid max-w-2xl gap-x-4 gap-y-3 @lg/form:grid-cols-2', className)} {...props} />
+      <div className={cn('grid grid-cols-1 max-w-2xl gap-x-4 gap-y-3 @lg/form:grid-cols-2', className)} {...props} />
     </div>
   );
 }

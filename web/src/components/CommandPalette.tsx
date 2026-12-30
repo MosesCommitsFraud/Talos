@@ -209,7 +209,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 transition-opacity duration-150 data-[state=closed]:opacity-0" />
         <div className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center px-4 py-[max(1rem,4vh)] sm:py-[12vh]">
           <DialogPrimitive.Content
-            className="pointer-events-auto flex max-h-[min(34rem,100%)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-popover text-foreground shadow-[0_24px_64px_-16px_rgb(0_0_0/0.55)] outline-none transition-[scale,opacity] duration-150 ease-out data-[state=closed]:scale-[0.98] data-[state=closed]:opacity-0"
+            className="@container pointer-events-auto flex max-h-[min(34rem,100%)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-popover text-foreground shadow-[0_24px_64px_-16px_rgb(0_0_0/0.55)] outline-none transition-[scale,opacity] duration-150 ease-out data-[state=closed]:scale-[0.98] data-[state=closed]:opacity-0"
             onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus(); }}
           >
             <DialogPrimitive.Title className="sr-only">{t('palette.searchTitle')}</DialogPrimitive.Title>
@@ -313,7 +313,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
             </div>
 
             <div className="flex shrink-0 items-center justify-between gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 @max-md:hidden">
                 <KbdHint keys={[<ArrowUpIcon key="up" />, <ArrowDownIcon key="down" />]}>
                   {t('palette.navigate')}
                 </KbdHint>

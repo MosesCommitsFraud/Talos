@@ -96,8 +96,8 @@ function SkillDialog({
       >
         {skill && (
           <>
-            <header className="flex items-start gap-3 border-b px-5 pt-4 pb-3.5">
-              <div className="min-w-0 flex-1">
+            <header className="flex flex-wrap items-start justify-end gap-3 border-b px-5 pt-4 pb-3.5">
+              <div className="min-w-0 flex-1 basis-60">
                 <div className="flex items-center gap-1.5">
                   <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-strong">{skill.name}</h2>
                   {skill.bundled && <Badge>{t('settings.skills.bundled')}</Badge>}
@@ -180,7 +180,7 @@ function SkillRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="group relative flex items-center gap-3 border-b-[0.5px] border-border py-2.5 pr-2 pl-4 last:border-b-0 hover:bg-accent/60">
+    <div className="group relative flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b-[0.5px] border-border py-2.5 pr-2 pl-4 last:border-b-0 hover:bg-accent/60">
       {/* The row itself is the button; it lies under the controls so they keep
           their own clicks and the row stays one tab stop. */}
       <button
@@ -189,18 +189,18 @@ function SkillRow({
         aria-label={t('customize.openSkill', { name: skill.name })}
         className="absolute inset-0 rounded-md"
       />
-      <div className="pointer-events-none relative min-w-0 flex-1">
+      <div className="pointer-events-none relative min-w-0 flex-1 basis-44">
         <div className="flex items-center gap-1.5">
           <span className={cn('truncate text-sm font-medium', skill.enabled ? 'text-strong' : 'text-muted-foreground')}>{skill.name}</span>
           {skill.bundled && <Badge>{t('settings.skills.bundled')}</Badge>}
         </div>
-        <div className="truncate text-xs text-muted-foreground">
+        <div className="line-clamp-2 text-xs text-muted-foreground">
           {skill.uploaded_by && <span className="opacity-80">{t('settings.skills.by', { user: skill.uploaded_by })} · </span>}
           {skill.description}
         </div>
       </div>
       {skill.updated_at && (
-        <span className="pointer-events-none relative hidden shrink-0 text-2xs text-muted-foreground tabular-nums sm:block">
+        <span className="pointer-events-none relative hidden shrink-0 text-2xs text-muted-foreground tabular-nums @lg:block">
           {formatRelativeTime(skill.updated_at)}
         </span>
       )}
@@ -306,10 +306,10 @@ export function SkillsLibrary({ onEdit }: { onEdit: (target: SkillEditorTarget) 
   const addButtons = canManage && (
     <div className="flex shrink-0 items-center gap-1.5">
       <Button size="sm" variant="ghost" onClick={() => setChatStart(true)} title={t('customize.add.chatHint')}>
-        <MessageSquareIcon /> <span className="max-sm:hidden">{t('customize.add.chat')}</span>
+        <MessageSquareIcon /> <span className="@max-lg:hidden">{t('customize.add.chat')}</span>
       </Button>
       <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()} title={t('customize.add.uploadHint')}>
-        <UploadIcon /> <span className="max-sm:hidden">{t('customize.add.upload')}</span>
+        <UploadIcon /> <span className="@max-lg:hidden">{t('customize.add.upload')}</span>
       </Button>
       <Button size="sm" onClick={() => onEdit({ mode: 'new' })}>
         <PlusIcon /> {t('customize.newSkill')}
@@ -335,11 +335,11 @@ export function SkillsLibrary({ onEdit }: { onEdit: (target: SkillEditorTarget) 
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('customize.searchPlaceholder')}
-          wrapperClassName="min-w-40 flex-1 sm:max-w-72"
+          wrapperClassName="min-w-40 flex-1 @lg:max-w-72"
           className="h-8"
         />
         {all.length > 0 && (
-          <span className="text-xs text-muted-foreground tabular-nums max-sm:hidden">
+          <span className="text-xs text-muted-foreground tabular-nums @max-lg:hidden">
             {t('customize.skillCount', { on: all.filter((s) => s.enabled).length, total: all.length })}
           </span>
         )}
@@ -411,7 +411,7 @@ export function CustomizeWorkspace() {
         ) : undefined
       }
     >
-      {tab === 'connectors' ? <McpServersPanel className="px-0 pb-0 sm:px-0" /> : <SkillsLibrary onEdit={setEditor} />}
+      {tab === 'connectors' ? <McpServersPanel className="px-0 pb-0 @lg:px-0" /> : <SkillsLibrary onEdit={setEditor} />}
     </Page>
   );
 }

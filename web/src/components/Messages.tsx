@@ -1068,7 +1068,7 @@ export function Messages() {
    <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={scroller} onScroll={onScroll} onClickCapture={() => { lastClick.current = Date.now(); }} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]" role="log" aria-live="polite">
       <div
-        className="mx-auto flex w-full max-w-[744px] flex-col px-6 pt-3 pb-8 max-sm:px-4"
+        className="mx-auto flex w-full max-w-[744px] flex-col px-6 pt-3 pb-8 @max-lg/chat:px-4"
         // The chapter dashes need room beside the text. Whatever margin centering
         // already leaves counts towards it, so this only bites in a narrow column.
         style={

@@ -306,7 +306,7 @@ function ListRow({ item, onOpen, onPin, onRename, onDelete }: Omit<ViewProps, 'i
           <div className="truncate text-xs text-muted-foreground/80">
             {/* Narrow screens have no room for the date column. */}
             {edited && (
-              <span className="sm:hidden">
+              <span className="@lg:hidden">
                 {edited}
                 {item.raw.session_name && ' · '}
               </span>
@@ -315,10 +315,10 @@ function ListRow({ item, onOpen, onPin, onRename, onDelete }: Omit<ViewProps, 'i
           </div>
         )}
       </div>
-      <span className="hidden shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground/70 sm:inline">
+      <span className="hidden max-w-20 shrink-0 truncate text-xs text-muted-foreground/70 uppercase @lg:inline">
         {fileExt(item.name) || t('artifacts.file')}
       </span>
-      <span className="hidden shrink-0 text-right text-sm whitespace-nowrap text-muted-foreground sm:inline sm:min-w-32">
+      <span className="hidden shrink-0 text-right text-sm whitespace-nowrap text-muted-foreground @lg:inline @lg:min-w-32">
         {edited}
       </span>
       <ItemMenu
@@ -411,7 +411,7 @@ function Tile({ item, onOpen, onPin, onRename, onDelete }: Omit<ViewProps, 'item
 
 function GridView({ items, ...handlers }: ViewProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @4xl:grid-cols-3">
       {items.map((item) => <Tile key={item.key} item={item} {...handlers} />)}
     </div>
   );

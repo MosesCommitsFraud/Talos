@@ -455,7 +455,7 @@ export function SourceBar({ sources, map, inCard = false }: { sources: UiSource[
   const tiles = map && env?.maps.enabled ? env.maps : null;
   if (!sources.length && !tiles) return null;
   return (
-    <div className={`flex min-w-0 items-center gap-x-3 overflow-hidden text-2xs leading-5 text-muted-foreground ${inCard ? 'border-t-[0.5px] border-foreground/15 px-4 py-1.5' : 'mt-2'}`}>
+    <div className={`flex min-w-0 flex-wrap items-center gap-x-3 text-2xs leading-5 text-muted-foreground ${inCard ? 'border-t-[0.5px] border-foreground/15 px-4 py-1.5' : 'mt-2'}`}>
       {sources.length > 0 && <span className="shrink-0 font-medium">{t('interactive.sources')}</span>}
       {sources.map((s, i) => {
         const Icon = SOURCE_ICONS[s.kind] ?? SparklesIcon;
@@ -469,21 +469,21 @@ export function SourceBar({ sources, map, inCard = false }: { sources: UiSource[
         );
         return link ? (
           <a key={i} href={link} target="_blank" rel="noreferrer noopener" title={s.ref}
-            className="inline-flex min-w-0 max-w-[24rem] shrink items-center gap-1 hover:text-foreground hover:underline">{label}</a>
+            className="inline-flex min-w-0 max-w-[min(24rem,100%)] shrink items-center gap-1 hover:text-foreground hover:underline">{label}</a>
         ) : (
           <span key={i} title={[t(`interactive.kind.${s.kind}`, { defaultValue: s.kind }), s.ref].filter(Boolean).join(' · ')}
-            className={`inline-flex min-w-0 max-w-[24rem] shrink items-center gap-1 ${s.kind === 'illustrative' ? 'italic' : ''}`}>{label}</span>
+            className={`inline-flex min-w-0 max-w-[min(24rem,100%)] shrink items-center gap-1 ${s.kind === 'illustrative' ? 'italic' : ''}`}>{label}</span>
         );
       })}
       {tiles && (tiles.osm ? (
         <>
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer noopener"
-            className="inline-flex shrink-0 items-center gap-1 hover:text-foreground hover:underline">
+            className="inline-flex max-w-full min-w-0 items-center gap-1 hover:text-foreground hover:underline">
             <MapIcon className="size-3 shrink-0" />
             {t('interactive.osmAttribution')}
           </a>
           <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer noopener"
-            className="shrink-0 hover:text-foreground hover:underline">{t('interactive.osmFixTheMap')}</a>
+            className="max-w-full min-w-0 hover:text-foreground hover:underline">{t('interactive.osmFixTheMap')}</a>
         </>
       ) : (
         <span className="inline-flex items-center gap-1"><MapIcon className="size-3 shrink-0" />{plainText(tiles.attribution)}</span>
@@ -645,7 +645,7 @@ export function InlineUi({ data, onReady, fold }: WidgetProps & { onReady?: () =
             <RowArrow open={open} />
           </button>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-faint">{ui.title}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-[12.5px] font-medium text-faint">{ui.title}</span>
         )}
         {errors.length > 0 && (
           <span className="inline-flex items-center gap-1 text-2xs text-warning" title={errors.map((e) => `${e.phase}: ${e.message}`).join('\n')}>

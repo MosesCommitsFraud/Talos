@@ -262,7 +262,7 @@ export function RagContent({ baseId }: { baseId: string }) {
           action={
             list.length > 0 ? (
               <>
-                <span className="text-xs text-muted-foreground tabular-nums max-sm:hidden">
+                <span className="text-xs text-muted-foreground tabular-nums @max-lg:hidden">
                   {t('settings.rag.docCount', { n: list.length })}
                 </span>
                 <Select
@@ -311,10 +311,11 @@ export function RagContent({ baseId }: { baseId: string }) {
                       ) : (
                         <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
                       )}
-                      <span className="min-w-0 truncate">{d.filename}</span>
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="max-w-full min-w-0 truncate">{d.filename}</span>
                       {!d.container && d.logical_path?.includes('/') && d.origin === 'upload' && (
                         <span
-                          className="hidden shrink-0 truncate text-xs text-muted-foreground sm:inline"
+                          className="hidden max-w-full min-w-0 truncate text-xs text-muted-foreground @lg:inline"
                           title={d.logical_path}
                         >
                           {d.logical_path.slice(0, d.logical_path.lastIndexOf('/'))}
@@ -322,7 +323,7 @@ export function RagContent({ baseId }: { baseId: string }) {
                       )}
                       {d.container && (
                         <span
-                          className="hidden shrink-0 truncate text-xs text-muted-foreground sm:inline"
+                          className="hidden max-w-full min-w-0 truncate text-xs text-muted-foreground @lg:inline"
                           title={d.logical_path}
                         >
                           {t('rag.doc.fromContainer', { name: d.container })}
@@ -348,16 +349,18 @@ export function RagContent({ baseId }: { baseId: string }) {
                           aria-label={d.error || (d.warnings ?? [])[0]}
                         />
                       )}
+                      <span className="text-xs text-muted-foreground tabular-nums @md:hidden">{t('settings.rag.chunksN', { n: d.chunks })}</span>
+                      </span>
                     </button>
                     {d.content_sha256 && (
                       <code
-                        className="hidden shrink-0 font-mono text-2xs text-muted-foreground/80 md:inline"
+                        className="hidden shrink-0 font-mono text-2xs text-muted-foreground/80 @2xl:inline"
                         title={`SHA-256 ${d.content_sha256}`}
                       >
                         {d.content_sha256.slice(0, 8)}
                       </code>
                     )}
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums @max-md:hidden">
                       {t('settings.rag.chunksN', { n: d.chunks })}
                     </span>
                     <Button
@@ -452,8 +455,10 @@ function Notice({ children, action, title }: { children: React.ReactNode; action
       title={title}
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400"
     >
-      <AlertTriangleIcon className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 basis-56">{children}</span>
+      <span className="flex min-w-0 flex-1 basis-56 items-start gap-3">
+        <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+        <span className="min-w-0">{children}</span>
+      </span>
       {action}
     </div>
   );

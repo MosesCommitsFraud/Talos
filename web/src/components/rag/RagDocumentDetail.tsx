@@ -185,7 +185,7 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
       {d.versions.length > 0 && (
         <div>
           <div className="pb-1 text-2xs font-semibold text-foreground/70">{t('rag.doc.versions')}</div>
-          <div className="overflow-x-auto rounded-md bg-card shadow-hairline-muted">
+          <div className="scroll-x rounded-md bg-card shadow-hairline-muted">
             <table className="w-full text-2xs">
               <thead className="bg-muted/40 text-muted-foreground">
                 <tr className="text-left">

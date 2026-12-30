@@ -21,11 +21,11 @@ export function Page({
   // top-left corner: the title starts below it.
   const sidebarAway = useSidebarAway();
   return (
-    <main className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-      <div className={cn('mx-auto w-full max-w-[1100px] px-4 pb-8 sm:px-8', sidebarAway ? 'pt-12' : 'pt-8')}>
+    <main className="@container/page flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
+      <div className={cn('mx-auto w-full max-w-[1100px] px-4 pb-8 @lg:px-8', sidebarAway ? 'pt-12' : 'pt-8')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-strong">{title}</h1>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-strong">{title}</h1>
+          {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
         </div>
         {belowTitle && <div className="mt-5">{belowTitle}</div>}
         <div className="mt-6">{children}</div>
@@ -38,7 +38,7 @@ export function Page({
 export function CardGrid({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('grid gap-3 sm:grid-cols-2 lg:grid-cols-3', className)}
+      className={cn('grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3', className)}
       {...props}
     />
   );

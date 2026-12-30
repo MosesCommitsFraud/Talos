@@ -117,22 +117,22 @@ export function StatGrid({ stats, columns = 4, className }: {
       <dl
         className={cn(
           '-mt-px -ml-px grid',
-          columns === 2 ? 'grid-cols-2' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2 @lg/stats:grid-cols-4',
+          columns === 2 ? 'grid-cols-2' : columns === 3 ? 'grid-cols-2 @xs/stats:grid-cols-3' : 'grid-cols-2 @lg/stats:grid-cols-4',
         )}
       >
         {stats.map((s) => (
-          <div key={s.label} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-5 py-3">
-            <dt className="truncate text-2xs text-muted-foreground">{s.label}</dt>
+          <div key={s.label} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-3 py-3 @sm/stats:px-5">
+            <dt className="text-2xs text-muted-foreground">{s.label}</dt>
             <dd
               className={cn(
-                'truncate text-lg leading-snug font-semibold tracking-[-0.01em] tabular-nums',
+                'text-lg leading-snug font-semibold tracking-[-0.01em] tabular-nums',
                 s.tone === 'warn' ? 'text-destructive-foreground' : 'text-strong',
               )}
               title={s.value}
             >
               {s.value}
             </dd>
-            {s.hint && <dd className="truncate text-2xs leading-tight text-muted-foreground">{s.hint}</dd>}
+            {s.hint && <dd className="text-2xs leading-tight text-balance text-muted-foreground">{s.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -277,18 +277,18 @@ export function KpiChart({ kpis, dates, days, empty, initial }: {
                       style={{ background: k.color }}
                     />
                   )}
-                  <span className="truncate">{k.label}</span>
+                  <span className="min-w-0">{k.label}</span>
                 </div>
                 <div
                   className={cn(
-                    'mt-1.5 truncate text-[22px] leading-none font-semibold tracking-[-0.02em] tabular-nums',
+                    'mt-1.5 text-[22px] leading-none font-semibold tracking-[-0.02em] tabular-nums',
                     k.tone === 'warn' ? 'text-destructive-foreground' : 'text-strong',
                   )}
                   title={k.value}
                 >
                   {k.value}
                 </div>
-                {hasSub && <div className="mt-1.5 h-4 truncate text-2xs leading-4 text-muted-foreground">{k.sub}</div>}
+                {hasSub && <div className="mt-1.5 min-h-4 text-2xs leading-4 text-muted-foreground">{k.sub}</div>}
                 {on && charted.length > 0 && (
                   <span className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: k.color }} aria-hidden />
                 )}
@@ -349,10 +349,10 @@ export interface DetailItem {
  *  the page is wide enough. Goes inside a Section card. */
 export function DetailList({ items }: { items: DetailItem[] }) {
   return (
-    <dl className="grid @xl/settings:grid-cols-2 @xl/settings:gap-x-8 [&>div:first-child]:border-t-0 @xl/settings:[&>div:nth-child(2)]:border-t-0">
+    <dl className="grid grid-cols-1 @xl/settings:grid-cols-2 @xl/settings:gap-x-8 [&>div:first-child]:border-t-0 @xl/settings:[&>div:nth-child(2)]:border-t-0">
       {items.map((it) => (
-        <div key={it.label} className="flex h-10 min-w-0 items-center justify-between gap-4 border-t-[0.5px] border-border text-sm" title={it.hint}>
-          <dt className="min-w-0 truncate text-muted-foreground">{it.label}</dt>
+        <div key={it.label} className="flex min-h-10 min-w-0 items-center justify-between gap-4 py-2 border-t-[0.5px] border-border text-sm" title={it.hint}>
+          <dt className="min-w-0 text-muted-foreground">{it.label}</dt>
           <dd className={cn('shrink-0 tabular-nums', it.tone === 'warn' ? 'text-destructive-foreground' : 'text-foreground')}>
             {it.value}
           </dd>
@@ -478,7 +478,7 @@ export function Rhythm({ hours, weekday, label, color }: {
   const wd = (i: number, weekdayStyle: 'short' | 'long') =>
     new Date(2024, 0, 1 + i).toLocaleDateString(i18n.language, { weekday: weekdayStyle });
   return (
-    <div className="grid gap-x-8 gap-y-5 @xl/settings:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-8 gap-y-5 @xl/settings:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         <div className="mb-2 text-xs text-muted-foreground">{t('users.section.hours')}</div>
         <Bars

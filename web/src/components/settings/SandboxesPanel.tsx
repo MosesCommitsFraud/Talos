@@ -230,24 +230,24 @@ function AccountRow({
     <div className={cn('-mx-4 border-b-[0.5px] border-border last:border-b-0', open && 'bg-accent/20')}>
       <button
         type="button"
-        className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left hover:bg-accent/40 sm:grid-cols-[1rem_minmax(0,1fr)_auto_auto]"
+        className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left hover:bg-accent/40 @lg:grid-cols-[1rem_minmax(0,1fr)_auto_auto]"
         onClick={onToggle}
         aria-expanded={open}
       >
         <ChevronDownIcon className={cn('size-4 transition-transform', open && 'rotate-180')} />
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-sm font-medium" title={row.label}>{row.label}</span>
-          <span className="shrink-0 text-2xs text-muted-foreground">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span className="max-w-full truncate text-sm font-medium" title={row.label}>{row.label}</span>
+          <span className="min-w-0 text-2xs text-muted-foreground">
             {t(`settings.sandboxes.kind_${row.kind}`)}
             {row.state && row.state !== 'shared' ? ` · ${t(`settings.sandboxes.state_${row.state}`, { defaultValue: row.state })}` : ''}
             {ownMb !== undefined ? ` · ${t('settings.sandboxes.ownLimitShort')}` : ''}
           </span>
         </span>
-        <span className="w-36 text-right text-xs tabular-nums text-muted-foreground">
+        <span className="text-right @lg:w-36 text-xs tabular-nums text-muted-foreground">
           {formatBytes(row.usage_bytes)}
           {row.quota_bytes ? ` / ${formatBytes(row.quota_bytes)}` : ''}
         </span>
-        <span className="w-20 max-sm:hidden">
+        <span className="w-20 @max-lg:hidden">
           <UsageBar used={row.usage_bytes} quota={row.quota_bytes} />
         </span>
       </button>

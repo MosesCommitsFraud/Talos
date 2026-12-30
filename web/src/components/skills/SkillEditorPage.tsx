@@ -497,7 +497,7 @@ export function SkillEditorPage({
       }
     >
       <div className="@container/editor">
-        <div className="grid gap-6 @3xl/editor:grid-cols-[minmax(0,1fr)_272px]">
+        <div className="grid grid-cols-1 gap-6 @3xl/editor:grid-cols-[minmax(0,1fr)_272px]">
           <div className="min-w-0 space-y-6">
             {error && (
               <p role="alert" className="rounded-lg border-[0.5px] border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground">
@@ -591,7 +591,7 @@ export function SkillEditorPage({
                 )}
                 {GROUPS.map((g) => (
                   <Section key={g.id} title={t(`skillEditor.group.${g.id}`)} hint={t(`skillEditor.groupHint.${g.id}`)} padded>
-                    <div className="grid gap-4 @2xl/editor:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 @2xl/editor:grid-cols-2">
                       {g.fields.map((field) => (
                         <Field
                           key={field}
@@ -696,7 +696,7 @@ export function SkillEditorPage({
 
             {tab === 'files' && (
               <>
-                <div className="grid gap-2 @2xl/editor:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 @2xl/editor:grid-cols-3">
                   {FOLDERS.map((f) => (
                     <div key={f.id} className="flex gap-2.5 rounded-lg bg-card shadow-hairline-muted px-3 py-2.5 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
                       {f.icon}
@@ -707,7 +707,7 @@ export function SkillEditorPage({
                     </div>
                   ))}
                 </div>
-                <div className="grid gap-4 @2xl/editor:grid-cols-[220px_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 @2xl/editor:grid-cols-[220px_minmax(0,1fr)]">
                   <Section title={t('skillEditor.tab.files')}>
                     <div className="-mx-4">
                       {filePaths.length === 0 && (
@@ -804,7 +804,7 @@ export function SkillEditorPage({
             {tab === 'test' && (
               <>
                 <Section title={t('skillEditor.test.title')} hint={t('skillEditor.test.hint')} padded>
-                  <div className="grid gap-4 @2xl/editor:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 @2xl/editor:grid-cols-2">
                     <Field label={t('skillEditor.test.should')} hint={t('skillEditor.test.perLine')}>
                       <Textarea value={should} onChange={(e) => setShould(e.target.value)} rows={5} placeholder={t('skillEditor.placeholder.triggers')} />
                     </Field>
