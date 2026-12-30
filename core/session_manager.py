@@ -10,6 +10,7 @@ This is the single place that handles:
 
 import json
 import logging
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
@@ -21,6 +22,8 @@ from .database import SessionLocal, utcnow_naive
 from .models import ChatMessage, Session
 
 logger = logging.getLogger(__name__)
+
+TOUCH_INTERVAL_SECONDS = 60
 
 
 def _message_timestamp_iso(value: Optional[datetime]) -> Optional[str]:
@@ -61,6 +64,7 @@ class SessionManager:
     def __init__(self, sessions_file: str = None):
         # sessions_file kept for backward compat, not used
         self.sessions: Dict[str, Session] = {}
+        self._touched: Dict[str, float] = {}
         self.load_sessions()
 
     # ------------------------------------------------------------------
@@ -440,7 +444,17 @@ class SessionManager:
             db.close()
 
     def _touch_session(self, session_id: str):
-        """Update last_accessed timestamp."""
+        """Update last_accessed, at most once a minute per session.
+
+        Every read of a chat ends up here, several times per message. The
+        timestamp only orders and ages sessions, so minutes are enough, and each
+        write saved is a commit the event loop does not wait for.
+        """
+        now = time.monotonic()
+        last = self._touched.get(session_id)
+        if last is not None and now - last < TOUCH_INTERVAL_SECONDS:
+            return
+        self._touched[session_id] = now
         db = SessionLocal()
         try:
             db_session = db.query(DbSession).filter(DbSession.id == session_id).first()

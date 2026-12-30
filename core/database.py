@@ -73,6 +73,35 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         cursor.close()
 
 
+@event.listens_for(engine, "connect")
+def set_app_db_pragmas(dbapi_connection, connection_record):
+    """Let readers and one writer of the app database work side by side.
+
+    In SQLite's default mode a commit locks out every reader, so one user's
+    answer being saved stalls everybody else's page. WAL removes that, and with
+    it `synchronous=NORMAL` is safe against a crash of the app (only a power cut
+    can lose the last commits, never corrupt the file). Registered on this
+    engine only: databases users connect must not be switched.
+    SQLITE_JOURNAL_MODE=DELETE turns it off, for a data directory on a network
+    share, where WAL does not work.
+    """
+    if not isinstance(dbapi_connection, sqlite3.Connection):
+        return
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA busy_timeout=10000")
+        mode = os.getenv("SQLITE_JOURNAL_MODE", "WAL").upper()
+        if mode not in ("WAL", "DELETE", "TRUNCATE", "PERSIST"):
+            mode = "WAL"
+        row = cursor.execute(f"PRAGMA journal_mode={mode}").fetchone()
+        if row and str(row[0]).lower() == "wal":
+            cursor.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.Error as e:
+        logger.warning("SQLite journal mode not changed: %s", e)
+    finally:
+        cursor.close()
+
+
 class EncryptedText(TypeDecorator):
     """Text column transparently encrypted at rest via src.secret_storage.
 

@@ -1,4 +1,5 @@
 # routes/session_routes.py
+import asyncio
 import html
 import json
 import logging
@@ -370,6 +371,9 @@ def setup_session_routes(session_manager: SessionManager, config: dict):
         except Exception:
             pass
         user_sessions = _sessions_incl_db(user, archived=False)
+        # Only this user's chats: the sidebar polls this, and looking through
+        # everyone's rows and documents got slower with each chat on the server.
+        session_ids = [s.id for s in user_sessions.values() if not s.archived]
         # Fetch folder info from DB for each session
         db = SessionLocal()
         try:
@@ -402,7 +406,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict):
                     DbSession.mode,
                     DbSession.message_count,
                 )
-                .filter(DbSession.archived == False)
+                .filter(DbSession.id.in_(session_ids))
                 .all()
             )
             for row in rows:
@@ -435,6 +439,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict):
                 r[0]
                 for r in db.query(Document.session_id)
                 .filter(
+                    Document.session_id.in_(session_ids),
                     Document.is_active == True,
                     Document.current_content != None,
                     func.trim(Document.current_content) != "",
@@ -445,7 +450,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict):
             img_session_ids = set(
                 r[0]
                 for r in db.query(GalleryImage.session_id)
-                .filter(GalleryImage.session_id != None)
+                .filter(GalleryImage.session_id.in_(session_ids))
                 .distinct()
                 .all()
             )
@@ -1820,7 +1825,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict):
         try:
             from src.model_context import get_context_length
 
-            ctx = get_context_length(session.endpoint_url, session.model)
+            ctx = await asyncio.to_thread(get_context_length, session.endpoint_url, session.model)
             return {"context_length": ctx, "model": session.model}
         except Exception:
             return {"context_length": None}
