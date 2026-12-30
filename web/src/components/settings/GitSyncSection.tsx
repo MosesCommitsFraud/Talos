@@ -15,7 +15,7 @@ import {
 } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { Row, Section } from '../SettingsDialog';
+import { Row, Section } from './parts';
 import { Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 

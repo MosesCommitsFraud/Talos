@@ -23,10 +23,10 @@ import { useTranslation } from 'react-i18next';
 import { fetchSessions, searchMessages } from '@/api/client';
 import { useChat } from '@/state/chat';
 import { applyTheme, usePrefs } from '@/state/prefs';
+import { useUi, type SettingsPage } from '@/state/ui';
 import { cn, formatRelativeTime, timestampMs } from '@/lib/utils';
 import { useKeybinds } from '@/lib/keybinds';
 import { useAuth } from './auth/AuthGate';
-import { requestSettingsPanel } from './ComposerAddMenu';
 import { Kbd, KbdHint, KeybindingPill } from './ui/kbd';
 import { Segmented } from './ui/segmented';
 
@@ -51,8 +51,8 @@ interface PaletteGroup {
   items: PaletteEntry[];
 }
 
-const USER_PANELS = ['appearance', 'personalization', 'memory', 'shortcuts', 'account', 'usage'];
-const ADMIN_PANELS = ['models', 'ai', 'assistants', 'integrations', 'web', 'mcpServers', 'mcp', 'tools', 'skills', 'system'];
+const USER_PANELS: SettingsPage[] = ['appearance', 'personalization', 'memory', 'shortcuts', 'account', 'usage'];
+const ADMIN_PANELS: SettingsPage[] = ['models', 'ai', 'assistants', 'integrations', 'web', 'mcpServers', 'mcp', 'tools', 'skills', 'system'];
 
 /** `text` with every occurrence of `needle` marked, so the eye lands on why a
  *  row matched. */
@@ -153,7 +153,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
             label: p.label,
             hint: t('sidebar.menu.settings'),
             icon: <SlidersHorizontalIcon />,
-            run: done(() => requestSettingsPanel(p.id, 'all')),
+            run: done(() => useUi.getState().openSettings(p.id)),
           }))
       : [];
 

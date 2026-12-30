@@ -1,3 +1,4 @@
+import { Button } from '../ui/button';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
@@ -54,13 +55,13 @@ export default function DeviceTerminal() {
   return <div className="space-y-3">
     <p className="text-muted-foreground">{t('admin.device.hint')}</p>
     {message && <p role="status">{t('admin.device.' + message)}</p>}
-    {active ? <button className="rounded-lg border border-border px-3 py-2" onClick={() => {
+    {active ? <Button variant="outline" onClick={() => {
       cleanup.current();
       setActive(false);
-    }}>{t('admin.device.disconnect')}</button> :
-      <button className="rounded-lg border border-border px-3 py-2" onClick={connect}>
+    }}>{t('admin.device.disconnect')}</Button> :
+      <Button variant="outline" onClick={connect}>
         {t('admin.device.connect')}
-      </button>}
-    <div ref={host} hidden={!active} className="h-[55vh] rounded-xl bg-black p-3" />
+      </Button>}
+    <div ref={host} hidden={!active} className="h-[55vh] rounded-lg bg-black p-3" />
   </div>;
 }

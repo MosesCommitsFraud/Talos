@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 import ui_preview_modeltest as _mock_modeltest  # noqa: E402
 import ui_preview_monitoring as _mock_monitoring  # noqa: E402
+import ui_preview_tickets as _mock_tickets  # noqa: E402
 
 STATIC = ROOT / "static"
 # New React UI bundle — served at "/" when built (mirrors app.py's strangler
@@ -3653,6 +3654,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def _modeltest_request(self, method: str) -> bool:
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/tickets"):
+            sent = json.loads(self._read_body() or b"{}") if method in ("POST", "PATCH") else {}
+            answer = _mock_tickets.handle(method, self.path, sent)
+            if answer is not None:
+                self._send_json(answer[1], answer[0])
+                return True
         if parsed.path.startswith(_mock_monitoring.BASE):
             if method != "GET":
                 self._read_body()
@@ -5079,6 +5086,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": True})
 
     def do_PATCH(self):
+        if self._modeltest_request("PATCH"):
+            return
         if urlparse(self.path).path.startswith("/api/projects"):
             self._project_request("PATCH")
             return

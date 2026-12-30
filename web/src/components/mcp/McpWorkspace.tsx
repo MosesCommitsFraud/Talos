@@ -28,7 +28,7 @@ import { cn, copyTextToClipboard } from '@/lib/utils';
 import { useUi } from '@/state/ui';
 import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
-import { Row } from '../SettingsDialog';
+import { Row } from '../settings/parts';
 import { ApiTokensSection } from '../settings/ApiTokensSection';
 import { GitSyncSection } from '../settings/GitSyncSection';
 import { Button } from '../ui/button';
@@ -338,7 +338,7 @@ function FamilyHead({
       {onChange && (
         <div
           className={cn(
-            'mt-4 flex flex-col gap-3 rounded-xl border px-4 py-3 @lg/settings:flex-row @lg/settings:items-center @lg/settings:justify-between',
+            'mt-4 flex flex-col gap-3 rounded-lg bg-card shadow-hairline-muted px-4 py-3 @lg/settings:flex-row @lg/settings:items-center @lg/settings:justify-between',
             on ? 'border-success/40 bg-success/5' : 'border-border bg-muted/30',
           )}
         >
@@ -380,7 +380,7 @@ function Block({ title, hint, action, children }: { title: string; hint?: string
         </div>
         {action}
       </header>
-      <div className="rounded-xl border px-4">{children}</div>
+      <div className="rounded-lg bg-card shadow-hairline-muted px-4">{children}</div>
     </section>
   );
 }
@@ -455,7 +455,7 @@ function CopyField({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-muted/40 px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre">{value}</pre>
+      <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-card shadow-hairline-muted px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre">{value}</pre>
       <Button
         size="icon-sm"
         variant="ghost"
@@ -485,9 +485,9 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
 
       <ol className="mt-6 grid gap-3 @2xl/settings:grid-cols-3">
         {(['offer', 'token', 'connect'] as const).map((step, i) => (
-          <li key={step} className="rounded-xl border px-4 py-3">
+          <li key={step} className="rounded-lg bg-card shadow-hairline-muted px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-2xs font-semibold text-primary">{i + 1}</span>
+              <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-2xs font-semibold text-link">{i + 1}</span>
               {t(`mcpServer.overview.steps.${step}.title`)}
             </div>
             <p className="mt-1 text-sm leading-snug text-muted-foreground">{t(`mcpServer.overview.steps.${step}.text`)}</p>
@@ -505,7 +505,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
               key={f}
               type="button"
               onClick={() => onOpen(f)}
-              className="group flex flex-col gap-2 rounded-xl border px-4 py-3 text-left transition-colors hover:border-foreground/20 hover:bg-accent/40"
+              className="group flex flex-col gap-2 rounded-lg bg-card shadow-hairline-muted px-4 py-3 text-left transition-colors hover:border-foreground/20 hover:bg-accent/40"
             >
               <div className="flex w-full items-center gap-2 text-sm font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
                 {ICONS[f]}
@@ -533,7 +533,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
       </div>
 
       <h3 className="mt-8 pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.connectTitle')}</h3>
-      <div className="space-y-3 rounded-xl border px-4 py-4">
+      <div className="space-y-3 rounded-lg bg-card shadow-hairline-muted px-4 py-4">
         <div>
           <div className="mb-1 text-sm text-muted-foreground">{t('mcpServer.overview.endpoint')}</div>
           <CopyField value={url} label={t('mcpServer.copy')} />
@@ -584,7 +584,7 @@ function AccessSection({ s }: { s: Draft }) {
       <section className="mb-8">
         <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
         <p className="mt-0.5 mb-2 max-w-[68ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.access.profilesHint')}</p>
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-muted-foreground">

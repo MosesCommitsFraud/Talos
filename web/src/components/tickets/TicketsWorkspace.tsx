@@ -18,10 +18,13 @@ import {
   type Ticket,
 } from '@/api/client';
 import { useUi } from '@/state/ui';
+import { askConfirm } from '../ui/ask';
+import { AdminPage } from '../admin/AdminShell';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { useAuth } from '../auth/AuthGate';
 import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
+import { Segmented } from '../ui/segmented';
 import { TranscriptViewer } from './TranscriptViewer';
 
 type Tab = 'open' | 'archived';
@@ -33,8 +36,8 @@ function TicketRow({ ticket, selected, onSelect }: { ticket: Ticket; selected: b
       type="button"
       onClick={onSelect}
       className={cn(
-        'w-full rounded-lg px-2.5 py-2 text-left transition-colors',
-        selected ? 'bg-accent' : 'hover:bg-accent/60',
+        'w-full cursor-default rounded-md px-2 py-1.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring',
+        selected ? 'bg-pressed' : 'hover:bg-hover',
       )}
     >
       <div className="truncate text-sm">{ticket.title}</div>
@@ -108,7 +111,7 @@ export function TicketsWorkspace() {
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm(t('tickets.deleteConfirm'))) return;
+    if (!(await askConfirm(t('tickets.deleteConfirm'), { danger: true }))) return;
     await deleteTicket(id);
     setSelectedId(null);
     refresh();
@@ -117,35 +120,29 @@ export function TicketsWorkspace() {
   if (!isAdmin) return null;
 
   return (
-    <main className="flex min-w-0 flex-1 overflow-hidden">
-      {/* Left: tabs + ticket list */}
-      <aside className="flex w-72 shrink-0 flex-col border-r">
-        <div className="flex items-center gap-2 px-4 pt-6 pb-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-strong">{t('tickets.title')}</h1>
-        </div>
-        <div className="space-y-2 px-3 pb-2">
-          <div className="flex gap-1 rounded-lg bg-accent/50 p-0.5 text-xs">
-            {(['open', 'archived'] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={cn(
-                  'flex-1 rounded-md px-2 py-1 transition-colors',
-                  tab === key ? 'bg-background shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(`tickets.tab.${key}`)}
-              </button>
-            ))}
-          </div>
+    <AdminPage
+      title={t('tickets.title')}
+      description={t('admin.desc.tickets')}
+      actions={
+        <>
+          <Segmented<Tab>
+            label={t('tickets.title')}
+            value={tab}
+            onChange={setTab}
+            options={(['open', 'archived'] as const).map((value) => ({ value, label: t(`tickets.tab.${value}`) }))}
+          />
           <SearchInput
+            wrapperClassName="w-48"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('tickets.search')}
           />
-        </div>
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
+        </>
+      }
+    >
+      {/* The list on the left, the selected ticket beside it. */}
+      <div className="flex flex-col gap-6 @2xl/settings:flex-row">
+        <div className="shrink-0 space-y-1 @2xl/settings:w-60">
           {isLoading && <p className="px-2 py-8 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
           {!isLoading && rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-2 py-12 text-center text-xs text-muted-foreground">
@@ -157,19 +154,16 @@ export function TicketsWorkspace() {
             <TicketRow key={x.id} ticket={x} selected={x.id === selectedId} onSelect={() => setSelectedId(x.id)} />
           ))}
         </div>
-      </aside>
-
-      {/* Right: the selected ticket */}
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div className="min-w-0 flex-1">
         {!detail ? (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+          <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
             {t('tickets.selectHint')}
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl space-y-5 px-6 py-6">
+          <div className="space-y-6">
             <header className="space-y-2">
-              <h2 className="text-xl font-semibold tracking-tight">{detail.title}</h2>
-              <p className="text-xs text-muted-foreground">
+              <h2 className="text-lg font-[640]">{detail.title}</h2>
+              <p className="text-sm text-muted-foreground">
                 {t('tickets.filedBy', { user: detail.created_by || t('tickets.unknownUser') })}
                 {detail.created_at && ` · ${formatRelativeTime(detail.created_at)}`}
                 {detail.status === 'archived' &&
@@ -193,20 +187,20 @@ export function TicketsWorkspace() {
             </header>
 
             {detail.body && (
-              <section className="rounded-lg border bg-card/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">
+              <section className="rounded-lg bg-card p-5 shadow-hairline-muted text-sm leading-relaxed whitespace-pre-wrap">
                 {detail.body}
               </section>
             )}
 
             <section className="space-y-2">
-              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <h3 className="text-sm leading-4 font-medium">
                 {t('tickets.attachments')}
               </h3>
               {detail.attachments.length === 0 && (
                 <p className="text-sm text-muted-foreground">{t('tickets.noAttachments')}</p>
               )}
               {detail.attachments.map((a) => (
-                <div key={a.id} className="flex items-center gap-2 rounded-lg border px-3 py-2">
+                <div key={a.id} className="flex items-center gap-2 rounded-lg bg-card py-2 pr-2 pl-4 shadow-hairline-muted">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm">{a.session_name || t('common.untitled')}</div>
                     <div className="text-2xs text-muted-foreground">
@@ -230,10 +224,11 @@ export function TicketsWorkspace() {
           </div>
         )}
       </div>
+      </div>
 
       {detail && (
         <TranscriptViewer ticketId={detail.id} attachmentId={viewing} onClose={() => setViewing(null)} />
       )}
-    </main>
+    </AdminPage>
   );
 }

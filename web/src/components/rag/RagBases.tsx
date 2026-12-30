@@ -20,7 +20,7 @@ import {
 } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { DEFAULT_RAG_BASE, useRagBase } from '@/state/ragBase';
-import { Row, Section } from '../SettingsDialog';
+import { Row, Section } from '../settings/parts';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, OnOff, Textarea } from '../ui/misc';
@@ -142,7 +142,7 @@ function AccessEditor({
         ]}
       />
       {restricted && (
-        <div className="space-y-1.5 rounded-md border border-border/60 p-2.5">
+        <div className="space-y-1.5 rounded-md bg-card shadow-hairline-muted p-2.5">
           <p className="text-xs text-muted-foreground/80">{t('rag.access.hint')}</p>
           {accounts.isLoading ? (
             <p className="text-xs text-muted-foreground">{t('common.loading', 'Loading…')}</p>
@@ -354,7 +354,7 @@ function DeleteDialog({
     <Dialog open={!!base} onOpenChange={onOpenChange}>
       <DialogContent title={t('rag.bases.deleteTitle')} className="w-[min(480px,92vw)]">
         <div className="space-y-5 px-5 py-4">
-          <div className="flex gap-3 rounded-md border border-destructive/25 bg-destructive/5 p-3.5">
+          <div className="flex gap-3 rounded-lg border-[0.5px] border-destructive/25 bg-destructive/5 p-3.5">
             <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-destructive-foreground" />
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t('rag.bases.deleteConfirm', { name: base?.name ?? '' })}
@@ -386,7 +386,7 @@ function Chip({ children, className, title }: { children: React.ReactNode; class
 /** A notice above a list: amber, one line of text and its action. */
 function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400">
       <AlertTriangleIcon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 basis-56">{children}</span>
       {action}
@@ -445,7 +445,7 @@ export function MiniRagDatabase({ base }: { base: RagBase }) {
     onError: (e) => setMsg({ text: (e as Error).message, ok: false }),
   });
   return (
-    <div className="mb-8 rounded-xl border bg-card px-4 text-card-foreground">
+    <div className="mb-8 rounded-lg bg-card shadow-hairline-muted px-4 text-card-foreground">
         <Row
           label={t('rag.mini.dbLabel')}
           hint={
@@ -555,7 +555,7 @@ function BaseRow({
   const deletable = !isDefault && (!mini || !base.connection);
   const description = base.description || (mini ? '' : t('rag.bases.noDescription'));
   return (
-    <div className="border-t border-border/60 first:border-t-0">
+    <div className="border-t-[0.5px] border-border first:border-t-0">
       <div className="flex items-center gap-3 py-3">
         <button type="button" onClick={onOpen} className="group flex min-w-0 flex-1 items-start gap-3 text-left">
           <DatabaseIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -573,7 +573,7 @@ function BaseRow({
                 </Chip>
               )}
               {(base.override_count ?? 0) > 0 && (
-                <Chip className="bg-primary/10 text-primary" title={t('rag.bases.overridesHint')}>
+                <Chip className="bg-primary/10 text-link" title={t('rag.bases.overridesHint')}>
                   <SlidersHorizontalIcon className="size-3" />
                   {base.override_count}
                 </Chip>

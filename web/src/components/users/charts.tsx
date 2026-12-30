@@ -236,7 +236,7 @@ export function Bars({
       )}
       {hovered && (
         <div
-          className="pointer-events-none absolute top-0 z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
+          className="pointer-events-none absolute top-0 z-10 rounded-md bg-popover shadow-overlay px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
           style={hx > width / 2 ? { right: width - hx + 8 } : { left: hx + 8 }}
         >
           <div className="mb-0.5 text-[10px] text-muted-foreground tabular-nums">{hovered.title}</div>

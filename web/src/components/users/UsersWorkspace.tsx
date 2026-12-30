@@ -7,10 +7,9 @@ import { useUi } from '@/state/ui';
 import { cn } from '@/lib/utils';
 import { AdminPage } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
-import { Section } from '../SettingsDialog';
+import { Section } from '../settings/parts';
 import { UsersPanel } from '../settings/UsersPanel';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent } from '../ui/dialog';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
 import { ShareBar, TRACK, VIZ, VIZ_ORDER } from './charts';
@@ -47,7 +46,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
       onClick={onOpen}
       className={cn(
         COLS,
-        '-mx-4 w-[calc(100%+2rem)] border-t border-border/60 px-4 py-2.5 text-left text-sm transition-colors first:border-t-0 hover:bg-foreground/[0.03]',
+        '-mx-5 w-[calc(100%+2.5rem)] border-t-[0.5px] border-border px-5 py-2.5 text-left text-sm transition-colors first:border-t-0 hover:bg-foreground/[0.03]',
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
@@ -151,7 +150,7 @@ function Overview({ overview, days, onOpen }: {
           />
         }
       >
-        <div className={cn(COLS, 'hidden h-9 border-b border-border/60 text-xs text-muted-foreground @xl/settings:grid')}>
+        <div className={cn(COLS, 'hidden h-9 border-b-[0.5px] border-border text-xs text-muted-foreground @xl/settings:grid')}>
           <span>{t('users.list.name')}</span>
           <span className="text-right">{t('users.kpi.tokens')}</span>
           <span className="text-right">{t('users.kpi.turns')}</span>
@@ -182,8 +181,8 @@ export function UsersWorkspace() {
   const [rangeKey, setRangeKey] = useState<RangeKey>('30d');
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[1];
   const [selected, setSelected] = useState<string | null>(null);
-  // Account management (create/rename/privileges) lives in the UsersPanel,
-  // opened over the page rather than duplicated here.
+  // Account management (create, rename, privileges) is a level down from the
+  // page, like a single person is.
   const [manageOpen, setManageOpen] = useState(false);
 
   // Admin-only surface. The API enforces this too (require_admin on every
@@ -230,29 +229,26 @@ export function UsersWorkspace() {
     }
     : undefined;
 
-  const manageDialog = (
-    <Dialog open={manageOpen} onOpenChange={setManageOpen}>
-      <DialogContent className="w-[min(760px,94vw)]" title={t('users.manageAccounts')}>
-        <UsersPanel currentUser={auth?.username} />
-      </DialogContent>
-    </Dialog>
-  );
-
   if (!isAdmin) return null;
+
+  if (manageOpen) {
+    return (
+      <AdminPage title={t('users.manageAccounts')} onBack={() => setManageOpen(false)} backLabel={t('users.title')}>
+        <UsersPanel currentUser={auth?.username} />
+      </AdminPage>
+    );
+  }
 
   if (pickedAccount) {
     return (
-      <>
-        <UserDetail
-          key={pickedAccount.username}
-          user={pickedAccount}
-          days={range.days}
-          range={rangeSwitch}
-          onBack={() => setSelected(null)}
-          onManage={() => setManageOpen(true)}
-        />
-        {manageDialog}
-      </>
+      <UserDetail
+        key={pickedAccount.username}
+        user={pickedAccount}
+        days={range.days}
+        range={rangeSwitch}
+        onBack={() => setSelected(null)}
+        onManage={() => setManageOpen(true)}
+      />
     );
   }
 
@@ -282,7 +278,6 @@ export function UsersWorkspace() {
       ) : (
         <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
       )}
-      {manageDialog}
     </AdminPage>
   );
 }

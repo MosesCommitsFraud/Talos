@@ -17,7 +17,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useRagConsole } from '@/state/ragConsole';
 import { useUi } from '@/state/ui';
-import { Row, Section, Segmented } from '../SettingsDialog';
+import { Row, Section } from '../settings/parts';
+import { Segmented } from '../ui/segmented';
 import { Button } from '../ui/button';
 import { toastSaved } from '../ui/toast';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
@@ -111,7 +112,7 @@ function FeatureRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="border-t border-border/60 py-3 first:border-t-0">
+    <div className="border-t-[0.5px] border-border py-3 first:border-t-0">
       <div
         className={cn(
           'flex flex-col gap-2 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6',
@@ -153,7 +154,7 @@ function ServiceBlock({
   children: ReactNode;
 }) {
   return (
-    <div className="border-t border-border/60 py-4 first:border-t-0">
+    <div className="border-t-[0.5px] border-border py-4 first:border-t-0">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground">{title}</h3>
@@ -328,7 +329,7 @@ export function RagSettingsForm({
     if (!isOverride(k)) return undefined;
     return (
       <span className="inline-flex items-center gap-1">
-        <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">
+        <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-link">
           {t('rag.settings.overridden')}
         </span>
         <button
@@ -742,7 +743,7 @@ export function RagSettingsForm({
 
       <Section title={t('settings.rag.group.enrichment')}>
         {toggle('contextual_retrieval_enabled', t('settings.rag.contextualEnabled'), t('settings.rag.note.contextual'), t('settings.rag.hint.contextualEnabled'))}
-        <div className="grid gap-3 border-t border-border/60 py-4 @lg:grid-cols-2">
+        <div className="grid gap-3 border-t-[0.5px] border-border py-4 @lg:grid-cols-2">
           {field('auto_keywords_n', t('settings.rag.autoKeywords'), { type: 'number', hint: t('settings.rag.hint.autoKeywords'), def: 0 })}
           {field('auto_questions_n', t('settings.rag.autoQuestions'), { type: 'number', hint: t('settings.rag.hint.autoQuestions'), def: 0 })}
         </div>
@@ -925,7 +926,7 @@ export function RagSettingsForm({
                     {t(`settings.rag.tabs.${k}`)}
                     {count > 0 && (
                       <span
-                        className="rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-primary"
+                        className="rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-link"
                         title={t('rag.settings.overridden')}
                       >
                         {count}

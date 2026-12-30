@@ -1,11 +1,16 @@
+import { askConfirm } from '../ui/ask';
 import { DownloadIcon, FileIcon, FolderIcon, PencilIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from '@/lib/icons';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AdminTabs } from './AdminShell';
+import { buttonVariants } from '../ui/button';
+import { Textarea } from '../ui/misc';
+import { SearchInput } from '../ui/search';
 
 const Terminal = lazy(() => import('./DeviceTerminal'));
 const base = '/api/admin/device';
-const button = 'inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 hover:bg-accent disabled:opacity-50';
-const icon = 'rounded-md p-2 hover:bg-accent disabled:opacity-50';
+const button = buttonVariants({ variant: 'outline' });
+const icon = buttonVariants({ variant: 'ghost-muted', size: 'icon-sm' });
 type Entry = { name: string; kind: 'file' | 'dir' | 'other'; size: number; modified: number };
 type Listing = { entries: Entry[]; free: number | null; total: number | null };
 type Status = { files: boolean; shell: boolean; account?: string; origin?: string; ready?: boolean };
@@ -35,19 +40,17 @@ export function DevicePanel() {
     return () => controller.abort();
   }, []);
 
-  if (!status) return <p className="px-8">{error ? t('admin.device.failed') : '…'}</p>;
+  if (!status) return <p className="text-sm text-muted-foreground">{error ? t('admin.device.failed') : '…'}</p>;
 
   const tabs = [...(status.shell ? ['personal', 'shell'] : []), ...(status.files ? ['share'] : [])];
   const current = tabs.includes(tab) ? tab : tabs[0];
   const personal = current === 'personal' || current === 'shell';
   const wrongOrigin = personal && status.origin !== location.origin;
   const ready = personal && !wrongOrigin && status.ready;
-  return <section className="space-y-4 px-4 pb-8 text-sm sm:px-10">
-    {!current && <p>{t('admin.device.locked')}</p>}
-    {tabs.length > 1 && <div className="flex flex-wrap gap-2">
-      {tabs.map(key => <button key={key} className={button + ' aria-pressed:bg-accent'}
-        aria-pressed={current === key} onClick={() => setTab(key)}>{t('admin.device.' + key)}</button>)}
-    </div>}
+  return <section className="space-y-4 text-sm">
+    {!current && <p className="text-muted-foreground">{t('admin.device.locked')}</p>}
+    {tabs.length > 1 && <AdminTabs value={current} onChange={setTab} label={t('admin.device.files')}
+      options={tabs.map(key => ({ value: key, label: t('admin.device.' + key) }))} />}
     {status.account && current !== 'share' && <p>{t('admin.device.account')} · <strong>{status.account}</strong></p>}
     {wrongOrigin && status.origin?.startsWith('https://') &&
       <a className="underline" href={status.origin + '/#/admin/device'}>{t('admin.device.openSecure')}</a>}
@@ -155,7 +158,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
       {error && <p role="alert" className="text-destructive">{t('admin.device.' + error)}</p>}
       {editor ? <>
         <p className="break-all font-mono">{editor.path}</p>
-        <textarea className="h-[50vh] w-full rounded-lg border border-border bg-transparent p-3 font-mono"
+        <Textarea className="h-[50vh] font-mono"
           value={editor.content} disabled={busy} spellCheck={false}
           onChange={event => setEditor({ ...editor, content: event.target.value })} />
         <div className="flex gap-2">
@@ -197,19 +200,19 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
             </div>
           </div> : null}
           <div className="flex flex-wrap gap-2">
-            <input type="search" className={button + ' min-w-0 flex-1 bg-transparent'} value={filter}
+            <SearchInput wrapperClassName="min-w-0 flex-1" value={filter}
               placeholder={t('admin.device.filter')} onChange={e => setFilter(e.target.value)} />
-            <select className={button + ' bg-background'} value={sort} aria-label={t('admin.device.files')}
+            <select className={button} value={sort} aria-label={t('admin.device.files')}
               onChange={e => setSort(e.target.value as typeof sort)}>
               {['name', 'size', 'modified'].map(k => <option key={k} value={k}>{t('admin.device.' + k)}</option>)}
             </select>
           </div>
-          <div className="divide-y divide-border rounded-xl border border-border">
+          <div className="divide-y-[0.5px] divide-border rounded-lg bg-card shadow-hairline-muted">
             {listing && !entries.length && <p className="p-5 text-center text-muted-foreground">{t('admin.device.empty')}</p>}
             {entries.map(e => {
               const target = child(e.name);
               const query = '?path=' + encodeURIComponent(target);
-              return <div key={e.name} className="flex items-center gap-2 px-3 py-2">
+              return <div key={e.name} className="flex items-center gap-2 px-4 py-2.5 text-sm">
                 {e.kind === 'dir' ? <FolderIcon size={17} className="shrink-0 text-primary" /> : <FileIcon size={17} className="shrink-0" />}
                 <div className="min-w-0 flex-1 break-all">
                   {e.kind === 'dir' ? <button className="text-left hover:underline" disabled={busy}
@@ -234,8 +237,8 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
                   </a>}
                 </>}
                 {e.kind !== 'other' && <button className={icon + ' hover:text-destructive'} disabled={busy}
-                  title={t('admin.device.remove')} onClick={() => {
-                    if (window.confirm(t('admin.device.confirm', { path: target })))
+                  title={t('admin.device.remove')} onClick={async () => {
+                    if (await askConfirm(t('admin.device.confirm', { path: target }), { danger: true }))
                       void load(path, () => api('/files' + query, { method: 'DELETE' }));
                   }}><Trash2Icon size={16} /></button>}
               </div>;

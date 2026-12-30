@@ -124,9 +124,12 @@ function PrimaryAction({
   );
 }
 
+/** What stood in the box, unsent, when the chat was left for another page. */
+let unsent: { text: string; pending: UploadedFile[] } | null = null;
+
 export function Composer() {
   const { t, i18n } = useTranslation();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => unsent?.text ?? '');
   // Empty-state prompt: one of a handful, re-rolled whenever the box goes empty
   // (mount, send, clear) and held steady while there is text to type over.
   const placeholders = useMemo(() => {
@@ -148,7 +151,13 @@ export function Composer() {
     }
     wasEmpty.current = empty;
   }, [empty, placeholders]);
-  const [pending, setPending] = useState<UploadedFile[]>([]);
+  const [pending, setPending] = useState<UploadedFile[]>(() => unsent?.pending ?? []);
+  const held = useRef({ text, pending });
+  useEffect(() => { held.current = { text, pending }; });
+  useEffect(() => {
+    unsent = null;
+    return () => { unsent = held.current; };
+  }, []);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);

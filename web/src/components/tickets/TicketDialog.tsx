@@ -46,7 +46,7 @@ function ChatPicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 w-full items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 text-left text-sm transition-colors hover:bg-accent/50 dark:bg-input/20"
+        className="flex h-8 w-full items-center gap-2 rounded-md bg-background px-2.5 text-left text-sm shadow-field outline-none hover:bg-hover focus-visible:shadow-[0_0_0_1px_var(--ring)]"
       >
         <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <span className={cn('min-w-0 flex-1 truncate', selected.length === 0 && 'text-muted-foreground')}>
@@ -60,7 +60,7 @@ function ChatPicker({
       {/* In flow rather than absolutely positioned: the dialog body is its own
           scroll container, so a floating popup would be clipped by it. */}
       {open && (
-        <div className="mt-1 w-full overflow-hidden rounded-lg border bg-popover shadow-lg">
+        <div className="mt-1 w-full overflow-hidden rounded-lg bg-popover shadow-overlay">
           <div className="border-b p-1.5">
             <SearchInput
               autoFocus

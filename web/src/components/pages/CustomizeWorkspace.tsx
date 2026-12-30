@@ -24,6 +24,7 @@ import {
 import type { SharedSkill } from '@/api/client';
 import { formatRelativeTime } from '@/lib/utils';
 import { cn } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { Markdown } from '../Markdown';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
@@ -137,7 +138,7 @@ function SkillDialog({
               {!data && !isError && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
               {data && (body ? <Markdown text={body} /> : <p className="text-sm text-muted-foreground">{t('customize.skillEmpty')}</p>)}
               {data && data.file_paths.length > 0 && (
-                <section className="mt-6 border-t border-border/60 pt-3">
+                <section className="mt-6 border-t-[0.5px] border-border pt-3">
                   <h3 className="text-sm font-semibold text-foreground">
                     {t('settings.skills.files', { count: data.file_paths.length })}
                   </h3>
@@ -179,7 +180,7 @@ function SkillRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="group relative flex items-center gap-3 border-b border-border/60 py-2.5 pr-2 pl-4 last:border-b-0 hover:bg-accent/60">
+    <div className="group relative flex items-center gap-3 border-b-[0.5px] border-border py-2.5 pr-2 pl-4 last:border-b-0 hover:bg-accent/60">
       {/* The row itself is the button; it lies under the controls so they keep
           their own clicks and the row stays one tab stop. */}
       <button
@@ -280,7 +281,7 @@ export function SkillsLibrary({ onEdit }: { onEdit: (target: SkillEditorTarget) 
   };
 
   const remove = async (skill: SharedSkill) => {
-    if (!window.confirm(t('customize.deleteConfirm', { name: skill.name }))) return;
+    if (!(await askConfirm(t('customize.deleteConfirm', { name: skill.name }), { danger: true }))) return;
     setError('');
     try {
       await deleteSharedSkill(skill.name);
@@ -354,7 +355,7 @@ export function SkillsLibrary({ onEdit }: { onEdit: (target: SkillEditorTarget) 
         />
       )}
       {skills.length > 0 && (
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-lg bg-card shadow-hairline-muted">
           {skills.map((s) => (
             <SkillRow
               key={s.name}

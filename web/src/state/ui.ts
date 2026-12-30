@@ -11,23 +11,32 @@ import type { ArtifactSelection } from '@/api/types';
  *  the model's notes on the databases (`#/memories`), `ai` in the admin page
  *  for the AI defaults (`#/ai/<section>`), `mcp` in the admin page for what
  *  this instance offers over its own MCP endpoint (`#/mcp/<section>`),
- *  `models` in the admin page for the model endpoints (`#/models/<section>`), and
+ *  `models` in the admin page for the model endpoints (`#/models/<section>`),
+ *  `settings` in the personal settings (`#/settings/<panel>`), and
  *  `projects` / `artifacts`
  *  / `customize` in the three pages the sidebar's primary nav opens. */
-export type AppView = 'chat' | 'models' | 'ai' | 'mcp' | 'rag' | 'users' | 'tickets' | 'memories' | 'projects' | 'artifacts' | 'customize' | 'modeltest' | 'monitoring' | 'admin';
+const VIEWS = ['chat', 'settings', 'models', 'ai', 'mcp', 'rag', 'users', 'tickets', 'memories', 'projects', 'artifacts', 'customize', 'modeltest', 'monitoring', 'admin'] as const;
+export type AppView = (typeof VIEWS)[number];
 
-/** Admin pages that used to be panels of the settings dialog. They live under
- *  `#/admin/<panel>` in the admin area. */
+/** Settings everyone has for themselves, under `#/settings/<panel>`. */
+export const PERSONAL_PANELS = ['appearance', 'personalization', 'memory', 'shortcuts', 'account', 'usage'] as const;
+export type PersonalPanel = (typeof PERSONAL_PANELS)[number];
+export const isPersonalPanel = (page: string): page is PersonalPanel => (PERSONAL_PANELS as readonly string[]).includes(page);
+
+/** Instance-wide settings without a view of their own: `#/admin/<panel>`. */
 export const ADMIN_PANELS = ['assistants', 'integrations', 'web', 'mcpServers', 'plugins', 'tools', 'skills', 'sandboxes', 'device', 'system'] as const;
 export type AdminPanel = (typeof ADMIN_PANELS)[number];
 
-/** Views that make up the admin area. While one is open the app swaps its chat
- *  sidebar for the admin navigation: one sidebar, never two. */
-const ADMIN_VIEWS: readonly AppView[] = ['models', 'ai', 'mcp', 'rag', 'users', 'tickets', 'memories', 'modeltest', 'monitoring', 'admin'];
-export const isAdminView = (view: AppView) => ADMIN_VIEWS.includes(view);
+/** Views that make up the settings. While one is open the app swaps its chat
+ *  sidebar for the settings navigation: one sidebar, never two. */
+const SETTINGS_VIEWS: readonly AppView[] = ['settings', 'models', 'ai', 'mcp', 'rag', 'users', 'tickets', 'memories', 'modeltest', 'monitoring', 'admin'];
+export const isSettingsView = (view: AppView) => SETTINGS_VIEWS.includes(view);
 
-/** Every page of the admin area: a view of its own, or one of the panels. */
-export type AdminPage = Exclude<AppView, 'chat' | 'projects' | 'artifacts' | 'customize' | 'admin'> | AdminPanel;
+/** Every settings page: a view of its own, or one of the panels. */
+export type SettingsPage = Exclude<AppView, 'chat' | 'projects' | 'artifacts' | 'customize' | 'settings' | 'admin'> | AdminPanel | PersonalPanel;
+
+/** Pages for the primary admin only: they reach the machine Talos runs on. */
+export const MAIN_ADMIN_PAGES: readonly SettingsPage[] = ['device', 'plugins'];
 
 /** The tabs of the card right of the chat. */
 export type DockTab = 'preview' | 'files' | 'tasks' | 'metrics' | 'context';
@@ -55,9 +64,7 @@ function viewFromHash(): AppView {
   // (`#/rag/<id>`, `#/rag/global`) to deep-link one base, and all of them still
   // resolve to the `rag` view.
   const slug = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return slug === 'models' || slug === 'ai' || slug === 'mcp' || slug === 'rag' || slug === 'users' || slug === 'tickets' || slug === 'memories' || slug === 'projects' || slug === 'artifacts' || slug === 'customize' || slug === 'modeltest' || slug === 'monitoring' || slug === 'admin'
-    ? slug
-    : 'chat';
+  return (VIEWS as readonly string[]).includes(slug) ? (slug as AppView) : 'chat';
 }
 
 /** `#/admin/<panel>` names the panel shown under the `admin` view. */
@@ -65,6 +72,13 @@ function adminPanelFromHash(): AdminPanel {
   if (typeof location === 'undefined') return 'tools';
   const [slug, sub] = location.hash.replace(/^#\/?/, '').split('/');
   return slug === 'admin' && (ADMIN_PANELS as readonly string[]).includes(sub) ? (sub as AdminPanel) : 'tools';
+}
+
+/** `#/settings/<panel>` names the panel shown under the `settings` view. */
+function settingsPanelFromHash(): PersonalPanel {
+  if (typeof location === 'undefined') return 'appearance';
+  const [slug, sub] = location.hash.replace(/^#\/?/, '').split('/');
+  return slug === 'settings' && isPersonalPanel(sub ?? '') ? (sub as PersonalPanel) : 'appearance';
 }
 
 /** `#/projects/<id>` opens that project's page on load. */
@@ -78,6 +92,7 @@ function hashFor(view: AppView, openProject: string | null): string {
   if (view === 'chat') return location.pathname + location.search;
   if (view === 'projects' && openProject) return `#/projects/${encodeURIComponent(openProject)}`;
   if (view === 'admin') return `#/admin/${useUi.getState().adminPanel}`;
+  if (view === 'settings') return `#/settings/${useUi.getState().settingsPanel}`;
   return `#/${view}`;
 }
 
@@ -99,8 +114,14 @@ interface UiState {
   setView: (view: AppView, opts?: { replace?: boolean }) => void;
   /** The panel the `admin` view shows. */
   adminPanel: AdminPanel;
-  /** Open any page of the admin area, by its name. */
-  openAdmin: (page: AdminPage) => void;
+  /** The panel the `settings` view shows. */
+  settingsPanel: PersonalPanel;
+  /** Open any settings page, by its name. */
+  openSettings: (page?: SettingsPage) => void;
+  /** Back to where the settings were opened from. */
+  closeSettings: () => void;
+  /** The view that was on screen before the settings. */
+  settingsFrom: AppView;
   /** Set by a form while it holds unsaved work. Leaving goes through it, and it
    *  calls `proceed` once the user has decided; if they stay, it never does. */
   leaveGuard: ((proceed: () => void) => void) | null;
@@ -159,19 +180,23 @@ export const useUi = create<UiState>((set, get) => ({
     else go();
   },
   adminPanel: adminPanelFromHash(),
-  openAdmin: (page) => {
-    if ((ADMIN_PANELS as readonly string[]).includes(page)) {
-      const go = () => {
-        set({ adminPanel: page as AdminPanel, view: 'admin' });
-        visit(`#/admin/${page}`);
-      };
-      const { leaveGuard, view, adminPanel } = get();
-      if (leaveGuard && !(view === 'admin' && adminPanel === page)) leaveGuard(go);
-      else go();
-    } else {
+  settingsPanel: settingsPanelFromHash(),
+  openSettings: (page = 'appearance') => {
+    const personal = isPersonalPanel(page);
+    if (!personal && !(ADMIN_PANELS as readonly string[]).includes(page)) {
       get().setView(page as AppView);
+      return;
     }
+    const go = () => {
+      set(personal ? { settingsPanel: page, view: 'settings' } : { adminPanel: page as AdminPanel, view: 'admin' });
+      visit(`#/${personal ? 'settings' : 'admin'}/${page}`);
+    };
+    const { leaveGuard } = get();
+    if (leaveGuard && selectSettingsPage(get()) !== page) leaveGuard(go);
+    else go();
   },
+  settingsFrom: 'chat',
+  closeSettings: () => get().setView(get().settingsFrom),
   leaveGuard: null,
   setLeaveGuard: (leaveGuard) => set({ leaveGuard }),
   dock: null,
@@ -218,12 +243,15 @@ export const useUi = create<UiState>((set, get) => ({
  * (`#/rag/<id>`) is that page's own business. */
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', (e) => {
-    const next = { view: viewFromHash(), adminPanel: adminPanelFromHash(), openProject: projectFromHash() };
+    const next = { view: viewFromHash(), adminPanel: adminPanelFromHash(), settingsPanel: settingsPanelFromHash(), openProject: projectFromHash() };
     const now = useUi.getState();
-    const samePage = next.view === now.view && (next.view !== 'admin' || next.adminPanel === now.adminPanel);
+    const samePage = next.view === now.view
+      && (next.view !== 'admin' || next.adminPanel === now.adminPanel)
+      && (next.view !== 'settings' || next.settingsPanel === now.settingsPanel);
     const show = () => useUi.setState({
       view: next.view,
       ...(next.view === 'admin' && { adminPanel: next.adminPanel }),
+      ...(next.view === 'settings' && { settingsPanel: next.settingsPanel }),
       ...(next.view === 'projects' && { openProject: next.openProject }),
     });
     if (samePage || !now.leaveGuard) {
@@ -337,11 +365,15 @@ export function openRagBase(id: string) {
   useUi.setState({ view: 'rag' });
 }
 
-/** The admin page on screen, or null outside the admin area. */
-export const selectAdminPage = (s: UiState): AdminPage | null =>
-  s.view === 'admin' ? s.adminPanel : isAdminView(s.view) ? (s.view as AdminPage) : null;
+/** The settings page on screen, or null outside the settings. */
+export const selectSettingsPage = (s: UiState): SettingsPage | null =>
+  s.view === 'admin' ? s.adminPanel
+    : s.view === 'settings' ? s.settingsPanel
+      : isSettingsView(s.view) ? (s.view as SettingsPage) : null;
 
-// Whatever opened a tab, the card comes back on it the next time.
 useUi.subscribe((s, before) => {
+  // Whatever opened a tab, the card comes back on it the next time.
   if (s.dock && s.dock !== before.dock) useUi.setState({ lastDock: s.dock });
+  // Whatever opened the settings, closing them goes back there.
+  if (isSettingsView(s.view) && !isSettingsView(before.view)) useUi.setState({ settingsFrom: before.view });
 });

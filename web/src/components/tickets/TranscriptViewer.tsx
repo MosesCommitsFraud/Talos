@@ -54,7 +54,7 @@ function PartialBadge() {
   return (
     <span
       title={t('tickets.viewer.partialHint')}
-      className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] text-primary"
+      className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] text-link"
     >
       {t('tickets.viewer.partial')}
     </span>
@@ -111,7 +111,7 @@ function ArtifactStrip({
           return (
             <div
               key={file.path}
-              className="flex w-[210px] max-w-full items-center gap-2 rounded-lg border bg-card px-2 py-1.5"
+              className="flex w-[210px] max-w-full items-center gap-2 rounded-lg bg-card shadow-hairline-muted px-2 py-1.5"
             >
               {isImage && viewUrl ? (
                 <button

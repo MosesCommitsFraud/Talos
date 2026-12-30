@@ -159,7 +159,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="h-[min(70vh,720px)] overflow-auto rounded-lg border border-border bg-muted/30 py-1 font-mono text-2xs leading-[1.45]"
+        className="h-[min(70vh,720px)] overflow-auto rounded-lg bg-card shadow-hairline-muted/30 py-1 font-mono text-2xs leading-[1.45]"
       >
         {shown.length === 0 ? (
           <div className="p-3">

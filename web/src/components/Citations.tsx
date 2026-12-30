@@ -196,7 +196,7 @@ export function CitationLink({ c }: { c: Citation }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex h-6 items-center gap-0.5 rounded-full px-2 text-2xs font-medium text-primary transition-colors hover:bg-primary/10"
+      className="inline-flex h-6 items-center gap-0.5 rounded-full px-2 text-2xs font-medium text-link transition-colors hover:bg-primary/10"
     >
       {t('messages.openSource')} <ArrowUpRightIcon className="size-3" />
     </a>
@@ -236,7 +236,7 @@ export function PassageNav({
   const btn =
     'flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
   return (
-    <div className="-mx-1.5 mt-2 flex items-center gap-0.5 border-t border-border/60 px-0.5 pt-1.5 empty:hidden has-[>span:only-child:empty]:hidden">
+    <div className="-mx-1.5 mt-2 flex items-center gap-0.5 border-t-[0.5px] border-border px-0.5 pt-1.5 empty:hidden has-[>span:only-child:empty]:hidden">
       {count > 1 && (
         <>
           <button type="button" aria-label={t('messages.prevPassage')} className={btn} onClick={() => onStep((index + count - 1) % count)}>
@@ -308,7 +308,7 @@ function CitationPill({ cites }: { cites: Citation[] }) {
           // Radix mirrors the children into a hidden copy for screen readers
           // unless given a label — a second stepper with its own key handler.
           aria-label={cites.map((c) => c.title).join(', ')}
-          className="z-50 w-80 max-w-[calc(100vw-24px)] rounded-xl border bg-popover px-3 pt-2.5 pb-2 shadow-lg"
+          className="z-50 w-80 max-w-[calc(100vw-24px)] rounded-lg bg-popover px-3 pt-2.5 pb-2 shadow-overlay"
         >
           <CitationCard key={shown.n} c={shown} />
           <PassageNav index={idx} count={cites.length} onStep={setIdx} active={open}>

@@ -176,7 +176,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileInput.current?.click(); }}
         className={cn(
-          'flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed px-4 py-5 text-center transition-colors',
+          'flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-5 text-center transition-colors',
           dragging ? 'border-primary bg-primary/5' : 'border-border hover:border-ring/60 hover:bg-accent/30',
         )}
       >
@@ -227,7 +227,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
             </button>
           )}
         </div>
-        <div className={cn('overflow-y-auto rounded-xl border bg-card px-3', inline ? 'max-h-72' : 'min-h-0 flex-1')}>
+        <div className={cn('overflow-y-auto rounded-lg bg-card shadow-hairline-muted px-3', inline ? 'max-h-72' : 'min-h-0 flex-1')}>
           {list.length === 0 ? (
             <p className="py-2.5 text-xs text-muted-foreground">{t('settings.rag.queueEmpty')}</p>
           ) : (
@@ -236,7 +236,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
               const name = j.current_file ? j.current_file.split('/').pop() : (j.directory || j.message);
               const total = j.total_count ?? 0;
               return (
-                <div key={j.id} className="border-t border-border/60 py-2 text-xs first:border-t-0">
+                <div key={j.id} className="border-t-[0.5px] border-border py-2 text-xs first:border-t-0">
                   <div className="flex items-center gap-2">
                     <span className="shrink-0 font-medium">{t(`settings.rag.status.${j.status}`, j.status)}</span>
                     <span className={cn('min-w-0 flex-1 truncate', j.status === 'failed' ? 'text-destructive-foreground' : 'text-muted-foreground')} title={j.message}>
@@ -281,7 +281,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
       {/* Error console */}
       <div className={cn('flex flex-col', inline ? '' : 'min-h-0 flex-1')}>
         <span className={heading}>{t('rag.console')}</span>
-        <div className={cn('overflow-y-auto rounded-xl border bg-muted/40 p-2.5 font-mono text-2xs leading-relaxed', inline ? 'max-h-48' : 'min-h-0 flex-1')}>
+        <div className={cn('overflow-y-auto rounded-lg bg-card shadow-hairline-muted p-2.5 font-mono text-2xs leading-relaxed', inline ? 'max-h-48' : 'min-h-0 flex-1')}>
           {consoleLines.length === 0 ? (
             <span className="text-muted-foreground">{t('rag.consoleEmpty')}</span>
           ) : (
@@ -303,7 +303,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
       <Dialog open={rebuildConfirmOpen} onOpenChange={setRebuildConfirmOpen}>
         <DialogContent title={t('rag.rebuildConfirmTitle')} className="w-[min(480px,92vw)]">
           <div className="space-y-5 px-5 py-4">
-            <div className="flex gap-3 rounded-md border border-destructive/25 bg-destructive/5 p-3.5">
+            <div className="flex gap-3 rounded-lg border-[0.5px] border-destructive/25 bg-destructive/5 p-3.5">
               <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-destructive-foreground" />
               <p className="text-sm leading-relaxed text-muted-foreground">{t('rag.rebuildConfirm')}</p>
             </div>
@@ -330,7 +330,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
     );
   }
   return (
-    <aside aria-label={title} className="flex w-72 shrink-0 flex-col border-l border-border bg-sidebar">
+    <aside aria-label={title} className="flex w-72 shrink-0 flex-col border-l-[0.5px] border-border bg-background">
       <div className="shrink-0 px-4 pt-6 pb-2">
         <h2 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-strong">{title}</h2>
       </div>

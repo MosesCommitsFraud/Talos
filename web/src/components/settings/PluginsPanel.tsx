@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRightIcon, CopyIcon } from '@/lib/icons';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Page, Row, Section } from '../SettingsDialog';
+import { askConfirm } from '../ui/ask';
+import { Page, Row, Section } from './parts';
 import { Button } from '../ui/button';
 import { Field, FormGrid, Input } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -121,7 +122,10 @@ function Installed({ plugin: p, ...offers }: { plugin: Plugin } & Offers) {
           size="sm"
           variant="destructive-outline"
           disabled={change.isPending}
-          onClick={() => window.confirm(t('settings.plugins.confirmRemove', { name: p.title })) && change.mutate({ path, method: 'DELETE' })}
+          onClick={async () => {
+            const question = t('settings.plugins.confirmRemove', { name: p.title });
+            if (await askConfirm(question, { danger: true, action: t('common.remove') })) change.mutate({ path, method: 'DELETE' });
+          }}
         >
           {t('settings.plugins.remove')}
         </Button>
@@ -182,7 +186,7 @@ function Inside({ plugin: p, running, ...offers }: { plugin: Plugin; running: bo
   };
   return (
     <>
-      <div className="border-t border-border/60 py-3">
+      <div className="border-t-[0.5px] border-border py-3">
         <PluginPage src={`/api/admin/plugins${at(p.name)}/page`} title={p.title} onCall={call} />
       </div>
       {p.variables.length > 0 && <Fold label={t('settings.plugins.connection')}>{settings}</Fold>}
@@ -194,7 +198,7 @@ function Inside({ plugin: p, running, ...offers }: { plugin: Plugin; running: bo
 function Fold({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-t border-border/60">
+    <div className="border-t-[0.5px] border-border">
       <button type="button" aria-expanded={open} className="flex w-full items-center gap-1.5 py-3 text-left text-sm text-muted-foreground hover:text-foreground" onClick={() => setOpen(!open)}>
         <ChevronRightIcon className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
         {label}
@@ -227,7 +231,7 @@ function PluginSettings({ plugin: p, servers, speechServer }: { plugin: Plugin }
   const dirty = Object.keys(env).length > 0 || endpoint !== undefined || speech !== undefined;
   if (p.variables.length === 0) return null;
   return (
-    <div className="border-t border-border/60 py-3">
+    <div className="border-t-[0.5px] border-border py-3">
       <FormGrid>
         {p.takes_model_server && (
           <Field label={t('settings.plugins.modelServer')} hint={t('settings.plugins.modelServerHint')} className="@lg/form:col-span-2">
@@ -281,7 +285,7 @@ function Tools({ name, tools }: { name: string; tools: Tool[] }) {
   return (
     <>
       {tools.map((tool) => <ToolRow key={tool.name} plugin={name} tool={tool} />)}
-      <p className="border-t border-border/60 py-3 text-xs text-muted-foreground">{t('settings.plugins.toolsHint')}</p>
+      <p className="border-t-[0.5px] border-border py-3 text-xs text-muted-foreground">{t('settings.plugins.toolsHint')}</p>
     </>
   );
 }
@@ -299,7 +303,7 @@ function ToolRow({ plugin, tool }: { plugin: string; tool: Tool }) {
   });
   const label = tool.title || tool.name;
   return (
-    <div className="border-t border-border/60">
+    <div className="border-t-[0.5px] border-border">
       <Row label={label} hint={tool.description}>
         {tool.inputs.map((i) => (
           <Input
@@ -316,7 +320,11 @@ function ToolRow({ plugin, tool }: { plugin: string; tool: Tool }) {
           size="sm"
           variant={tool.destructive ? 'destructive-outline' : 'outline'}
           disabled={run.isPending || tool.inputs.some((i) => i.required && !args[i.name])}
-          onClick={() => (!tool.destructive || window.confirm(t('settings.plugins.confirmTool', { name: label }))) && run.mutate()}
+          onClick={async () => {
+            const question = t('settings.plugins.confirmTool', { name: label });
+            const options = { danger: true, action: t('settings.plugins.run') };
+            if (!tool.destructive || (await askConfirm(question, options))) run.mutate();
+          }}
         >
           {t('settings.plugins.run')}
         </Button>
@@ -367,7 +375,7 @@ function Add({ installed }: { installed: Plugin[] }) {
         </Button>
         <Trouble error={look.error} />
       </div>
-      {found?.plugins.length === 0 && <p className="border-t border-border/60 py-3 text-sm text-muted-foreground">{t('settings.plugins.none')}</p>}
+      {found?.plugins.length === 0 && <p className="border-t-[0.5px] border-border py-3 text-sm text-muted-foreground">{t('settings.plugins.none')}</p>}
       {found?.plugins.map((p) => (
         <Row key={p.name} label={`${p.title} ${p.version}`} hint={p.problem || `${p.description} · ${p.image}`}>
           {!p.problem && (

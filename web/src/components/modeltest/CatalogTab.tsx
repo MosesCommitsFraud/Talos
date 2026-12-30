@@ -14,6 +14,7 @@ import {
   type Question,
 } from '@/api/modeltest';
 import { cn } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
 import { Field, FormGrid, Input, OnOff, Textarea } from '../ui/misc';
@@ -111,7 +112,7 @@ export function CatalogTab() {
       </div>
 
       {total === 0 && (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">{t('modelTest.catalog.empty')}</p>
+        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t('modelTest.catalog.empty')}</p>
       )}
 
       {groups.map(([cat, questions]) => (
@@ -119,7 +120,7 @@ export function CatalogTab() {
           <h2 className="mb-2 text-sm font-semibold text-strong">
             {cat} <span className="font-normal text-muted-foreground">· {questions.length}</span>
           </h2>
-          <ul className="divide-y overflow-hidden rounded-xl border">
+          <ul className="divide-y overflow-hidden rounded-lg bg-card shadow-hairline-muted">
             {questions.map((q) => (
               <li key={q.id}>
                 <button
@@ -331,7 +332,9 @@ function QuestionDialog({
             <Button
               variant="destructive-outline"
               size="sm"
-              onClick={() => window.confirm(t('modelTest.catalog.deleteConfirm', { id: initial.id })) && remove.mutate()}
+              onClick={async () => {
+                if (await askConfirm(t('modelTest.catalog.deleteConfirm', { id: initial.id }), { danger: true })) remove.mutate();
+              }}
             >
               <Trash2Icon className="size-4" /> {t('common.delete')}
             </Button>

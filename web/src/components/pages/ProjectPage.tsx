@@ -45,6 +45,7 @@ import {
 } from '@/api/client';
 import { artifactDisplayName, displayName } from '@/lib/files';
 import { formatRelativeTime } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { useAuth } from '../auth/AuthGate';
 import { Composer } from '../Composer';
 import { FileTypeIcon } from '../FileTypeIcon';
@@ -59,7 +60,7 @@ import { EmptyState } from './parts';
 
 const REFRESH_MS = 15_000;
 const FIELD_CLASS =
-  'w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/25 dark:bg-input/20';
+  'w-full rounded-md bg-background px-2.5 py-1.5 text-sm shadow-field outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_1px_var(--ring)]';
 const ROW_ICON_BUTTON =
   'flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
@@ -80,7 +81,7 @@ function Panel({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <section className="border-b border-border/60 py-3 first:pt-0">
+    <section className="border-b-[0.5px] border-border py-3 first:pt-0">
       <div className="flex min-h-7 items-center gap-2">
         <button
           type="button"
@@ -200,8 +201,8 @@ function WorkspacePanel({ projectId }: { projectId: string }) {
     if (!name || parent === null) return;
     void attempt(() => createProjectFolder(projectId, parent ? `${parent}/${name}` : name));
   };
-  const remove = (path: string, sessionId: string, label: string) => {
-    if (!window.confirm(t('projects.deleteFileConfirm', { name: label }))) return;
+  const remove = async (path: string, sessionId: string, label: string) => {
+    if (!(await askConfirm(t('projects.deleteFileConfirm', { name: label }), { danger: true }))) return;
     void attempt(() => deleteLibraryArtifact({ path, sessionId }));
   };
 
@@ -275,7 +276,7 @@ function FolderNameInput({ onDone, depth = 0 }: { onDone: (name: string) => void
         if (e.key === 'Enter') onDone(e.currentTarget.value.trim());
         if (e.key === 'Escape') onDone('');
       }}
-      className="mb-1 h-7 w-[calc(100%-4px)] rounded-md border border-ring bg-transparent px-2 text-sm outline-none"
+      className="mb-1 h-7 w-[calc(100%-4px)] rounded-md bg-background px-2 text-sm shadow-[0_0_0_1px_var(--ring)] outline-none"
     />
   );
 }
@@ -442,7 +443,7 @@ function MemoriesPanel({ projectId }: { projectId: string }) {
   const full = !!data && entries.length >= data.limits.entries;
 
   const remove = async (id: number, title: string) => {
-    if (!window.confirm(t('settings.memory.deleteConfirm', { title }))) return;
+    if (!(await askConfirm(t('settings.memory.deleteConfirm', { title }), { danger: true }))) return;
     setError('');
     try {
       await deleteProjectMemory(projectId, id);
@@ -528,8 +529,9 @@ function MembersPanel({ project }: { project: ProjectSummary }) {
     ]);
   const add = useMutation({ mutationFn: (username: string) => addProjectMember(projectId, username), onSettled: refresh });
   const remove = useMutation({ mutationFn: (username: string) => removeProjectMember(projectId, username), onSettled: refresh });
-  const confirmRemove = (member: ProjectMember) => {
-    if (window.confirm(t('projects.removeMemberConfirm', { name: memberLabel(member) }))) remove.mutate(member.username);
+  const confirmRemove = async (member: ProjectMember) => {
+    const question = t('projects.removeMemberConfirm', { name: memberLabel(member) });
+    if (await askConfirm(question, { danger: true, action: t('common.remove') })) remove.mutate(member.username);
   };
   const failure = (add.error ?? remove.error) as Error | null;
 
@@ -593,7 +595,7 @@ function ChatRow({ chat, mine }: { chat: ProjectChat; mine: boolean }) {
     <button
       type="button"
       onClick={() => void openSession(chat.id)}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-sidebar-accent"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-hover"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">
@@ -717,8 +719,8 @@ function ProjectMenu({ project, onEdit, onGone }: { project: ProjectSummary; onE
               <MenuSeparator />
               <MenuItem
                 variant="destructive"
-                onSelect={() => {
-                  if (window.confirm(t('projects.deleteConfirm', { name: project.name }))) {
+                onSelect={async () => {
+                  if (await askConfirm(t('projects.deleteConfirm', { name: project.name }), { danger: true })) {
                     attempt(() => deleteProject(project.id));
                   }
                 }}
@@ -729,8 +731,9 @@ function ProjectMenu({ project, onEdit, onGone }: { project: ProjectSummary; onE
           ) : (
             <MenuItem
               variant="destructive"
-              onSelect={() => {
-                if (window.confirm(t('projects.leaveConfirm', { name: project.name }))) {
+              onSelect={async () => {
+                const question = t('projects.leaveConfirm', { name: project.name });
+                if (await askConfirm(question, { danger: true, action: t('projects.leave') })) {
                   attempt(() => removeProjectMember(project.id, auth?.username ?? ''));
                 }
               }}

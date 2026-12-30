@@ -305,7 +305,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
           <button
             type="button"
             onClick={() => openLightbox({ src: s.image_url!, label: group.label })}
-            className="mb-2 block w-full overflow-hidden rounded-md border bg-muted/40"
+            className="mb-2 block w-full overflow-hidden rounded-lg bg-card shadow-hairline-muted"
             aria-label={t('messages.viewImage')}
           >
             <img src={s.image_url} alt="" loading="lazy" className="max-h-40 w-full object-contain" />

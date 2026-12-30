@@ -64,7 +64,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           aria-label={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            'relative flex min-w-7 cursor-default items-center justify-center rounded-sm text-sm font-medium [&_svg]:size-4 pointer-coarse:h-8',
+            'relative flex min-w-7 cursor-default items-center justify-center rounded-sm text-sm font-medium whitespace-nowrap [&_svg]:size-4 pointer-coarse:h-8',
             size === 'sm' ? 'h-5 px-2' : 'h-6 px-2.5',
             value === o.value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}

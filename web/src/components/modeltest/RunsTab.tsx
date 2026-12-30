@@ -23,6 +23,7 @@ import {
   type RunSummary,
 } from '@/api/modeltest';
 import { cn } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { Markdown } from '../Markdown';
 import { StatusBadge, type TaskState } from '../TaskRow';
 import { Button } from '../ui/button';
@@ -178,7 +179,9 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => window.confirm(t('modelTest.runs.deleteConfirm', { label: run.label })) && act.mutate('delete')}
+              onClick={async () => {
+                if (await askConfirm(t('modelTest.runs.deleteConfirm', { label: run.label }), { danger: true })) act.mutate('delete');
+              }}
             >
               <Trash2Icon className="size-4" />
             </Button>
@@ -186,7 +189,7 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
         </div>
       </div>
 
-      <div className="rounded-xl border p-4">
+      <div className="rounded-lg bg-card shadow-hairline-muted p-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <StatusBadge state={badgeState(run.status)}>{t(`modelTest.status.${run.status}`)}</StatusBadge>
           <span>{t('modelTest.runs.progress', { asked: p.asked, total: p.total, graded: p.graded })}</span>
@@ -233,7 +236,7 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
       <section>
         <h3 className="mb-2 text-sm font-semibold text-strong">{t('modelTest.runs.assessment')}</h3>
         {run.assessment ? (
-          <div className="rounded-xl border p-4 text-sm">
+          <div className="rounded-lg bg-card shadow-hairline-muted p-4 text-sm">
             <Markdown text={run.assessment} />
           </div>
         ) : (
@@ -260,7 +263,7 @@ function ResultsTable({ rows, onOpen }: { rows: ResultRow[]; onOpen: (id: number
   const num = (v: unknown, digits = 0) =>
     typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: digits }) : '–';
   return (
-    <div className="overflow-x-auto rounded-xl border">
+    <div className="overflow-x-auto rounded-lg bg-card shadow-hairline-muted">
       <table className="w-full text-sm">
         <thead className="bg-foreground/[0.03] text-left text-xs text-muted-foreground">
           <tr>
@@ -353,7 +356,7 @@ function ResultDialog({ runId, resultId, onClose }: { runId: string; resultId: n
             <section className="space-y-3">
               <h4 className="font-semibold text-strong">{t('modelTest.result.turns')}</h4>
               {r.turns.map((turn, i) => (
-                <div key={i} className="rounded-xl border">
+                <div key={i} className="rounded-lg bg-card shadow-hairline-muted">
                   <div className="border-b bg-foreground/[0.03] px-3 py-2 font-medium">{turn.user}</div>
                   <div className="px-3 py-2">
                     <Markdown text={turn.answer || '–'} />

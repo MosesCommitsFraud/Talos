@@ -57,7 +57,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-16 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-16 text-center">
       <span className="text-muted-foreground [&_svg]:size-6">{icon}</span>
       <p className="text-sm font-medium text-foreground">{title}</p>
       {hint && <p className="max-w-[46ch] text-xs text-muted-foreground">{hint}</p>}

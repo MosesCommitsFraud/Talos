@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createApiToken, deleteApiToken, fetchApiTokens, type ApiToken } from '@/api/client';
 import { copyTextToClipboard } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { Button } from '../ui/button';
 import { toast } from '../ui/toast';
-import { Row, Section } from '../SettingsDialog';
+import { Row, Section } from './parts';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
 
@@ -29,7 +30,7 @@ function NewToken({ name, token, onDone }: { name: string; token: string; onDone
   };
 
   return (
-    <div className="my-2 space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+    <div className="my-2 space-y-2 rounded-lg bg-card shadow-hairline-muted p-3">
       <div className="text-sm text-foreground">{t('settings.mcp.tokens.created', { name })}</div>
       <p className="text-sm leading-snug text-muted-foreground">{t('settings.mcp.tokens.onlyOnce')}</p>
       <div className="flex items-center gap-2">
@@ -148,8 +149,9 @@ export function ApiTokensSection() {
         <TokenRow
           key={token.id}
           token={token}
-          onRevoke={() => {
-            if (window.confirm(t('settings.mcp.tokens.revokeConfirm', { name: token.name }))) revoke.mutate(token.id);
+          onRevoke={async () => {
+            const question = t('settings.mcp.tokens.revokeConfirm', { name: token.name });
+            if (await askConfirm(question, { danger: true, action: t('settings.mcp.tokens.revokeAction') })) revoke.mutate(token.id);
           }}
         />
       ))}

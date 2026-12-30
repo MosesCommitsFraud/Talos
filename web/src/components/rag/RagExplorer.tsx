@@ -15,6 +15,7 @@ import {
 import { cn } from '@/lib/utils';
 import { ragIdParam } from '@/state/ragBase';
 import { useUi } from '@/state/ui';
+import { askConfirm } from '../ui/ask';
 import { Markdown } from '../Markdown';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -68,7 +69,7 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
     <div
       ref={cardRef}
       className={cn(
-        'rounded-lg border border-border/60 transition-colors',
+        'rounded-lg bg-card shadow-hairline-muted transition-colors',
         highlight && 'border-primary/60 ring-1 ring-primary/40',
       )}
     >
@@ -103,7 +104,9 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
               aria-label={t('rag.explorer.deleteChunk')}
               title={t('rag.explorer.deleteChunk')}
               disabled={remove.isPending}
-              onClick={() => { if (window.confirm(t('rag.explorer.deleteConfirm'))) remove.mutate(); }}
+              onClick={async () => {
+                if (await askConfirm(t('rag.explorer.deleteConfirm'), { danger: true })) remove.mutate();
+              }}
               className="text-muted-foreground hover:text-destructive-foreground disabled:opacity-50"
             >
               <Trash2Icon className="size-3.5" />

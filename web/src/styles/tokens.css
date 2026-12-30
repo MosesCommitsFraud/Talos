@@ -97,6 +97,7 @@
   --shadow-neutral: var(--elevation-neutral);
   --shadow-contrast: var(--elevation-contrast);
   --shadow-hairline: 0 0 0 0.5px var(--border-strong);
+  --shadow-hairline-muted: 0 0 0 0.5px var(--border-muted);
 
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

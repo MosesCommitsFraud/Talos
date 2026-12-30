@@ -371,7 +371,7 @@ function Tile({ item, onOpen, onPin, onRename, onDelete }: Omit<ViewProps, 'item
         }
       }}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-xl border bg-card outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+        'group relative flex flex-col overflow-hidden rounded-lg bg-card shadow-hairline-muted outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
         item.canOpen ? 'cursor-pointer hover:border-ring/40' : 'cursor-default',
       )}
     >

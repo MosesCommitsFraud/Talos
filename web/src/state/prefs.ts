@@ -30,14 +30,11 @@ export type { Lang };
 export interface Visibility {
   sidebarUserBar: boolean;
   sidebarSettingsBtn: boolean;
-  chatHeader: boolean;
   welcomeText: boolean;
   showThinking: boolean;
   incognitoBtn: boolean;
   messageMetrics: boolean;
   composerAttach: boolean;
-  composerDocs: boolean;
-  composerDb: boolean;
   composerModelPicker: boolean;
   contextMeter: boolean;
 }
@@ -45,7 +42,6 @@ export interface Visibility {
 export const DEFAULT_VISIBILITY: Visibility = {
   sidebarUserBar: true,
   sidebarSettingsBtn: true,
-  chatHeader: true,
   welcomeText: true,
   // Off by default: the reasoning is long, and the status beside the working
   // timer already says the model is thinking. Readers who want the text turn it
@@ -54,8 +50,6 @@ export const DEFAULT_VISIBILITY: Visibility = {
   incognitoBtn: true,
   messageMetrics: true,
   composerAttach: true,
-  composerDocs: true,
-  composerDb: true,
   composerModelPicker: true,
   contextMeter: true,
 };

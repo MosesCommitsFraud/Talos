@@ -10,10 +10,11 @@ import {
   type StorageCategory,
   type UsageDetail,
 } from '@/api/client';
+import { askText } from '../ui/ask';
 import { AdminPage } from '../admin/AdminShell';
-import { Section } from '../SettingsDialog';
+import { Section } from '../settings/parts';
 import { Button } from '../ui/button';
-import { toast } from '../ui/toast';
+import { toast, toastError, toastText } from '../ui/toast';
 import { ShareBar, VIZ, VIZ_ORDER } from './charts';
 import {
   Badge,
@@ -224,19 +225,17 @@ function StorageSection({ username }: { username: string }) {
       void queryClient.invalidateQueries({ queryKey: ['user-storage', username] });
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
     },
-    onError: (e) => window.alert((e as Error).message),
+    onError: (e) => toastText((e as Error).message, 'error'),
   });
 
-  const confirmDelete = (cat: StorageCategory) => {
+  const confirmDelete = async (cat: StorageCategory) => {
     const label = t(`users.storage.kind.${cat.kind}`);
     // Typed confirmation: these deletes are irreversible and hit another
     // person's data, so a stray click must not be enough.
-    const typed = window.prompt(
-      t('users.storage.confirmPrompt', { count: cat.count, label, user: username }),
-      '',
-    );
+    const [question, ...detail] = t('users.storage.confirmPrompt', { count: cat.count, label, user: username }).split('\n\n');
+    const typed = await askText(question, { detail: detail.join('\n\n'), action: t('common.delete') });
     if ((typed ?? '').trim().toLowerCase() !== username) {
-      if (typed !== null) window.alert(t('users.storage.confirmMismatch'));
+      if (typed !== null) toastError('users.storage.confirmMismatch');
       return;
     }
     setBusy(cat.kind);
@@ -256,7 +255,7 @@ function StorageSection({ username }: { username: string }) {
       ) : (
         <div>
           {nonEmpty.map((cat) => (
-            <div key={cat.kind} className="flex h-10 items-center gap-3 border-t border-border/60 text-sm first:border-t-0">
+            <div key={cat.kind} className="flex h-10 items-center gap-3 border-t-[0.5px] border-border text-sm first:border-t-0">
               <span className="min-w-0 flex-1 truncate">{t(`users.storage.kind.${cat.kind}`)}</span>
               <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
                 {t('users.storage.items', { count: cat.count })}

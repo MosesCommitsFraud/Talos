@@ -1,6 +1,8 @@
 /** English UI strings. German lives in de.ts with the same shape. */
 const en = {
   common: {
+    pageFailed: 'This page could not be shown.',
+    tryAgain: 'Try again',
     on: 'On',
     off: 'Off',
     ok: 'OK',
@@ -1089,6 +1091,7 @@ const en = {
     },
     searchKeys: { move: 'select', open: 'open', close: 'close' },
     groups: {
+      personal: 'Personal',
       ai: 'AI & models',
       tools: 'Tools',
       knowledge: 'Knowledge',
@@ -2175,6 +2178,9 @@ const en = {
       loadFailed: 'Could not load your usage.',
     },
     saveChanges: 'Save changes',
+    unsaved: 'Unsaved changes',
+    discard: 'Discard',
+    back: 'Back to app',
     skills: {
       title: 'Skill library',
       intro: 'Upload a SKILL.md or .zip. New skills stay off until you enable them; then everyone can use them.',
@@ -2249,8 +2255,6 @@ const en = {
         sidebarUserBarHint: 'Avatar & name',
         sidebarSettingsBtn: 'Settings Button',
         sidebarSettingsBtnHint: 'Cog next to user',
-        chatHeader: 'Session Header',
-        chatHeaderHint: 'Title, export & files above chat',
         welcomeText: 'Welcome Message',
         welcomeTextHint: 'Logo & greeting on empty chat',
         showThinking: 'Thinking Process',
@@ -2260,8 +2264,6 @@ const en = {
         messageMetrics: 'Response Metrics',
         messageMetricsHint: 'Time under replies',
         composerAttach: 'Attach Files',
-        composerDocs: 'Docs (RAG) Toggle',
-        composerDb: 'Database Toggle',
         composerModelPicker: 'Model Picker',
         contextMeter: 'Context Window Meter',
       },
@@ -2812,6 +2814,7 @@ const en = {
         lastUsed: 'last used {{date}}',
         neverUsed: 'never used',
         revoke: 'Revoke token {{name}}',
+        revokeAction: 'Revoke',
         revokeConfirm: 'Revoke token "{{name}}"? Clients using it are refused right away.',
       },
       skills: 'Skills over MCP',

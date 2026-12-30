@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteAgentType, fetchAgentTypes, saveAgentType, type AgentTypeFile } from '@/api/client';
 import { cn } from '@/lib/utils';
+import { toastError } from '../ui/toast';
+import { askConfirm } from '../ui/ask';
 import { Button } from '../ui/button';
 import { Input, Textarea } from '../ui/misc';
 
@@ -22,7 +24,7 @@ export function AgentTypesSection() {
   const startNew = () => {
     const name = newName.trim().toLowerCase();
     if (!NAME_OK.test(name) || name === 'research' || name === 'worker') {
-      window.alert(t('settings.ai.agentTypes.badName'));
+      toastError('settings.ai.agentTypes.badName');
       return;
     }
     setDraft({ file: `${name}.md`, name, content: data.template.replace('{name}', name), loaded: false, error: '', tools: [] });
@@ -33,8 +35,8 @@ export function AgentTypesSection() {
 
   return (
     <div>
-      <p className="border-b border-border/60 py-2.5 text-sm text-muted-foreground">{t('settings.ai.agentTypes.hint', { folder: data.folder })}</p>
-      {rows.length === 0 && <p className="border-b border-border/60 py-2.5 text-sm text-muted-foreground">{t('settings.ai.agentTypes.none')}</p>}
+      <p className="border-b-[0.5px] border-border py-2.5 text-sm text-muted-foreground">{t('settings.ai.agentTypes.hint', { folder: data.folder })}</p>
+      {rows.length === 0 && <p className="border-b-[0.5px] border-border py-2.5 text-sm text-muted-foreground">{t('settings.ai.agentTypes.none')}</p>}
       {rows.map((row) => (
         <TypeRow
           key={row.name}
@@ -101,7 +103,7 @@ function TypeRow({
     }
   };
   const remove = async () => {
-    if (!window.confirm(t('settings.ai.agentTypes.confirmDelete', { name: row.name }))) return;
+    if (!(await askConfirm(t('settings.ai.agentTypes.confirmDelete', { name: row.name }), { danger: true }))) return;
     setBusy(true);
     try {
       await deleteAgentType(row.name);
@@ -114,7 +116,7 @@ function TypeRow({
   };
 
   return (
-    <div className="border-b border-border/60">
+    <div className="border-b-[0.5px] border-border">
       <button type="button" className="flex w-full items-center gap-2 py-2.5 text-left" onClick={() => setOpen((o) => !o)}>
         <span className="min-w-0 flex-1 truncate font-mono text-sm">{row.name}</span>
         <span className={cn('text-2xs', row.loaded || isNew ? 'text-muted-foreground' : 'text-destructive-foreground')}>

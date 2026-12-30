@@ -101,10 +101,10 @@ export function LiveSkeleton() {
   const callHeads = ['user', 'model', 'phase', 'elapsed', 'ttft', 'speed'].map((k) => t(`monitoring.live.${k}`));
   return (
     <div role="status" aria-label={t('monitoring.transport.connecting')} className="flex flex-col gap-8">
-      <div className="@container/stats overflow-hidden border-y border-border">
+      <div className="@container/stats overflow-hidden rounded-lg bg-card shadow-hairline-muted">
         <dl className="-mt-px -ml-px grid grid-cols-2 @lg/stats:grid-cols-4">
           {stats.map((k, i) => (
-            <div key={k} className="min-w-0 border-t border-l border-border px-3 py-2">
+            <div key={k} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-5 py-3">
               <dt className="truncate text-2xs text-muted-foreground">{t(`monitoring.live.${k}`)}</dt>
               {/* line box of the 15px value, so the tile keeps its height */}
               <dd className="flex h-[1.375em] items-center text-lg">

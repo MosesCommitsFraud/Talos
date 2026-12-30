@@ -8,7 +8,7 @@ import { Bars, RANK_BAR, TRACK, VIZ_ERROR } from './charts';
  *  screen's activity block (components/Welcome.tsx), the admin Users page,
  *  Settings → Usage, the monitoring tabs. The flat pieces (StatGrid, BarList,
  *  Section) sit straight on a page; the card pieces (KpiChart, DetailList,
- *  RankedRows) go inside the settings-style card Section (SettingsDialog.tsx).
+ *  RankedRows) go inside the settings-style card Section (settings/parts.tsx).
  *  Charts come from ./charts. */
 
 export function useNum() {
@@ -83,7 +83,7 @@ export function useHoverTip() {
 
   const node = tip ? (
     <div
-      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
+      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md bg-popover shadow-overlay px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
       style={{ left: tip.x, top: tip.y - 4 }}
     >
       {tip.label}
@@ -113,7 +113,7 @@ export function StatGrid({ stats, columns = 4, className }: {
   className?: string;
 }) {
   return (
-    <div className={cn('@container/stats overflow-hidden border-y border-border', className)}>
+    <div className={cn('@container/stats overflow-hidden rounded-lg bg-card shadow-hairline-muted', className)}>
       <dl
         className={cn(
           '-mt-px -ml-px grid',
@@ -121,7 +121,7 @@ export function StatGrid({ stats, columns = 4, className }: {
         )}
       >
         {stats.map((s) => (
-          <div key={s.label} className="min-w-0 border-t border-l border-border px-3 py-2">
+          <div key={s.label} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-5 py-3">
             <dt className="truncate text-2xs text-muted-foreground">{s.label}</dt>
             <dd
               className={cn(
@@ -294,7 +294,7 @@ export function KpiChart({ kpis, dates, days, empty, initial }: {
                 )}
               </>
             );
-            const cell = 'relative min-w-0 border-t border-l border-border/60 px-4 pt-3 pb-3 text-left';
+            const cell = 'relative min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-4 pt-3 pb-3 text-left';
             return selectable ? (
               <button
                 key={k.key}
@@ -313,7 +313,7 @@ export function KpiChart({ kpis, dates, days, empty, initial }: {
         </div>
       </div>
       {active && (
-        <div className="border-t border-border/60 px-4 pt-5 pb-3">
+        <div className="border-t-[0.5px] border-border px-4 pt-5 pb-3">
           <Bars
             key={active.key}
             data={shownDates.map((d, i) => ({
@@ -351,7 +351,7 @@ export function DetailList({ items }: { items: DetailItem[] }) {
   return (
     <dl className="grid @xl/settings:grid-cols-2 @xl/settings:gap-x-8 [&>div:first-child]:border-t-0 @xl/settings:[&>div:nth-child(2)]:border-t-0">
       {items.map((it) => (
-        <div key={it.label} className="flex h-10 min-w-0 items-center justify-between gap-4 border-t border-border/60 text-sm" title={it.hint}>
+        <div key={it.label} className="flex h-10 min-w-0 items-center justify-between gap-4 border-t-[0.5px] border-border text-sm" title={it.hint}>
           <dt className="min-w-0 truncate text-muted-foreground">{it.label}</dt>
           <dd className={cn('shrink-0 tabular-nums', it.tone === 'warn' ? 'text-destructive-foreground' : 'text-foreground')}>
             {it.value}
@@ -411,7 +411,7 @@ export function UsageDetailList({ data, withLimit = true }: { data: UsageDetail;
 /** A full-width strip at the foot of a card (notes under the figures). */
 export function CardFoot({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('-mx-4 border-t border-border/60 px-4 py-2.5 text-xs text-muted-foreground', className)}>
+    <div className={cn('-mx-4 border-t-[0.5px] border-border px-4 py-2.5 text-xs text-muted-foreground', className)}>
       {children}
     </div>
   );
@@ -444,7 +444,7 @@ export function RankedRows({ rows, empty, color = RANK_BAR }: { rows: RankedRow[
         const pct = Math.max(1.5, (r.value / max) * 100);
         const errPct = r.errors && r.value ? Math.min(1, r.errors / r.value) * pct : 0;
         return (
-          <div key={r.key} className="flex h-10 items-center gap-3 border-t border-border/60 text-sm first:border-t-0">
+          <div key={r.key} className="flex h-10 items-center gap-3 border-t-[0.5px] border-border text-sm first:border-t-0">
             <span className="flex min-w-0 flex-1 items-baseline gap-2">
               <span className="truncate" title={r.label}>{r.label}</span>
               {r.errorLabel && <span className="shrink-0 text-2xs text-destructive-foreground">{r.errorLabel}</span>}
@@ -515,7 +515,7 @@ export function UserAvatar({ name, className }: { name: string; className?: stri
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary',
+        'flex shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-link',
         className,
       )}
     >
@@ -530,7 +530,7 @@ export function Badge({ children, tone = 'muted' }: { children: React.ReactNode;
     <span
       className={cn(
         'shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium',
-        tone === 'primary' ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground',
+        tone === 'primary' ? 'bg-primary/12 text-link' : 'bg-muted text-muted-foreground',
       )}
     >
       {children}

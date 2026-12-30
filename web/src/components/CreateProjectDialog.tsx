@@ -58,7 +58,7 @@ export function CreateProjectDialog() {
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') create(); }}
               placeholder={t('projects.namePlaceholder')}
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/25 dark:bg-input/20"
+              className="w-full rounded-md bg-background px-2.5 py-1.5 text-sm shadow-field outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_1px_var(--ring)]"
             />
             {duplicate && (
               <p className="text-xs text-destructive-foreground">{t('projects.duplicate')}</p>
@@ -74,7 +74,7 @@ export function CreateProjectDialog() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('projects.goalPlaceholder')}
-              className="w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/25 dark:bg-input/20"
+              className="w-full resize-y rounded-md bg-background px-2.5 py-1.5 text-sm shadow-field outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_1px_var(--ring)]"
             />
           </div>
           {creating.error && (

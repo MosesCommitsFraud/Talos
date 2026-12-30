@@ -54,17 +54,6 @@ function RowText({ title, value }: { title: string; value?: string }) {
   );
 }
 
-/** Settings-dialog request from a surface that doesn't own the dialog. App
- *  listens for it and opens the named panel. */
-export const OPEN_SETTINGS_EVENT = 'talos-open-settings';
-
-/** `scope` narrows the dialog's navigation to one group; 'all' leaves both in. */
-export function requestSettingsPanel(panel: string, scope: 'user' | 'admin' | 'all' = 'admin') {
-  window.dispatchEvent(
-    new CustomEvent(OPEN_SETTINGS_EVENT, { detail: { panel, scope: scope === 'all' ? undefined : scope } }),
-  );
-}
-
 /** Skill library as a submenu. Everyone sees which skills there are; an admin
  *  also switches them here, the same deployment-wide switches as on the
  *  Customize page, without leaving the composer. The last row goes to that
@@ -151,7 +140,7 @@ function ConnectorsSubmenu() {
           </MenuItem>
         ))}
         <MenuSeparator />
-        <MenuItem onSelect={() => requestSettingsPanel('mcpServers')}>
+        <MenuItem onSelect={() => useUi.getState().openSettings('mcpServers')}>
           <SettingsIcon />
           <RowText title={t('composer.connectors.manage')} />
         </MenuItem>

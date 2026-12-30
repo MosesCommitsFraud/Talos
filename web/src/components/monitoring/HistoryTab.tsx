@@ -96,7 +96,7 @@ export function HistoryTab({ live }: { live: Live | null }) {
     <div className="flex flex-col gap-6">
       {header}
       {unscraped.length > 0 && (
-        <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
+        <p className="rounded-lg border-[0.5px] border-warning/40 bg-warning/5 px-3 py-2 text-xs">
           {t('monitoring.history.unscraped', { models: unscraped.map(serverName).join(', ') })}
         </p>
       )}

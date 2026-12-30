@@ -13,6 +13,8 @@ import {
 } from '@/api/client';
 import { useUi } from '@/state/ui';
 import { cn, formatRelativeTime } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
+import { AdminPage } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
 import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
@@ -56,7 +58,7 @@ function NoteEditor({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border bg-card/40 p-3">
+    <div className="space-y-2 rounded-lg bg-card shadow-hairline-muted p-3">
       <textarea
         autoFocus
         value={text}
@@ -68,7 +70,7 @@ function NoteEditor({
           if (e.key === 'Escape') onCancel();
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save();
         }}
-        className="w-full resize-y rounded-md border bg-background px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="w-full resize-y rounded-md bg-background px-2.5 py-1.5 text-sm shadow-field outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_1px_var(--ring)]"
       />
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex items-center gap-2">
@@ -99,10 +101,10 @@ function NoteRow({
   const unknown = t('tickets.unknownUser');
   const changed = entry.updated_at !== entry.created_at || entry.updated_by !== entry.created_by;
   return (
-    <li className="group flex items-start gap-2 rounded-lg border px-3 py-2.5">
+    <li className="group flex items-start gap-4 px-5 py-4">
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-relaxed break-words">{entry.text}</p>
-        <p className="mt-1 text-2xs text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           #{entry.id} · {t('memories.writtenBy', { user: entry.created_by || unknown })}
           {entry.created_at && ` · ${formatRelativeTime(entry.created_at)}`}
           {changed &&
@@ -159,7 +161,7 @@ function DatabaseSection({
   });
 
   const remove = async (entry: MemoryEntry) => {
-    if (!window.confirm(t('memories.deleteConfirm', { id: entry.id }))) return;
+    if (!(await askConfirm(t('memories.deleteConfirm', { id: entry.id }), { danger: true }))) return;
     setError('');
     try {
       await deleteMemory(entry.id);
@@ -170,9 +172,9 @@ function DatabaseSection({
   };
 
   return (
-    <section className="space-y-2">
+    <section className="space-y-4">
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h2 className="text-sm font-medium">{database.name}</h2>
+        <h2 className="text-sm leading-4 font-medium">{database.name}</h2>
         {database.removed && <span className="text-2xs text-muted-foreground">{t('memories.removed')}</span>}
         {!database.removed && !database.enabled && (
           <span className="text-2xs text-muted-foreground">{t('memories.disabled')}</span>
@@ -187,7 +189,7 @@ function DatabaseSection({
           {query.trim() ? t('memories.noMatch') : t('memories.noNotes')}
         </p>
       )}
-      <ul className="space-y-1.5">
+      <ul className="divide-y-[0.5px] divide-border rounded-lg bg-card shadow-hairline-muted empty:hidden">
         {entries.map((entry) =>
           editing === entry.id ? (
             <li key={entry.id}>
@@ -279,18 +281,19 @@ export function MemoriesWorkspace() {
   if (!isAdmin) return null;
 
   return (
-    <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-6 py-6">
-        <header className="space-y-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-strong">{t('memories.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('admin.desc.memories')}</p>
-          <SearchInput
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('memories.search')}
-          />
-        </header>
-
+    <AdminPage
+      title={t('memories.title')}
+      description={t('admin.desc.memories')}
+      actions={
+        <SearchInput
+          wrapperClassName="w-56"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('memories.search')}
+        />
+      }
+    >
+      <div className="max-w-[728px] space-y-8">
         {isLoading && <p className="py-8 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
         {isError && <p role="alert" className="py-8 text-center text-sm text-destructive">{t('memories.loadFailed')}</p>}
         {data && databases.length === 0 && (
@@ -310,6 +313,6 @@ export function MemoriesWorkspace() {
             />
           ))}
       </div>
-    </main>
+    </AdminPage>
   );
 }

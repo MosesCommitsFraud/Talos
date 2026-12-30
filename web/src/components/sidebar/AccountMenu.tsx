@@ -18,7 +18,6 @@ import { logout } from '@/api/client';
 import { LANGUAGES } from '@/i18n';
 import { applyLang, applyTheme, usePrefs, type Theme } from '@/state/prefs';
 import { useUi } from '@/state/ui';
-import { requestSettingsPanel } from '../ComposerAddMenu';
 import {
   Menu,
   MenuCheck,
@@ -85,7 +84,7 @@ export function AccountMenu({
         <MenuItem onSelect={actions.onOpenSettings}>
           <SettingsIcon /> {t('sidebar.menu.settings')}
         </MenuItem>
-        <MenuItem onSelect={() => requestSettingsPanel('usage', 'all')}>
+        <MenuItem onSelect={() => useUi.getState().openSettings('usage')}>
           <GaugeIcon /> {t('settings.nav.usage')}
         </MenuItem>
         <MenuSub>
@@ -114,7 +113,7 @@ export function AccountMenu({
             ))}
           </MenuSubPopup>
         </MenuSub>
-        <MenuItem onSelect={() => requestSettingsPanel('shortcuts', 'all')}>
+        <MenuItem onSelect={() => useUi.getState().openSettings('shortcuts')}>
           <KeyboardIcon /> {t('settings.nav.shortcuts')}
         </MenuItem>
         <MenuSeparator />
@@ -130,7 +129,7 @@ export function AccountMenu({
         {isAdmin && (
           <>
             <MenuSeparator />
-            <MenuItem onSelect={() => useUi.getState().openAdmin('models')}>
+            <MenuItem onSelect={() => useUi.getState().openSettings('models')}>
               <ShieldIcon /> {t('sidebar.menu.administration')}
             </MenuItem>
           </>

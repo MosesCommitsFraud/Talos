@@ -5,20 +5,19 @@ import { ChatHeader } from './components/ChatHeader';
 import { Messages } from './components/Messages';
 import { Welcome, WelcomeFoot } from './components/Welcome';
 import { Composer } from './components/Composer';
-import { OPEN_SETTINGS_EVENT } from './components/ComposerAddMenu';
 import { CommandPalette } from './components/CommandPalette';
-import type { Panel, SettingsScope } from './components/SettingsDialog';
 import { RightDock } from './components/RightPanel';
 import { Lightbox } from './components/Lightbox';
 import { preloadMarkdownPlugins } from './components/Markdown';
 import { ComposerDock } from './components/AskUser';
+import { PageBoundary } from './components/PageBoundary';
 import { AuthGate } from './components/auth/AuthGate';
 import { TooltipProvider } from './components/ui/misc';
 import { QuestionHost } from './components/ui/ask';
 import { Toaster } from './components/ui/toast';
 import { applyDensity, applyLang, applyTheme, usePrefs } from './state/prefs';
 import { useChat } from './state/chat';
-import { isAdminView, useUi } from './state/ui';
+import { isSettingsView, useUi } from './state/ui';
 import { lazyNamed } from './lib/lazyNamed';
 import { useSidebarAway } from './lib/useNarrowWindow';
 import { cn } from './lib/utils';
@@ -40,11 +39,17 @@ const ArchiveDialog = lazyNamed(() => import('./components/ArchiveDialog'), 'Arc
 const HelpDialog = lazyNamed(() => import('./components/HelpDialog'), 'HelpDialog');
 const TicketDialog = lazyNamed(() => import('./components/tickets/TicketDialog'), 'TicketDialog');
 const CreateProjectDialog = lazyNamed(() => import('./components/CreateProjectDialog'), 'CreateProjectDialog');
-const SettingsDialog = lazyNamed(() => import('./components/SettingsDialog'), 'SettingsDialog');
 const ProjectPage = lazyNamed(() => import('./components/pages/ProjectPage'), 'ProjectPage');
 const ReadOnlyChatNotice = lazyNamed(() => import('./components/pages/ProjectPage'), 'ReadOnlyChatNotice');
-const AdminNav = lazyNamed(() => import('./components/admin/AdminShell'), 'AdminNav');
-const AdminPanelPage = lazyNamed(() => import('./components/admin/AdminShell'), 'AdminPanelPage');
+const SettingsNav = lazyNamed(() => import('./components/settings/SettingsNav'), 'SettingsNav');
+const PersonalPage = lazyNamed(() => import('./components/settings/PersonalPage'), 'PersonalPage');
+const AdminPanelPage = lazyNamed(() => import('./components/admin/AdminPanelPage'), 'AdminPanelPage');
+
+/** The chat's messages, or the start screen before there is a chat. */
+function ChatBody() {
+  const sessionId = useChat((s) => s.sessionId);
+  return <PageBoundary page={sessionId ?? ''}>{sessionId === null ? <Welcome /> : <Messages />}</PageBoundary>;
+}
 
 /** Mounts its content the first time it is opened, and keeps it from then on:
  *  the chunk is fetched only when wanted, and closing can still animate. */
@@ -85,8 +90,6 @@ function SessionRestore() {
 
 export default function App() {
   const [palette, setPalette] = useState(false);
-  // null = closed. When set, the settings dialog opens to the given panel/scope.
-  const [settings, setSettings] = useState<{ panel?: Panel; scope?: SettingsScope } | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [ticketOpen, setTicketOpen] = useState(false);
@@ -94,8 +97,10 @@ export default function App() {
   const setView = useUi((s) => s.setView);
   const createProjectOpen = useUi((s) => s.createProjectOpen);
   const adminPanel = useUi((s) => s.adminPanel);
-  // The admin area brings its own navigation and takes the sidebar's place.
-  const inAdmin = isAdminView(view);
+  const settingsPanel = useUi((s) => s.settingsPanel);
+  const openSettings = useUi((s) => s.openSettings);
+  // The settings bring their own navigation and take the sidebar's place.
+  const inSettings = isSettingsView(view);
   const sidebarAway = useSidebarAway();
   const openPalette = useCallback(() => setPalette(true), []);
   const openProject = useUi((s) => s.openProject);
@@ -118,31 +123,17 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // The settings dialog is owned here, so surfaces that only want to jump to a
-  // panel (the composer's Skills menu) ask for it by event instead of threading
-  // a callback through.
-  useEffect(() => {
-    const onOpen = (e: Event) => {
-      const detail = (e as CustomEvent<{ panel?: Panel; scope?: SettingsScope }>).detail ?? {};
-      setSettings({ panel: detail.panel, scope: detail.scope });
-    };
-    window.addEventListener(OPEN_SETTINGS_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, onOpen);
-  }, []);
-
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthGate>
           <SessionRestore />
           <div className="flex h-full bg-deep">
-            {inAdmin ? (
-              <Suspense fallback={<div className="w-62 shrink-0 max-[860px]:w-14" />}><AdminNav /></Suspense>
-            ) : (
+            {!inSettings && (
               <Sidebar
                 onOpenPalette={openPalette}
                 account={{
-                  onOpenSettings: () => setSettings({}),
+                  onOpenSettings: () => openSettings(),
                   onOpenHelp: () => setHelpOpen(true),
                   onOpenArchive: () => setArchiveOpen(true),
                 }}
@@ -151,14 +142,14 @@ export default function App() {
             )}
             {/* The cards. A full-screen preview covers exactly this box and
                 leaves the sidebar alone. */}
-            <div className={cn('relative flex min-w-0 flex-1 gap-2 p-2 max-sm:p-0', !sidebarAway && 'ps-1')}>
+            <div className={cn('relative flex min-w-0 flex-1 gap-2 p-2 max-sm:p-0', !sidebarAway && !inSettings && 'ps-1')}>
               {view === 'chat' ? (
                 <>
                   <main className="app-card @container/chat flex min-w-0 flex-1 flex-col">
                     <ChatHeader onOpenPalette={openPalette} />
                     {/* A fresh chat holds the composer in the middle; the first
                         message sends it to the foot of the card. */}
-                    {hasActiveSession ? <Messages /> : <Welcome />}
+                    <ChatBody />
                     <div className="relative shrink-0">
                       {readOnlyChat ? (
                         <Suspense><ReadOnlyChatNotice chat={readOnlyChat} /></Suspense>
@@ -172,10 +163,15 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <div className="app-card flex min-w-0 flex-1">
+                  <div className={cn('app-card flex min-w-0 flex-1', inSettings && 'max-[860px]:flex-col')}>
+                    {inSettings && (
+                      <Suspense fallback={<div className="w-64 shrink-0 max-[860px]:h-12 max-[860px]:w-full" />}><SettingsNav /></Suspense>
+                    )}
                     {sidebarAway && <div className="absolute start-2 top-2.5 z-20"><SidebarAwayButtons compact /></div>}
-                    <Suspense>
-                      {view === 'admin' ? (
+                    <PageBoundary page={`${view}/${settingsPanel}/${adminPanel}/${openProject ?? ''}`}><Suspense>
+                      {view === 'settings' ? (
+                        <PersonalPage panel={settingsPanel} />
+                      ) : view === 'admin' ? (
                         <AdminPanelPage panel={adminPanel} />
                       ) : view === 'models' ? (
                         <ModelsWorkspace />
@@ -202,7 +198,7 @@ export default function App() {
                       ) : (
                         <MonitoringWorkspace />
                       )}
-                    </Suspense>
+                    </Suspense></PageBoundary>
                   </div>
                   {/* For the files a project's page opens beside it. */}
                   {view === 'projects' && <RightDock previewOnly />}
@@ -213,19 +209,12 @@ export default function App() {
           <CommandPalette
             open={palette}
             onClose={() => setPalette(false)}
-            onOpenSettings={() => setSettings({})}
+            onOpenSettings={() => openSettings()}
             onOpenRag={() => setView('rag')}
             onOpenUsers={() => setView('users')}
             onOpenTickets={() => setView('tickets')}
             onOpenMemories={() => setView('memories')}
           />
-          <OnceOpen open={!!settings}>
-            <SettingsDialog
-              open={!!settings}
-              onClose={() => setSettings(null)}
-              initialPanel={settings?.panel}
-            />
-          </OnceOpen>
           <OnceOpen open={archiveOpen}><ArchiveDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} /></OnceOpen>
           <OnceOpen open={helpOpen}><HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} /></OnceOpen>
           <OnceOpen open={ticketOpen}><TicketDialog open={ticketOpen} onClose={() => setTicketOpen(false)} /></OnceOpen>

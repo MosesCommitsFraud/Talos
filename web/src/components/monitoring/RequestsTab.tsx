@@ -231,7 +231,7 @@ function Timeline({
       </svg>
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
+          className="pointer-events-none absolute z-10 rounded-md bg-popover shadow-overlay px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
           style={{ top: hover.y + 14, ...(hover.x > width / 2 ? { right: width - hover.x + 8 } : { left: hover.x + 8 }) }}
         >
           <div className="font-medium">
@@ -291,7 +291,7 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
   if (call.error) rows.push([t('monitoring.requests.error'), <span key="e" className="text-destructive-foreground">{call.error}</span>]);
 
   return (
-    <section className="rounded-lg border border-border p-3">
+    <section className="rounded-lg bg-card shadow-hairline-muted p-3">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="text-sm font-semibold">{t('monitoring.requests.detail', { id: call.id })}</h3>
         <StatusBadge call={call} />

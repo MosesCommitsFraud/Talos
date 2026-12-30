@@ -118,20 +118,20 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
   return (
     <div className="space-y-3 px-3 pt-1 pb-3 text-xs">
       {d.error && (
-        <p className="rounded-md border border-destructive/25 bg-destructive/5 px-2.5 py-1.5 text-destructive-foreground">
+        <p className="rounded-lg border-[0.5px] border-destructive/25 bg-destructive/5 px-2.5 py-1.5 text-destructive-foreground">
           {d.error}
         </p>
       )}
       {(d.warnings ?? []).map((w, i) => (
         <p
           key={i}
-          className="rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-amber-700 dark:text-amber-400"
+          className="rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-amber-700 dark:text-amber-400"
         >
           {w}
         </p>
       ))}
       {d.status === 'duplicate' && (
-        <p className="rounded-md border border-border/60 bg-muted/40 px-2.5 py-1.5 text-muted-foreground">
+        <p className="rounded-lg bg-card shadow-hairline-muted px-2.5 py-1.5 text-muted-foreground">
           {t('rag.doc.duplicateOf', { name: d.duplicate_of_name || d.duplicate_of })}
         </p>
       )}
@@ -185,7 +185,7 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
       {d.versions.length > 0 && (
         <div>
           <div className="pb-1 text-2xs font-semibold text-foreground/70">{t('rag.doc.versions')}</div>
-          <div className="overflow-x-auto rounded-md border border-border/60">
+          <div className="overflow-x-auto rounded-md bg-card shadow-hairline-muted">
             <table className="w-full text-2xs">
               <thead className="bg-muted/40 text-muted-foreground">
                 <tr className="text-left">
@@ -199,7 +199,7 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
               </thead>
               <tbody>
                 {d.versions.map((v) => (
-                  <tr key={v.version} className="border-t border-border/40">
+                  <tr key={v.version} className="border-t-[0.5px] border-border">
                     <td className="px-2 py-1 tabular-nums">v{v.version}</td>
                     <td className="px-2 py-1 whitespace-nowrap">{formatTime(v.created_at)}</td>
                     <td className="px-2 py-1 font-mono" title={v.content_sha256}>

@@ -26,17 +26,20 @@ import {
 } from '@/api/client';
 import { matchesBinding, useKeybinds } from '@/lib/keybinds';
 import { useNarrowWindow } from '@/lib/useNarrowWindow';
-import { ROW, ROW_ACTIVE } from '../sidebar/parts';
+import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
-import { openRagBase, useUi, type AdminPage } from '@/state/ui';
+import { isPersonalPanel, openRagBase, useUi, type SettingsPage } from '@/state/ui';
 import { Kbd, KeybindingPill } from '../ui/kbd';
 import { ADMIN_SEARCH_INDEX, type IndexPlace } from './adminSearchIndex';
 
-/* The admin area's search: one field over the pages, the settings on them
+/* The settings' search: one field over the pages, the settings on them
  * (labels, card titles, hints — see adminSearchIndex.ts) and the things they
  * manage (skills, models, knowledge bases, users, MCP connections, sandboxes).
  * Picking a hit opens its page, switches to its tab, scrolls the setting into
  * view and flashes it. */
+
+const nameKey = (p: SettingsPage) => `${isPersonalPanel(p) ? 'settings' : 'admin'}.nav.${p}`;
+const descKey = (p: SettingsPage) => (isPersonalPanel(p) ? `settings.intro.${p}` : `admin.desc.${p}`);
 
 /* ── Matching ── */
 
@@ -109,7 +112,7 @@ function excerpt(text: string, words: string[]): string {
 /* ── Hits ── */
 
 interface Target {
-  page: AdminPage;
+  page: SettingsPage;
   space?: IndexPlace['space'];
   /** Tab label text to switch to first. */
   tab?: string;
@@ -163,7 +166,7 @@ function useSettingEntries(): SettingEntry[] {
     const out: SettingEntry[] = [];
     const seenTabs = new Set<string>();
     for (const place of ADMIN_SEARCH_INDEX) {
-      const page = t(`admin.nav.${place.page}`);
+      const page = t(nameKey(place.page));
       const space = place.space === 'ragGlobal' ? t('rag.globalSettings') : undefined;
       const tab = place.tab ? text(place.tab) : undefined;
       const base: Target = { page: place.page, space: place.space, tab, expand: place.expand };
@@ -202,7 +205,7 @@ interface EntityEntry {
   /** More text the entry answers to (user name, model id, description). */
   also: string[];
   kind: string;
-  page: AdminPage;
+  page: SettingsPage;
   target: Target;
 }
 
@@ -269,10 +272,10 @@ function useEntities(enabled: boolean): EntityEntry[] {
 
 const MAX_HITS = 12;
 
-function useHits(query: string, pages: AdminPage[], icons: Record<AdminPage, React.ReactNode>, armed: boolean) {
+function useHits(query: string, pages: SettingsPage[], icons: Record<SettingsPage, React.ReactNode>, withEntities: boolean) {
   const { t } = useTranslation();
   const settings = useSettingEntries();
-  const entities = useEntities(armed);
+  const entities = useEntities(withEntities);
   return useMemo(() => {
     const whole = fold(query.trim()).replace(/\s+/g, ' ');
     const words = whole.split(' ').filter(Boolean);
@@ -280,14 +283,15 @@ function useHits(query: string, pages: AdminPage[], icons: Record<AdminPage, Rea
 
     const pageHits: Hit[] = [];
     for (const p of pages) {
-      const name = t(`admin.nav.${p}`);
-      const s = Math.max(score(name, words, whole) * 10, score(t(`admin.desc.${p}`), words, whole) * 2);
-      if (s > 0) pageHits.push({ id: `page:${p}`, group: 'pages', icon: icons[p], title: name, where: t(`admin.desc.${p}`), score: s, target: { page: p } });
+      const name = t(nameKey(p));
+      const s = Math.max(score(name, words, whole) * 10, score(t(descKey(p)), words, whole) * 2);
+      if (s > 0) pageHits.push({ id: `page:${p}`, group: 'pages', icon: icons[p], title: name, where: t(descKey(p)), score: s, target: { page: p } });
     }
 
     const settingHits: Hit[] = [];
     const seen = new Set<string>();
     settings.forEach((e, i) => {
+      if (!pages.includes(e.target.page)) return;
       const inLabel = score(e.label, words, whole);
       const inHint = inLabel ? 0 : score(e.hint, words, whole);
       // "kontext limit": words spread over the label and where it sits.
@@ -312,6 +316,7 @@ function useHits(query: string, pages: AdminPage[], icons: Record<AdminPage, Rea
 
     const itemHits: Hit[] = [];
     for (const e of entities) {
+      if (!pages.includes(e.page)) continue;
       const inName = score(e.name, words, whole);
       const inAlso = inName ? 0 : Math.max(0, ...e.also.map((a) => score(a, words, whole)));
       const s = inName * 10 + inAlso * 3;
@@ -323,7 +328,7 @@ function useHits(query: string, pages: AdminPage[], icons: Record<AdminPage, Rea
         icon: e.icon,
         title: e.name,
         detail: !inName && also ? excerpt(also, words) : undefined,
-        where: `${e.kind} · ${t(`admin.nav.${e.page}`)}`,
+        where: `${e.kind} · ${t(nameKey(e.page))}`,
         score: s,
         target: e.target,
       });
@@ -422,7 +427,7 @@ function flash(el: HTMLElement) {
 }
 
 /** Opens the page of a hit and walks to it: tab, card, row. */
-async function land(target: Target, openAdmin: (p: AdminPage) => void) {
+async function land(target: Target, openSettings: (p: SettingsPage) => void) {
   const guarded = (go: () => void) => {
     const guard = useUi.getState().leaveGuard;
     if (guard) guard(go);
@@ -430,7 +435,7 @@ async function land(target: Target, openAdmin: (p: AdminPage) => void) {
   };
   if (target.ragBase) return guarded(() => openRagBase(target.ragBase!));
   if (target.space === 'ragGlobal') guarded(() => openRagBase('global'));
-  else openAdmin(target.page);
+  else openSettings(target.page);
   await frame();
   await frame();
 
@@ -479,9 +484,14 @@ async function land(target: Target, openAdmin: (p: AdminPage) => void) {
 
 /* ── The field and its suggestions ── */
 
-export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Record<AdminPage, React.ReactNode> }) {
+export function AdminSearch({ pages, icons, admin }: {
+  pages: SettingsPage[];
+  icons: Record<SettingsPage, React.ReactNode>;
+  /** Also search what the admin pages manage; its lists are for admins only. */
+  admin: boolean;
+}) {
   const { t } = useTranslation();
-  const openAdmin = useUi((s) => s.openAdmin);
+  const openSettings = useUi((s) => s.openSettings);
   const narrow = useNarrowWindow();
   const keybinds = useKeybinds();
   const [value, setValue] = useState('');
@@ -499,7 +509,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
     return () => clearTimeout(id);
   }, [value]);
 
-  const { words, hits } = useHits(query, pages, icons, armed);
+  const { words, hits } = useHits(query, pages, icons, armed && admin);
   const shown = Math.min(active, Math.max(0, hits.length - 1));
   useEffect(() => setActive(0), [query]);
 
@@ -538,7 +548,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
     setValue('');
     setQuery('');
     inputRef.current?.blur();
-    void land(hit.target, openAdmin);
+    void land(hit.target, openSettings);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -581,7 +591,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
       aria-expanded={open && !!value.trim()}
       aria-controls="admin-search-list"
       aria-autocomplete="list"
-      className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-foreground"
+      className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint"
     />
   );
 
@@ -592,7 +602,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
         return (
           <div key={hit.id}>
             {first && (
-              <div className={cn('px-2 pb-1 text-xs font-medium text-muted-foreground', i === 0 ? 'pt-1.5' : 'pt-3')}>
+              <div className={cn('px-2 pb-1 text-xs font-medium text-faint', i === 0 ? 'pt-1.5' : 'pt-3')}>
                 {t(`admin.searchGroups.${hit.group}`)}
               </div>
             )}
@@ -605,8 +615,8 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(hit)}
               className={cn(
-                'flex w-full cursor-default items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm leading-snug',
-                i === shown ? 'bg-accent text-strong' : 'text-foreground',
+                'flex w-full cursor-default items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm leading-snug',
+                i === shown ? 'bg-hover text-strong' : 'text-foreground',
               )}
             >
               <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">{hit.icon}</span>
@@ -632,7 +642,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
   );
 
   const footer = (
-    <div className="flex items-center gap-3 border-t px-3 py-1.5 text-2xs text-muted-foreground [&_kbd]:h-4 [&_kbd]:min-w-4 [&_kbd]:text-[10px]">
+    <div className="flex items-center gap-3 border-t-[0.5px] border-border px-3 py-1.5 text-2xs text-muted-foreground [&_kbd]:h-4 [&_kbd]:min-w-4 [&_kbd]:text-[10px]">
       <span className="flex items-center gap-1">
         <Kbd><ArrowUpIcon /></Kbd>
         <Kbd><ArrowDownIcon /></Kbd>
@@ -649,16 +659,16 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
     </div>
   );
 
-  const panel = 'overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg';
+  const panel = 'overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-floating';
   const typed = !!value.trim();
 
-  // Icon rail: a button where the field would be, opening the same search as
-  // a panel beside the rail.
+  // Narrow window: a button, opening the same search as a panel over the page.
   if (narrow) {
     return (
       <div ref={boxRef}>
-        <button
-          type="button"
+        <Button
+          size="icon"
+          variant="ghost-muted"
           onClick={() => {
             setArmed(true);
             setOpen((o) => !o);
@@ -667,16 +677,11 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
           title={t('admin.search')}
           aria-label={t('admin.search')}
           aria-expanded={open}
-          className={cn(
-            ROW,
-            'h-9 justify-center [&_svg]:size-4',
-            open && ROW_ACTIVE,
-          )}
         >
           <SearchIcon />
-        </button>
+        </Button>
         {open && (
-          <div className={cn(panel, 'pop-in fixed top-2 left-[calc(3.5rem+0.5rem)] z-50 w-[min(24rem,calc(100vw-4.5rem))]')}>
+          <div className={cn(panel, 'pop-in fixed inset-x-2 top-12 z-50')}>
             <label className="flex h-10 items-center gap-2.5 px-3 text-sm">
               <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
               {input}
@@ -694,7 +699,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
                 </button>
               )}
             </label>
-            {typed && <div className="border-t">{results}</div>}
+            {typed && <div className="border-t-[0.5px] border-border">{results}</div>}
             {typed && hits.length > 0 && footer}
           </div>
         )}
@@ -704,10 +709,8 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
 
   return (
     <div ref={boxRef} className="group/search relative">
-      <label className="mb-1.5 flex h-[30px] w-full items-center gap-2.5 rounded-lg border border-input px-[calc(0.5rem-1px)] text-sm shadow-xs/5 transition-colors focus-within:border-ring dark:bg-input/20">
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          <SearchIcon className="size-[18px] opacity-80" />
-        </span>
+      <label className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm hover:bg-hover focus-within:bg-hover">
+        <SearchIcon className="size-4 shrink-0 text-icon-muted" />
         {input}
         {value ? (
           <button
@@ -730,7 +733,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
         )}
       </label>
       {open && typed && (
-        <div className={cn(panel, 'pop-in absolute top-[calc(30px+4px)] left-0 z-50 w-[22rem]')}>
+        <div className={cn(panel, 'pop-in absolute top-8 left-0 z-50 w-[24rem]')}>
           {results}
           {hits.length > 0 && footer}
         </div>

@@ -143,7 +143,7 @@ function spread(values: number[], format: (n: number) => string, t: (k: string) 
 
 function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border bg-card p-3">
+    <section className="rounded-lg bg-card shadow-hairline-muted p-3">
       <h3 className="text-xs font-medium">{title}</h3>
       {hint && <p className="mt-0.5 text-2xs text-muted-foreground">{hint}</p>}
       <div className="mt-3">{children}</div>
@@ -373,7 +373,7 @@ export function MetricsPane() {
                 scaleMax={ctxMax || undefined}
               />
               {ctxRows.length > 0 && (
-                <div className="mt-3 border-t border-border/60 pt-3">
+                <div className="mt-3 border-t-[0.5px] border-border pt-3">
                   <p className="mb-1.5 text-2xs text-muted-foreground">{t('metrics.contextLast')}</p>
                   <BarList rows={ctxRows} empty="" />
                 </div>
@@ -407,7 +407,7 @@ export function MetricsPane() {
                       <tr
                         key={String(r.Turn)}
                         title={r.Frage}
-                        className={cn('border-t border-border/60 text-right [&>td]:px-1.5 [&>td]:py-1', r === total && 'font-medium')}
+                        className={cn('border-t-[0.5px] border-border text-right [&>td]:px-1.5 [&>td]:py-1', r === total && 'font-medium')}
                       >
                         <td className="text-left">{r === total ? t('metrics.total') : r.Turn}</td>
                         <td>{num(r.detail.reasoning_tokens)}</td>

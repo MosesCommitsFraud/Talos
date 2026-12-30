@@ -228,7 +228,7 @@ function ClaudeCard({ model }: { model: string }) {
   const signedIn = !!status?.token.present || !!status?.saved_login;
   const loginState = status?.login.state ?? 'idle';
   return (
-    <section className="space-y-4 rounded-xl border p-4">
+    <section className="space-y-4 rounded-lg bg-card shadow-hairline-muted p-4">
       <div>
         <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.claude')}</h2>
         <p className="text-sm text-muted-foreground">{t('modelTest.settings.claudeHint')}</p>

@@ -6,6 +6,7 @@ import { deleteProject, updateProject, type ProjectSummary } from '@/api/client'
 import { useProjects } from '@/lib/useProjects';
 import { useUi } from '@/state/ui';
 import { formatRelativeTime, timestampMs } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
 import {
@@ -52,7 +53,7 @@ function ProjectCard({ project, onOpen }: { project: ProjectSummary; onOpen: () 
     refresh();
   };
   const remove = async () => {
-    if (!window.confirm(t('projects.deleteConfirm', { name: project.name }))) return;
+    if (!(await askConfirm(t('projects.deleteConfirm', { name: project.name }), { danger: true }))) return;
     try {
       await deleteProject(project.id);
     } catch (err) {
@@ -66,7 +67,7 @@ function ProjectCard({ project, onOpen }: { project: ProjectSummary; onOpen: () 
       type="button"
       onClick={onOpen}
       onDoubleClick={beginRename}
-      className="flex h-40 w-full flex-col rounded-xl border bg-card p-4 text-left transition-colors hover:border-ring/40 hover:bg-sidebar-accent"
+      className="flex h-40 w-full flex-col rounded-lg bg-card shadow-hairline-muted p-4 text-left transition-colors hover:bg-hover"
     >
       {renaming ? (
         <input
@@ -80,7 +81,7 @@ function ProjectCard({ project, onOpen }: { project: ProjectSummary; onOpen: () 
             if (e.key === 'Enter') void commitRename();
             if (e.key === 'Escape') { setDraft(project.name); setRenaming(false); }
           }}
-          className="w-full rounded-lg border border-ring bg-transparent px-2 py-1 text-sm outline-none"
+          className="w-full rounded-md bg-background px-2 py-1 text-sm shadow-[0_0_0_1px_var(--ring)] outline-none"
         />
       ) : (
         <span className="truncate text-lg font-semibold text-strong">{project.name}</span>

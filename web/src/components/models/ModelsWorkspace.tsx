@@ -20,11 +20,12 @@ import {
 import type { ModelIconInfo } from '@/api/types';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/state/ui';
+import { askConfirm } from '../ui/ask';
 import { AdminPage } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
 import { effortName } from '../EffortPicker';
 import { ModelIcon } from '../ModelIcon';
-import { Row, SaveBar, useSettingsDraft } from '../SettingsDialog';
+import { Row, SaveBar, useSettingsDraft } from '../settings/parts';
 import { ModelCapabilitiesSection, type CapabilityMap } from '../settings/ModelCapabilitiesSection';
 import { Button } from '../ui/button';
 import { Input, OnOff } from '../ui/misc';
@@ -52,7 +53,7 @@ const ctxLabel = (n?: number | null) => (n ? `${n >= 1024 ? Math.round(n / 1024)
 function ModelsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const openAdmin = useUi((s) => s.openAdmin);
+  const openSettings = useUi((s) => s.openSettings);
   const { data: endpoints, isLoading } = useQuery({ queryKey: ['adminModelEndpoints'], queryFn: fetchAdminModelEndpoints });
   // Brand icons per model come with the picker's list.
   const { data: pub } = useQuery({ queryKey: ['models'], queryFn: fetchModels });
@@ -90,7 +91,7 @@ function ModelsPage() {
       toastText(on ? t('settings.models.endpointEnabled') : t('settings.models.endpointDisabled'));
       refreshList();
     } catch (err) {
-      toastText((err as Error).message);
+      toastText((err as Error).message, 'error');
     }
   };
   // Deleting also resets every setting that points at this endpoint (default
@@ -100,14 +101,14 @@ function ModelsPage() {
     const question = dependents.length
       ? t('settings.models.deleteConfirmDeps', { name: e.name, deps: dependents.join(', ') })
       : t('settings.models.deleteConfirm', { name: e.name });
-    if (!window.confirm(question)) return;
+    if (!(await askConfirm(question, { danger: true }))) return;
     try {
       await deleteModelEndpoint(e.id);
       toastText(t('settings.models.endpointDeleted'));
       if (editingId === e.id) setEditingId(null);
       refreshList();
     } catch (err) {
-      toastText((err as Error).message);
+      toastText((err as Error).message, 'error');
     }
   };
 
@@ -126,7 +127,7 @@ function ModelsPage() {
       description={t('admin.desc.models')}
       actions={
         <>
-          <Button size="sm" variant="ghost" onClick={() => openAdmin('ai')}>
+          <Button size="sm" variant="ghost" onClick={() => openSettings('ai')}>
             <SlidersHorizontalIcon /> {t('settings.models.page.defaultsLink')}
           </Button>
           <Button size="sm" variant="outline" disabled={checkingAny || list.length === 0} onClick={() => list.filter((e) => e.is_enabled).forEach((e) => recheck(e.id))}>
@@ -148,7 +149,7 @@ function ModelsPage() {
         )}
         {isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
         {!isLoading && list.length === 0 && !adding && (
-          <div className="rounded-xl border border-dashed px-6 py-10 text-center">
+          <div className="rounded-lg border border-dashed px-6 py-10 text-center">
             <p className="text-sm text-muted-foreground">{t('settings.models.noEndpoints')}</p>
             <Button size="sm" className="mt-3" onClick={() => setAdding(true)}>
               <PlusIcon /> {t('settings.models.page.add')}
@@ -186,6 +187,7 @@ function ModelsPage() {
         saving={names.save.isPending}
         error={names.save.isError ? (names.save.error as Error).message : undefined}
         onSave={() => names.save.mutate()}
+        onDiscard={names.discard}
       />
     </AdminPage>
   );
@@ -255,7 +257,7 @@ function EndpointCard({
   const server = check && check.server !== 'unknown' ? `${SERVER_LABEL[check.server] ?? check.server}${check.version ? ' ' + check.version.split('+')[0] : ''}` : '';
 
   return (
-    <div className={cn('rounded-xl border bg-card', !e.is_enabled && 'opacity-70')}>
+    <div className={cn('rounded-lg bg-card shadow-hairline-muted', !e.is_enabled && 'opacity-70')}>
       <div className="flex items-start gap-3 px-4 py-3">
         <StatusDot status={status} />
         <div className="min-w-0 flex-1">
@@ -381,7 +383,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
   };
 
   return (
-    <div className="rounded-xl border bg-card">
+    <div className="rounded-lg bg-card shadow-hairline-muted">
       <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
         <span className="text-sm font-medium text-strong">{t('settings.models.page.addTitle')}</span>
         <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={t('common.close')}><XIcon /></Button>
@@ -403,7 +405,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
               const speech = infos.some((m) => m.speech);
               const usable = speech || infos.some((m) => m.chat !== false);
               return (
-                <div key={base} className="flex items-start justify-between gap-3 rounded-lg border bg-background px-3 py-2">
+                <div key={base} className="flex items-start justify-between gap-3 rounded-md bg-background shadow-hairline-muted px-3 py-2">
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate font-mono text-sm">{base}</span>
@@ -441,7 +443,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
           </div>
         )}
 
-        <div className="space-y-2 border-t border-border/60 pt-4">
+        <div className="space-y-2 border-t-[0.5px] border-border pt-4">
           <div className="text-xs text-muted-foreground">{t('settings.models.page.manual')}</div>
           <div className="flex flex-wrap gap-2">
             <Input
@@ -538,7 +540,7 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
   };
 
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4">
+    <div className="space-y-3 rounded-lg bg-card shadow-hairline-muted p-4">
       <Row label={t('settings.models.name')}>
         <Input className="w-64" value={name} onChange={(e) => setName(e.target.value)} />
       </Row>
@@ -563,7 +565,7 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
           <OnOff checked={clearKey} onCheckedChange={setClearKey} />
         </Row>
       )}
-      {kind !== 'speech' && <div className="space-y-2 border-t border-border/60 pt-3">
+      {kind !== 'speech' && <div className="space-y-2 border-t-[0.5px] border-border pt-3">
         <div className="space-y-0.5">
           <div className="text-sm text-foreground">{t('settings.models.caps.title')}</div>
           <p className="text-sm leading-snug text-muted-foreground">{t('settings.models.caps.hint')}</p>

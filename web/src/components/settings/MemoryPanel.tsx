@@ -14,10 +14,11 @@ import {
   type UserMemoryEntry,
 } from '@/api/client';
 import { formatRelativeTime } from '@/lib/utils';
+import { askConfirm } from '../ui/ask';
 import { Button } from '../ui/button';
 import { toast, toastSaved } from '../ui/toast';
 import { Input, OnOff, Textarea } from '../ui/misc';
-import { Page, Row, Section } from '../SettingsDialog';
+import { Page, Row, Section } from './parts';
 
 const ENABLED_PREF = 'memories_enabled';
 const QUERY_KEY = ['userMemories'];
@@ -57,7 +58,7 @@ export function MemoryEditor({
   };
 
   return (
-    <div className="space-y-2 border-t border-border/60 py-3">
+    <div className="space-y-2 border-t-[0.5px] border-border py-3">
       <Input
         autoFocus
         value={title}
@@ -93,7 +94,7 @@ export function MemoryEditor({
 export function MemoryRow({ entry, onEdit, onDelete }: { entry: UserMemoryEntry; onEdit: () => void; onDelete: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="group flex items-start gap-2 border-t border-border/60 py-2.5">
+    <div className="group flex items-start gap-2 border-t-[0.5px] border-border py-2.5">
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold tracking-[-0.01em] break-words">{entry.title}</div>
         <p className="mt-0.5 text-sm leading-relaxed break-words text-muted-foreground">{entry.text}</p>
@@ -149,7 +150,7 @@ export function MemoryPanel() {
   const entries = data?.entries ?? [];
 
   const remove = async (entry: UserMemoryEntry) => {
-    if (!window.confirm(t('settings.memory.deleteConfirm', { title: entry.title }))) return;
+    if (!(await askConfirm(t('settings.memory.deleteConfirm', { title: entry.title }), { danger: true }))) return;
     setError('');
     try {
       await deleteUserMemory(entry.id);
@@ -161,7 +162,7 @@ export function MemoryPanel() {
   };
 
   const removeAll = async () => {
-    if (!window.confirm(t('settings.memory.deleteAllConfirm', { count: entries.length }))) return;
+    if (!(await askConfirm(t('settings.memory.deleteAllConfirm', { count: entries.length }), { danger: true }))) return;
     setError('');
     try {
       await deleteAllUserMemories();
@@ -243,7 +244,7 @@ export function MemoryPanel() {
           />
         )}
         {data && editing !== 'new' && (
-          <div className="border-t border-border/60 py-3">
+          <div className="border-t-[0.5px] border-border py-3">
             <Button variant="outline" size="sm" disabled={full} onClick={() => setEditing('new')}>
               <PlusIcon /> {t('settings.memory.add')}
             </Button>

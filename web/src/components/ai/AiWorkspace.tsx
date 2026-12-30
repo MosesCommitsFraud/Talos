@@ -3,18 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useUi } from '@/state/ui';
 import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
-import {
-  BoolRow,
-  EndpointModelRows,
-  FallbacksEditor,
-  Page,
-  Row,
-  Section,
-  TextRow,
-  VisionModelRow,
-  useSettingsDraft,
-  type Draft,
-} from '../SettingsDialog';
+import { EndpointModelRows, FallbacksEditor, VisionModelRow } from '../settings/modelRows';
+import { BoolRow, Page, Row, Section, TextRow, useSettingsDraft, type Draft } from '../settings/parts';
 import { AgentTypesSection } from '../settings/AgentTypesSection';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
@@ -103,7 +93,7 @@ function AiDefaults() {
       {!s.ready ? (
         <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
       ) : (
-        <Page className="px-0 sm:px-0">
+        <Page>
           {section === 'models' && <ModelsSection s={s} />}
           {section === 'prompt' && <PromptSection s={s} />}
           {section === 'agent' && <AgentSection s={s} />}

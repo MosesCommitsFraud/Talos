@@ -726,7 +726,7 @@ export function PreviewContent({ preview }: { preview: PreviewFile | null }) {
       )}
       {!loading && !error && !editing && loaded && loaded.kind !== 'html' && (
         <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-card px-2">
-          <button type="button" aria-pressed={markMode} onClick={() => setMarkMode((value) => !value)} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${markMode ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
+          <button type="button" aria-pressed={markMode} onClick={() => setMarkMode((value) => !value)} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${markMode ? 'bg-primary/10 text-link' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
             <MousePointer2Icon className="size-3.5" />{t('preview.markElement')}
           </button>
           {selectionCandidates.length > 0 && <span className="ml-auto text-xs text-muted-foreground">{selectionCandidates.length > 1 ? `${selectionCandidates.length} ${t('preview.selectedElements')}` : t('preview.selectedElement')}</span>}

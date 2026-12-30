@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchMyUsage } from '@/api/client';
 import { Button } from '../ui/button';
 import { Segmented } from '../ui/segmented';
-import { Page, Section } from '../SettingsDialog';
+import { Page, Section } from './parts';
 import { VIZ } from '../users/charts';
 import { KpiChart, RankedRows, UsageDetailList, useNum } from '../users/parts';
 

@@ -14,7 +14,9 @@ import {
   type SandboxAccountRow,
 } from '@/api/client';
 import { cn } from '@/lib/utils';
-import { Page, Row, Section } from '../SettingsDialog';
+import { toastText } from '../ui/toast';
+import { askConfirm } from '../ui/ask';
+import { Page, Row, Section } from './parts';
 import { Button } from '../ui/button';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -131,7 +133,7 @@ export function SandboxesPanel() {
       setDefaultMb(null);
       void refetch();
     } catch (e) {
-      window.alert((e as Error).message);
+      toastText((e as Error).message, 'error');
     } finally {
       setBusy(false);
     }
@@ -171,7 +173,7 @@ export function SandboxesPanel() {
           return (
             <>
               <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={['size', 'name']} shown={Math.min(limit, rows.length)} total={rows.length} />
-              <div className="border-t border-border/60">
+              <div className="border-t-[0.5px] border-border">
                 {rows.slice(0, limit).map((row) => (
             <AccountRow
               key={row.account}
@@ -225,7 +227,7 @@ function AccountRow({
   // One compact line per account, so a long list stays scannable; the own
   // limit and the files are in the opened row.
   return (
-    <div className={cn('-mx-4 border-b border-border/60 last:border-b-0', open && 'bg-accent/20')}>
+    <div className={cn('-mx-4 border-b-[0.5px] border-border last:border-b-0', open && 'bg-accent/20')}>
       <button
         type="button"
         className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left hover:bg-accent/40 sm:grid-cols-[1rem_minmax(0,1fr)_auto_auto]"
@@ -283,7 +285,7 @@ function QuotaEditor({
       setMb(null);
       onChanged();
     } catch (e) {
-      window.alert((e as Error).message);
+      toastText((e as Error).message, 'error');
     } finally {
       setBusy(false);
     }
@@ -323,7 +325,7 @@ function AccountDetail({ account, onChanged }: { account: string; onChanged: () 
   const [limit, more] = useLimit(30, query, sort);
 
   const remove = async (workspace?: string, path?: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !(await askConfirm(confirmText, { danger: true }))) return;
     setBusy(true);
     try {
       await deleteSandboxStorage(account, workspace, path);
@@ -331,7 +333,7 @@ function AccountDetail({ account, onChanged }: { account: string; onChanged: () 
       void queryClient.invalidateQueries({ queryKey: ['admin-sandbox-files', account] });
       onChanged();
     } catch (e) {
-      window.alert((e as Error).message);
+      toastText((e as Error).message, 'error');
     } finally {
       setBusy(false);
     }
@@ -379,7 +381,7 @@ function AccountDetail({ account, onChanged }: { account: string; onChanged: () 
             )}
             <div className="max-h-[28rem] space-y-1.5 overflow-y-auto">
       {list.slice(0, limit).map((ws) => (
-        <div key={ws.id} className="rounded-md border">
+        <div key={ws.id} className="rounded-md bg-background shadow-hairline-muted">
           <div className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
             <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => setOpenWs((o) => (o === ws.id ? null : ws.id))}>
               <ChevronDownIcon className={cn('size-3.5 shrink-0 transition-transform', openWs === ws.id && 'rotate-180')} />

@@ -25,7 +25,7 @@ import {
 } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { ragIdParam } from '@/state/ragBase';
-import { Row, Section } from '../SettingsDialog';
+import { Row, Section } from '../settings/parts';
 import { Button } from '../ui/button';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -249,7 +249,7 @@ export function RagContent({ baseId }: { baseId: string }) {
           </Button>
         </Row>
         {msg && (
-          <p className={cn('border-t border-border/60 py-2.5 text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>
+          <p className={cn('border-t-[0.5px] border-border py-2.5 text-xs', msg.ok ? 'text-success' : 'text-destructive-foreground')}>
             {msg.text}
           </p>
         )}
@@ -293,7 +293,7 @@ export function RagContent({ baseId }: { baseId: string }) {
             shown.map((d) => {
               const open = !!d.doc_id && openDoc === d.doc_id;
               return (
-                <div key={d.source} className="border-t border-border/60 first:border-t-0">
+                <div key={d.source} className="border-t-[0.5px] border-border first:border-t-0">
                   <div className="flex items-center gap-2 py-2 text-sm">
                     <button
                       className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
@@ -372,7 +372,7 @@ export function RagContent({ baseId }: { baseId: string }) {
                     </Button>
                   </div>
                   {open && d.doc_id && (
-                    <div className="-mx-4 border-t border-border/60 bg-muted/30 px-1 pt-2">
+                    <div className="-mx-4 border-t-[0.5px] border-border bg-muted/30 px-1 pt-2">
                       <RagDocumentDetail docId={d.doc_id} ragId={ragId} />
                     </div>
                   )}
@@ -416,10 +416,10 @@ export function RagContent({ baseId }: { baseId: string }) {
             uses to judge retrieval quality, so the score and the passage
             have to be readable at a glance. */}
         {hits && hits.length === 0 && (
-          <p className="border-t border-border/60 py-3 text-sm text-muted-foreground">{t('rag.content.noHits')}</p>
+          <p className="border-t-[0.5px] border-border py-3 text-sm text-muted-foreground">{t('rag.content.noHits')}</p>
         )}
         {hits?.map((h, i) => (
-          <div key={i} className="border-t border-border/60 py-2.5">
+          <div key={i} className="border-t-[0.5px] border-border py-2.5">
             <div className="flex items-center gap-2 text-xs">
               <span className="min-w-0 truncate font-medium text-foreground">{h.filename || '—'}</span>
               {h.modality && h.modality !== 'text' && <Chip>{h.modality}</Chip>}
@@ -450,7 +450,7 @@ function Notice({ children, action, title }: { children: React.ReactNode; action
   return (
     <div
       title={title}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400"
     >
       <AlertTriangleIcon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 basis-56">{children}</span>

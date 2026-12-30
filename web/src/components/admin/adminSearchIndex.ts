@@ -1,7 +1,7 @@
-import type { AdminPage } from '@/state/ui';
-import { TOOL_META, WIPE_KINDS } from '../SettingsDialog';
+import type { SettingsPage } from '@/state/ui';
+import { TOOL_META, WIPE_KINDS } from '../settings/constants';
 
-/* What the admin search finds inside the pages: every card title, setting
+/* What the settings search finds inside the pages: every card title, setting
  * label and hint, by its i18n key, filed under the page (and tab) that renders
  * it. The texts themselves come from the current language at search time, so
  * translations need nothing here — but a new setting, card or tab does: add
@@ -23,7 +23,7 @@ export interface IndexCard {
 }
 
 export interface IndexPlace {
-  page: AdminPage;
+  page: SettingsPage;
   /** i18n key of the tab label, for pages built from tabs. The search clicks
    *  the tab whose text this is. */
   tab?: string;
@@ -45,6 +45,8 @@ const mcpTools = (names: string[]): IndexRow[] =>
 const ragHint = (k: string) => k.replace(/^settings\.rag\./, 'settings.rag.hint.');
 const ragService = (k: string, use: string): IndexRow => ({ k, hint: `settings.rag.service.${use}Use` });
 
+const vis = (keys: string[]): IndexRow[] => keys.map((k) => `settings.appearance.vis.${k}`);
+
 /** The built-in tools, by category, as the Agent tools page lists them. */
 const toolCards: IndexCard[] = (() => {
   const byCat = new Map<string, string[]>();
@@ -59,6 +61,30 @@ const toolCards: IndexCard[] = (() => {
 })();
 
 export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
+  /* ── Personal (settings/PersonalPage.tsx) ── */
+  {
+    page: 'appearance',
+    cards: [
+      { rows: ['theme', 'language', 'llmLanguage', 'density', 'workingAnimation'].map((k) => `settings.appearance.${k}`) },
+      { title: 'settings.appearance.sec.sidebar', rows: vis(['sidebarUserBar', 'sidebarSettingsBtn']) },
+      { title: 'settings.appearance.sec.chatArea', rows: vis(['welcomeText', 'showThinking', 'incognitoBtn', 'messageMetrics']) },
+      { title: 'settings.appearance.sec.chatBar', rows: vis(['composerAttach', 'composerModelPicker', 'contextMeter']) },
+    ],
+  },
+  { page: 'personalization', cards: [{ rows: ['settings.personalization.enabled', 'settings.personalization.instructions'] }] },
+  {
+    page: 'shortcuts',
+    cards: [{ rows: ['search', 'toggle_sidebar', 'new_session', 'star_session', 'delete_session', 'admin_panel', 'cancel'].map((k) => `settings.shortcuts.labels.${k}`) }],
+  },
+  {
+    page: 'account',
+    cards: [
+      { rows: ['settings.account.displayName'] },
+      { title: 'settings.account.changePassword' },
+      { title: 'settings.account.twoFactor' },
+    ],
+  },
+
   /* ── AI defaults (ai/AiWorkspace.tsx) ── */
   {
     page: 'ai',
@@ -132,10 +158,10 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
     ],
   },
 
-  /* ── Agent tools (SettingsDialog.tsx ToolsPanel) ── */
+  /* ── Agent tools (settings/ToolsPanel) ── */
   { page: 'tools', expand: true, cards: toolCards },
 
-  /* ── Web access (SettingsDialog.tsx WebPanel) ── */
+  /* ── Web access (settings/WebPanel) ── */
   {
     page: 'web',
     cards: [
@@ -146,7 +172,7 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
     ],
   },
 
-  /* ── Integrations (SettingsDialog.tsx IntegrationsPanel) ── */
+  /* ── Integrations (settings/IntegrationsPanel) ── */
   {
     page: 'integrations',
     cards: [
@@ -258,7 +284,7 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
     ],
   },
 
-  /* ── AI endpoints (SettingsDialog.tsx AssistantsPanel) ── */
+  /* ── AI endpoints (settings/AssistantsPanel) ── */
   {
     page: 'assistants',
     cards: [
@@ -357,7 +383,7 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
     ],
   },
 
-  /* ── System (SettingsDialog.tsx SystemPanel) ── */
+  /* ── System (settings/SystemPanel) ── */
   {
     page: 'system',
     cards: [

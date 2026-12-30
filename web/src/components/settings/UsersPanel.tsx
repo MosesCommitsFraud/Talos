@@ -17,9 +17,10 @@ import {
   type UserPrivileges,
 } from '@/api/client';
 import { cn } from '@/lib/utils';
+import { askConfirm, askText } from '../ui/ask';
 import { Button } from '../ui/button';
-import { toast } from '../ui/toast';
-import { Page, Row, Section } from '../SettingsDialog';
+import { toast, toastError, toastText } from '../ui/toast';
+import { Page, Row, Section } from './parts';
 import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 
 /* Mirrors the legacy admin panel's privilege keys (static/js/admin.js);
@@ -206,26 +207,26 @@ function UserRow({ user, currentUser, adminCount, onChanged }: {
   // Server blocks self-demote and last-admin demote; hiding the button is clearer.
   const canDemote = user.is_admin && !isSelf && adminCount > 1;
 
-  const setAdmin = (makeAdmin: boolean) => {
+  const setAdmin = async (makeAdmin: boolean) => {
     const msg = makeAdmin
       ? t('settings.users.makeAdminConfirm', { name: user.username })
       : t('settings.users.demoteConfirm', { name: user.username });
-    if (!window.confirm(msg)) return;
-    void setUserAdmin(user.username, makeAdmin).then(onChanged).catch((e) => window.alert((e as Error).message));
+    if (!(await askConfirm(msg))) return;
+    void setUserAdmin(user.username, makeAdmin).then(onChanged).catch((e) => toastText((e as Error).message, 'error'));
   };
-  const remove = () => {
-    if (!window.confirm(t('settings.users.removeConfirm', { name: user.username }))) return;
-    void deleteUser(user.username).then(onChanged).catch((e) => window.alert((e as Error).message));
+  const remove = async () => {
+    if (!(await askConfirm(t('settings.users.removeConfirm', { name: user.username }), { danger: true, action: t('common.remove') }))) return;
+    void deleteUser(user.username).then(onChanged).catch((e) => toastText((e as Error).message, 'error'));
   };
   // "Rename" here means the display name only. The login username is an
   // ownership key (session/document owner columns, prefs keys, sandbox
   // workspace directories), so changing it is an account migration, not a
   // relabel — it is deliberately not offered as a one-click admin action.
-  const rename = () => {
-    const next = window.prompt(
-      t('settings.users.displayNamePrompt', { name: user.username }),
-      user.display_name ?? '',
-    );
+  const rename = async () => {
+    const next = await askText(t('settings.users.displayNamePrompt', { name: user.username }), {
+      initial: user.display_name ?? '',
+      action: t('common.save'),
+    });
     if (next === null || next.trim() === (user.display_name ?? '')) return;
     void adminSetDisplayName(user.username, next.trim())
       .then(() => {
@@ -233,30 +234,31 @@ function UserRow({ user, currentUser, adminCount, onChanged }: {
         // Editing your own name must also refresh the sidebar/account header.
         if (isSelf) void queryClient.invalidateQueries({ queryKey: ['auth'] });
       })
-      .catch((e) => window.alert((e as Error).message));
+      .catch((e) => toastText((e as Error).message, 'error'));
   };
-  const resetPassword = () => {
-    const next = (window.prompt(t('settings.users.resetPasswordPrompt', { name: user.username })) ?? '').trim();
+  const resetPassword = async () => {
+    const question = t('settings.users.resetPasswordPrompt', { name: user.username });
+    const next = ((await askText(question, { password: true, action: t('common.save') })) ?? '').trim();
     if (!next) return;
-    if (next.length < 8) { window.alert(t('settings.users.passwordTooShort')); return; }
+    if (next.length < 8) { toastError('settings.users.passwordTooShort'); return; }
     void adminResetPassword(user.username, next)
-      .then(() => window.alert(t('settings.users.passwordResetDone', { name: user.username })))
-      .catch((e) => window.alert((e as Error).message));
+      .then(() => toast('settings.users.passwordResetDone', { name: user.username }))
+      .catch((e) => toastText((e as Error).message, 'error'));
   };
 
   return (
-    <div className="border-t border-border/60 first:border-t-0">
+    <div className="border-t-[0.5px] border-border first:border-t-0">
       <div
         className="flex cursor-pointer flex-wrap items-center gap-3 py-2.5"
         onClick={() => setOpen((v) => !v)}
       >
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-link">
           {(user.display_name || user.username).slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <span className="truncate text-sm">{user.display_name || user.username}</span>
           {user.is_admin
-            && <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-primary">{t('settings.users.admin')}</span>}
+            && <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-link">{t('settings.users.admin')}</span>}
           <div className="truncate text-[10px] text-muted-foreground">
             {user.display_name ? user.username : t('settings.users.manageHint')}
           </div>

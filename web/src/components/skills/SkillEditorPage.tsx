@@ -31,9 +31,10 @@ import {
 import { cn } from '@/lib/utils';
 import { usePrefs } from '@/state/prefs';
 import { useUi } from '@/state/ui';
+import { askConfirm } from '../ui/ask';
 import { AdminPage, AdminTabs } from '../admin/AdminShell';
 import { Markdown } from '../Markdown';
-import { Section } from '../SettingsDialog';
+import { Section } from '../settings/parts';
 import { Button } from '../ui/button';
 import { Field, Input, Textarea } from '../ui/misc';
 import { Segmented } from '../ui/segmented';
@@ -229,8 +230,8 @@ export function SkillEditorPage({
     if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', onBeforeUnload);
-    setLeaveGuard((proceed) => {
-      if (window.confirm(t('skillEditor.discardConfirm'))) proceed();
+    setLeaveGuard(async (proceed) => {
+      if (await askConfirm(t('skillEditor.discardConfirm'), { danger: true, action: t('settings.discard') })) proceed();
     });
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
@@ -245,8 +246,8 @@ export function SkillEditorPage({
     if (linked) setMd(buildSkillMd(next, lang));
   };
 
-  const relink = () => {
-    if (dirty && !window.confirm(t('skillEditor.relinkConfirm'))) return;
+  const relink = async () => {
+    if (dirty && !(await askConfirm(t('skillEditor.relinkConfirm')))) return;
     setLinked(true);
     setMd(buildSkillMd(brief, lang));
   };
@@ -272,8 +273,8 @@ export function SkillEditorPage({
   const pendingEdit = tab === 'idea' && !!instruction.trim();
   const descLen = parsed?.description.length ?? 0;
 
-  const close = () => {
-    if (dirty && !window.confirm(t('skillEditor.discardConfirm'))) return;
+  const close = async () => {
+    if (dirty && !(await askConfirm(t('skillEditor.discardConfirm'), { danger: true, action: t('settings.discard') }))) return;
     setLeaveGuard(null);
     onClose();
   };
@@ -316,7 +317,7 @@ export function SkillEditorPage({
   };
 
   const toChat = async () => {
-    if (dirty && !window.confirm(t('skillEditor.toChatConfirm'))) return;
+    if (dirty && !(await askConfirm(t('skillEditor.toChatConfirm')))) return;
     const message = skillChatMessage(lang, {
       idea: instruction,
       draft: hasDraft || editName ? md : '',
@@ -385,8 +386,8 @@ export function SkillEditorPage({
     setDirty(true);
   };
 
-  const removeFile = (path: string) => {
-    if (!window.confirm(t('skillEditor.files.removeConfirm', { path }))) return;
+  const removeFile = async (path: string) => {
+    if (!(await askConfirm(t('skillEditor.files.removeConfirm', { path }), { danger: true, action: t('common.remove') }))) return;
     setFiles((cur) => {
       const next = { ...cur };
       delete next[path];
@@ -499,7 +500,7 @@ export function SkillEditorPage({
         <div className="grid gap-6 @3xl/editor:grid-cols-[minmax(0,1fr)_272px]">
           <div className="min-w-0 space-y-6">
             {error && (
-              <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground">
+              <p role="alert" className="rounded-lg border-[0.5px] border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground">
                 {error}
               </p>
             )}
@@ -533,7 +534,7 @@ export function SkillEditorPage({
                 <label className="block space-y-1.5 text-sm font-medium">
                   <span>{t('skillEditor.writer')}</span>
                   <select
-                    className="block w-full truncate rounded-lg border bg-background px-3 py-2"
+                    className="block w-full truncate rounded-md bg-background shadow-hairline-muted px-3 py-2"
                     value={activeKey}
                     disabled={drafting || loadingModels}
                     onChange={(e) => setModelKey(e.target.value)}
@@ -547,7 +548,7 @@ export function SkillEditorPage({
                     <option value="">{t('skillEditor.defaultModel')}</option>
                   </select>
                 </label>
-                <label className="flex items-start gap-3 rounded-xl border p-4">
+                <label className="flex items-start gap-3 rounded-lg bg-card shadow-hairline-muted p-4">
                   <input type="checkbox" className="mt-1 size-4 shrink-0" checked={webSearch}
                     disabled={drafting} onChange={(e) => setWebSearch(e.target.checked)} />
                   <span className="space-y-1">
@@ -571,7 +572,7 @@ export function SkillEditorPage({
             {tab === 'brief' && (
               <>
                 {!editName && briefIsEmpty(brief) && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-4 py-3">
                     <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
                     <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('skillEditor.chatOffer')}</p>
                     <Button size="sm" variant="outline" onClick={() => void toChat()}>
@@ -580,7 +581,7 @@ export function SkillEditorPage({
                   </div>
                 )}
                 {!linked && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg bg-card shadow-hairline-muted px-4 py-3">
                     <Link2Icon className="size-4 shrink-0 text-muted-foreground" />
                     <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('skillEditor.unlinked')}</p>
                     <Button size="sm" variant="ghost" onClick={relink}>
@@ -681,9 +682,9 @@ export function SkillEditorPage({
                     className="min-h-[60vh] resize-y rounded-xl bg-card font-mono text-xs leading-relaxed"
                   />
                 ) : (
-                  <div className="min-h-[60vh] rounded-xl border bg-card px-5 py-4">
+                  <div className="min-h-[60vh] rounded-lg bg-card shadow-hairline-muted px-5 py-4">
                     {parsed?.description && (
-                      <p className="mb-4 border-b border-border/60 pb-3 text-sm text-muted-foreground">
+                      <p className="mb-4 border-b-[0.5px] border-border pb-3 text-sm text-muted-foreground">
                         <span className="font-medium text-foreground">{t('skillEditor.descriptionLabel')}</span> {parsed.description}
                       </p>
                     )}
@@ -697,7 +698,7 @@ export function SkillEditorPage({
               <>
                 <div className="grid gap-2 @2xl/editor:grid-cols-3">
                   {FOLDERS.map((f) => (
-                    <div key={f.id} className="flex gap-2.5 rounded-xl border bg-card px-3 py-2.5 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+                    <div key={f.id} className="flex gap-2.5 rounded-lg bg-card shadow-hairline-muted px-3 py-2.5 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
                       {f.icon}
                       <div className="min-w-0">
                         <div className="font-mono text-xs text-foreground">{f.id}/</div>
@@ -718,7 +719,7 @@ export function SkillEditorPage({
                           type="button"
                           onClick={() => void selectFile(p)}
                           className={cn(
-                            'flex w-full items-center gap-2 border-t border-border/60 px-4 py-2 text-left font-mono text-xs first:border-t-0',
+                            'flex w-full items-center gap-2 border-t-[0.5px] border-border px-4 py-2 text-left font-mono text-xs first:border-t-0',
                             openFile === p ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60',
                           )}
                         >
@@ -728,13 +729,13 @@ export function SkillEditorPage({
                         </button>
                       ))}
                     </div>
-                    <div className="-mx-4 flex flex-col gap-2 border-t border-border/60 px-4 py-3">
+                    <div className="-mx-4 flex flex-col gap-2 border-t-[0.5px] border-border px-4 py-3">
                       <div className="grid gap-1.5">
                         <select
                           value={newFolder}
                           onChange={(e) => setNewFolder(e.target.value as Folder)}
                           aria-label={t('skillEditor.files.folder')}
-                          className="h-8 w-full rounded-lg border border-input bg-transparent px-1.5 font-mono text-xs"
+                          className="h-7 w-full rounded-md bg-background px-1.5 shadow-field outline-none font-mono text-xs"
                         >
                           {FOLDERS.map((f) => (
                             <option key={f.id} value={f.id}>{f.id}/</option>
@@ -755,7 +756,7 @@ export function SkillEditorPage({
                   </Section>
                   <div className="min-w-0">
                     {!openFile && (
-                      <div className="flex h-full min-h-40 items-center justify-center rounded-xl border border-dashed px-4 text-center text-sm text-muted-foreground">
+                      <div className="flex h-full min-h-40 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm text-muted-foreground">
                         {t('skillEditor.files.pick')}
                       </div>
                     )}
@@ -781,7 +782,7 @@ export function SkillEditorPage({
                         {!current.loaded ? (
                           <p className="py-6 text-sm text-muted-foreground">{t('common.loading')}</p>
                         ) : current.binary ? (
-                          <p className="rounded-xl border bg-card px-4 py-6 text-sm text-muted-foreground">
+                          <p className="rounded-lg bg-card shadow-hairline-muted px-4 py-6 text-sm text-muted-foreground">
                             {t('skillEditor.files.binary', { size: current.size })}
                           </p>
                         ) : (
@@ -832,11 +833,11 @@ export function SkillEditorPage({
                 {results && results.length > 0 && (
                   <Section title={t('skillEditor.test.results')}>
                     {results.map((r, i) => (
-                      <div key={i} className="flex items-start gap-3 border-t border-border/60 py-2.5 first:border-t-0">
+                      <div key={i} className="flex items-start gap-3 border-t-[0.5px] border-border py-2.5 first:border-t-0">
                         <span
                           className={cn(
                             'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full',
-                            r.ok ? 'bg-primary/15 text-primary' : 'bg-destructive/15 text-destructive-foreground',
+                            r.ok ? 'bg-primary/15 text-link' : 'bg-destructive/15 text-destructive-foreground',
                           )}
                         >
                           {r.ok ? <CheckIcon className="size-3" /> : <XIcon className="size-3" />}
@@ -895,7 +896,7 @@ export function SkillEditorPage({
                     <CheckList checks={checks} />
                   </div>
                   {name && (
-                    <p className="mt-3 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+                    <p className="mt-3 border-t-[0.5px] border-border pt-2.5 text-xs text-muted-foreground">
                       {t('skillEditor.savesAs', { name })}
                     </p>
                   )}

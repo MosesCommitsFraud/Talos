@@ -237,7 +237,7 @@ export function LineChart({
       )}
       {tip && hover != null && !drag && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
+          className="pointer-events-none absolute top-1 z-10 rounded-md bg-popover shadow-overlay px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
           style={x(hover) > width / 2 ? { right: width - x(hover) + 8 } : { left: x(hover) + 8 }}
         >
           <div className="mb-0.5 text-[10px] text-muted-foreground tabular-nums">{timeFormat(hover)}</div>

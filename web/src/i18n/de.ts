@@ -3,6 +3,8 @@ import type en from './en';
 /** German UI strings. Must mirror the shape of en.ts. */
 const de: typeof en = {
   common: {
+    pageFailed: 'Diese Seite konnte nicht angezeigt werden.',
+    tryAgain: 'Erneut versuchen',
     on: 'An',
     off: 'Aus',
     ok: 'OK',
@@ -1095,6 +1097,7 @@ const de: typeof en = {
     },
     searchKeys: { move: 'wählen', open: 'öffnen', close: 'schließen' },
     groups: {
+      personal: 'Persönlich',
       ai: 'KI & Modelle',
       tools: 'Werkzeuge',
       knowledge: 'Wissen',
@@ -2182,6 +2185,9 @@ const de: typeof en = {
       loadFailed: 'Deine Nutzung konnte nicht geladen werden.',
     },
     saveChanges: 'Änderungen speichern',
+    unsaved: 'Ungespeicherte Änderungen',
+    discard: 'Verwerfen',
+    back: 'Zurück zur App',
     skills: {
       title: 'Skill-Bibliothek',
       intro: 'SKILL.md oder .zip hochladen. Neue Skills sind aus, bis du sie aktivierst; dann stehen sie allen zur Verfügung.',
@@ -2256,8 +2262,6 @@ const de: typeof en = {
         sidebarUserBarHint: 'Avatar & Name',
         sidebarSettingsBtn: 'Einstellungen-Schaltfläche',
         sidebarSettingsBtnHint: 'Zahnrad neben dem Benutzer',
-        chatHeader: 'Sitzungskopf',
-        chatHeaderHint: 'Titel, Export & Dateien über dem Chat',
         welcomeText: 'Willkommensnachricht',
         welcomeTextHint: 'Logo & Begrüßung bei leerem Chat',
         showThinking: 'Denkprozess',
@@ -2267,8 +2271,6 @@ const de: typeof en = {
         messageMetrics: 'Antwort-Metriken',
         messageMetricsHint: 'Zeit unter den Antworten',
         composerAttach: 'Dateien anhängen',
-        composerDocs: 'Dokumente (RAG)-Umschalter',
-        composerDb: 'Datenbank-Umschalter',
         composerModelPicker: 'Modellauswahl',
         contextMeter: 'Kontextfenster-Anzeige',
       },
@@ -2819,6 +2821,7 @@ const de: typeof en = {
         lastUsed: 'zuletzt benutzt {{date}}',
         neverUsed: 'noch nie benutzt',
         revoke: 'Token {{name}} widerrufen',
+        revokeAction: 'Widerrufen',
         revokeConfirm: 'Token „{{name}}“ widerrufen? Clients, die ihn benutzen, werden sofort abgewiesen.',
       },
       skills: 'Skills über MCP',
