@@ -865,6 +865,82 @@ def _record_closing_line_turn(session_id: str, message: str) -> None:
     hist.append(entry)
 
 
+# Every kind of text an answer can hold, in one reply: send "schriftprobe" to
+# compare headings, lists, quotes, tables and code colours at a glance.
+_SPECIMEN_TEXT = """Die Funktion liest die Datei `umsatz.csv` und rechnet je Region die Summe aus. \
+Der **September** war am stärksten, siehe [Bericht](https://example.org).
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Region:
+    name: str
+    umsatz: float = 0.0
+
+def summe(zeilen: list[dict], grenze: int = 100) -> dict[str, float]:
+    # Nur Zeilen über der Grenze zählen.
+    ergebnis = {}
+    for zeile in zeilen:
+        if zeile["umsatz"] >= grenze and zeile["region"] is not None:
+            ergebnis[zeile["region"]] = ergebnis.get(zeile["region"], 0) + round(zeile["umsatz"], 2)
+    return ergebnis
+```
+
+## Vorgehen
+
+- Datei einlesen und die Spalten prüfen
+- Werte je Region zusammenzählen
+  - Süd und West getrennt
+  - Leere Zeilen auslassen
+- Ergebnis als Tabelle ausgeben
+
+1. Abfrage ausführen
+2. Ergebnis prüfen
+
+### Abfrage
+
+```sql
+SELECT region, SUM(umsatz) AS summe
+FROM verkauf
+WHERE jahr = 2026 AND status <> 'storniert'
+GROUP BY region
+ORDER BY summe DESC;
+```
+
+> Die Zahlen sind vorläufig, der Abschluss folgt im Januar.
+
+| Region | Umsatz | Anteil |
+|--------|-------:|-------:|
+| Süd | 120.400 | 41 % |
+| West | 98.200 | 33 % |
+| Nord | 76.900 | 26 % |
+
+```json
+{ "region": "Süd", "umsatz": 120400, "geprueft": true }
+```
+
+```
+umsatz.csv
+bericht.pdf
+```
+
+---
+
+- [x] Zahlen geprüft
+- [ ] Bericht verschickt
+"""
+
+
+def _specimen_stream() -> bytes:
+    events: list[dict | str] = [
+        {"delta": _SPECIMEN_TEXT},
+        {"type": "metrics", "data": {"model": "mock-ui-preview", "response_time": 2.0}},
+        "[DONE]",
+    ]
+    return "".join(_sse(e) for e in events).encode("utf-8")
+
+
 def _record_stopped_turn(session_id: str, message: str, reason: str) -> None:
     hist = _HISTORY.setdefault(session_id, [])
     hist.append(_entry("user", message))
@@ -4713,6 +4789,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
             if "schlusssatz" in message.lower():
                 _record_closing_line_turn(session_id, message)
                 self._send_event_stream(_closing_line_stream())
+                return
+            if "schriftprobe" in message.lower():
+                hist = _HISTORY.setdefault(session_id, [])
+                hist.append(_entry("user", message))
+                hist.append(_entry("assistant", _SPECIMEN_TEXT))
+                self._send_event_stream(_specimen_stream())
                 return
             stop_reason = _stop_reason_for(message)
             if stop_reason:

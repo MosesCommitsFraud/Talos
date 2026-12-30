@@ -35,7 +35,7 @@ const MAX_INPUT_HEIGHT = 220;
 
 /** Typography and padding shared by the input, its measuring twin and the plates
  *  behind references: they have to wrap identically. */
-const INPUT_TEXT = 'px-4 pt-3.5 pb-2 text-base leading-[1.3125rem]';
+const INPUT_TEXT = 'px-4 pt-3.5 pb-2.5 text-base leading-[1.3125rem]';
 
 type SlashCommand = {
   name: string;
@@ -601,7 +601,7 @@ export function Composer() {
             ref={mirror}
             aria-hidden="true"
             className={cn(
-              'pointer-events-none invisible absolute inset-x-0 top-0 min-h-16 break-words whitespace-pre-wrap',
+              'pointer-events-none invisible absolute inset-x-0 top-0 min-h-[45px] break-words whitespace-pre-wrap',
               INPUT_TEXT,
             )}
           />
@@ -698,7 +698,7 @@ export function Composer() {
           />
         </div>
         {/* The controls on a row of their own under the text. */}
-        <div className="flex h-10 items-center gap-0.5 px-2 pb-2 pointer-coarse:h-12">
+        <div className="flex h-11 items-center gap-0.5 px-2 pb-2 pointer-coarse:h-12">
           {prefs.visibility.composerAttach && (
             <ComposerAddMenu
               onAttach={() => fileInput.current?.click()}

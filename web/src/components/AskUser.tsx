@@ -329,15 +329,14 @@ export function AskAnswers({ answers }: { answers: AskAnswer[] }) {
   return (
     <ActivityRow
       labelId="answers"
-      label={<><span className="font-medium text-foreground">{t('askUser.answers')}</span>{answers.length > 1 && ` ${answers.length}`}</>}
+      label={<><span className="me-2 font-medium text-foreground">{t('askUser.questions')}</span>{t('askUser.answeredCount', { count: answers.length })}</>}
       open={open}
       onOpenChange={setOpen}
-      rail
     >
-      <dl className="flex flex-col gap-2.5 pt-1 pb-1.5 text-sm">
+      <dl className="flex flex-col gap-3 ps-3 pt-2 pb-1 text-sm">
         {answers.map((a, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed list, questions may repeat
-          <div key={i}>
+          <div key={i} className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground">{a.question}</dt>
             <dd className={cn('selectable whitespace-pre-wrap', a.answer ? 'text-foreground' : 'text-faint')}>
               {a.answer || t('askUser.skipped')}

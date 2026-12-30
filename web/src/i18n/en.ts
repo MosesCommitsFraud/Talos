@@ -221,7 +221,8 @@ const en = {
     },
   },
   askUser: {
-    answers: 'Answers',
+    questions: 'Questions',
+    answeredCount: '{{count}} answered',
     later: 'Answer later',
     reopen: 'Open question',
     placeholder: 'Type your answer…',
@@ -229,7 +230,6 @@ const en = {
     submit: 'Submit',
     chooseOne: 'Choose one',
     chooseMany: 'Select all that apply',
-    answered: 'Answered',
     other: 'Other',
     somethingElse: 'Something else…',
     skip: 'Skip',

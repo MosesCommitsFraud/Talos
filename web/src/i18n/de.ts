@@ -224,7 +224,8 @@ const de: typeof en = {
     },
   },
   askUser: {
-    answers: 'Antworten',
+    questions: 'Fragen',
+    answeredCount: '{{count}} beantwortet',
     later: 'Später beantworten',
     reopen: 'Offene Frage',
     placeholder: 'Antwort eingeben…',
@@ -232,7 +233,6 @@ const de: typeof en = {
     submit: 'Bestätigen',
     chooseOne: 'Wähle eine Option',
     chooseMany: 'Alle Zutreffenden auswählen',
-    answered: 'Beantwortet',
     other: 'Andere',
     somethingElse: 'Etwas anderes …',
     skip: 'Überspringen',

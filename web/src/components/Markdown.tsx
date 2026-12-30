@@ -139,7 +139,7 @@ function CodeBlock({ node, children, ...props }: { node?: HastNode; children?: R
       // Only asked when it matters: the button is out of sight until then.
       onPointerEnter={() => setOverflows(!!box.current && box.current.scrollWidth > box.current.clientWidth + 1)}
     >
-      <div className={cn(CORNER, 'bg-layer-1')}>
+      <div className={cn(CORNER, 'bg-(--code)')}>
         {(overflows || wrap) && (
           <BlockButton label={t('messages.wrapLines')} pressed={wrap} onClick={() => setWrap((v) => !v)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -215,6 +215,50 @@ function rehypeFreshWords() {
   };
 }
 
+/* What the highlighter leaves among the plain text: brackets and operators step
+   back, a name that is called reads as a function, a built-in type as a type. */
+const PUNCTUATION = /([()[\]{}<>;,.:=+\-*/%!?&|^~@]+)/;
+const CODE_PARTS = /([()[\]{}<>;,.:=+\-*/%!?&|^~@]+|[\p{L}_$][\p{L}\p{N}_$]*(?=\())/u;
+const BUILT_IN_TYPES = new Set([
+  'str', 'int', 'float', 'bool', 'bytes', 'list', 'dict', 'tuple', 'set', 'frozenset', 'object',
+  'string', 'number', 'boolean', 'any', 'unknown', 'never', 'Array', 'Map', 'Set', 'Record', 'Promise', 'Date',
+]);
+const CODE_REFINE_MAX = 20_000;
+
+const codeSpan = (className: string, value: string): HastNode => (
+  { type: 'element', tagName: 'span', properties: { className: [className] }, children: [{ type: 'text', value }] }
+);
+
+function refineCode(node: HastNode) {
+  node.children = (node.children ?? []).flatMap((child): HastNode[] => {
+    if (child.type === 'text') {
+      // Split on a capture group: every second piece is a match.
+      return (child.value ?? '').split(CODE_PARTS).map((part, i): HastNode =>
+        i % 2 === 0 ? { type: 'text', value: part } : codeSpan(PUNCTUATION.test(part) ? 'hljs-punctuation' : 'hljs-title', part),
+      ).filter((part) => part.type !== 'text' || part.value);
+    }
+    const classes = String(child.properties?.className ?? '');
+    if (/hljs-built_in\b/.test(classes) && BUILT_IN_TYPES.has(hastText(child))) return [codeSpan('hljs-type', hastText(child))];
+    // Only where the highlighter wraps running code; a string or a comment is one thing.
+    if (/hljs-(params|function|class|tag|subst)\b/.test(classes)) refineCode(child);
+    return [child];
+  });
+}
+
+function rehypeRefineCode() {
+  const walk = (node: HastNode) => {
+    for (const child of node.children ?? []) {
+      const classes = child.properties?.className;
+      if (child.tagName === 'code' && Array.isArray(classes) && classes.includes('hljs')) {
+        if (hastText(child).length <= CODE_REFINE_MAX) refineCode(child);
+      } else {
+        walk(child);
+      }
+    }
+  };
+  return walk;
+}
+
 /* Stable plugin/component references so react-markdown doesn't see a fresh
    config object every render while a sibling message streams. */
 const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkCitations];
@@ -230,7 +274,7 @@ const mathPlugins = lazyModule<RehypePlugins>(async () => {
   const [{ default: rehypeKatex }] = await Promise.all([import('rehype-katex'), import('katex/dist/katex.min.css')]);
   return [[rehypeKatex, { throwOnError: false, strict: false, output: 'html' }]];
 });
-const codePlugins = lazyModule<RehypePlugins>(async () => [(await import('rehype-highlight')).default]);
+const codePlugins = lazyModule<RehypePlugins>(async () => [(await import('rehype-highlight')).default, rehypeRefineCode]);
 
 /** Fetch both ahead of need, once the page has settled. */
 export function preloadMarkdownPlugins() {
