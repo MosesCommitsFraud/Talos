@@ -64,7 +64,7 @@ export function HistoryTab({ live }: { live: Live | null }) {
         options={(Object.keys(SPANS) as Range[]).map((r) => ({ value: r, label: t(`monitoring.history.ranges.${r}`) }))}
       />
       {data?.available && (
-        <span className={cn('text-[11px] text-muted-foreground tabular-nums', q.isFetching && 'animate-pulse')}>
+        <span className={cn('text-2xs text-muted-foreground tabular-nums', q.isFetching && 'animate-pulse')}>
           {t('monitoring.history.source', { url: data.url })}
           {data.source === 'detected' ? ` · ${t('monitoring.history.detected')}` : ''}
           {data.step ? ` · ${t('monitoring.history.step', { s: data.step })}` : ''}

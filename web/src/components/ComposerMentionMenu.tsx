@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BookOpenIcon, DatabaseIcon, GlobeIcon, TelescopeIcon } from 'lucide-react';
+import { BookOpenIcon, DatabaseIcon, GlobeIcon, TelescopeIcon } from '@/lib/icons';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchCapabilities } from '@/api/client';
@@ -205,7 +205,7 @@ export function ComposerMentionMenu({
   }, [index]);
 
   return (
-    <div className="dropdown-glass absolute inset-x-0 bottom-full z-40 mb-1.5 overflow-hidden rounded-xl text-popover-foreground">
+    <div className="surface-menu absolute inset-x-0 bottom-full z-40 mb-1.5 overflow-hidden rounded-xl text-popover-foreground">
       <div ref={list} role="listbox" aria-label={t('composer.mention.label')} className="max-h-72 overflow-y-auto p-1.5">
         {items.length === 0 && (
           <div className="px-2 py-2 text-sm text-muted-foreground">{t('composer.mention.empty')}</div>
@@ -234,7 +234,7 @@ export function ComposerMentionMenu({
             >
               {item.icon}
               <span className="max-w-[55%] shrink-0 truncate font-medium text-strong">{item.title}</span>
-              {item.desc && <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{item.desc}</span>}
+              {item.desc && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{item.desc}</span>}
               {item.active && (
                 <span className="ml-auto shrink-0 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                   {t('composer.active')}

@@ -1,3 +1,4 @@
+import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import imageRuntime from 'html-to-image/dist/html-to-image.js?raw';
 import exportBridge from './html-export-bridge.js?raw';
 import kitCss from './ui-kit.css?raw';
@@ -261,8 +262,8 @@ export function readAppTheme(): UiTheme {
     // Older names, kept for UIs persisted before the palette tokens existed.
     '--talos-success': palette.good,
     '--talos-danger': palette.critical,
-    '--talos-font': `"DM Sans", ${pick('--font-sans', 'system-ui, sans-serif').replace(/^"DM Sans",\s*/, '')}`,
-    '--talos-mono': '"Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    '--talos-font': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    '--talos-mono': '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     '--talos-radius': '12px',
   };
   palette.s.forEach((c, i) => { vars[`--talos-chart-${i + 1}`] = c; });
@@ -271,12 +272,12 @@ export function readAppTheme(): UiTheme {
 }
 
 /** The app's own typeface, embedded. The frame is an opaque origin with
- *  `font-src data:` only, so it cannot load /fonts itself — without this it
+ *  `font-src data:` only, so it cannot load the app's font files itself — without this it
  *  falls back to the system font and looks foreign next to the chat. Fetched
  *  once per page load (the browser has it cached from the app already). */
 let fontPromise: Promise<string> | null = null;
 export function loadUiFontCss(): Promise<string> {
-  fontPromise ??= fetch('/fonts/DMSans-Variable.woff2')
+  fontPromise ??= fetch(interUrl)
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
     .then((blob) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -284,7 +285,7 @@ export function loadUiFontCss(): Promise<string> {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob);
     }))
-    .then((url) => `@font-face{font-family:"DM Sans";font-weight:300 800;font-style:normal;font-display:block;src:url(${url}) format("woff2")}`)
+    .then((url) => `@font-face{font-family:"Inter";font-weight:100 900;font-style:normal;font-display:block;src:url(${url}) format("woff2")}`)
     .catch(() => '');
   return fontPromise;
 }

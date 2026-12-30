@@ -12,7 +12,7 @@ import {
   ServerIcon,
   UserIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -604,7 +604,7 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(hit)}
               className={cn(
-                'flex w-full cursor-default items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug',
+                'flex w-full cursor-default items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm leading-snug',
                 i === shown ? 'bg-accent text-strong' : 'text-foreground',
               )}
             >
@@ -625,13 +625,13 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
         );
       })}
       {hits.length === 0 && (
-        <div className="px-3 py-6 text-center text-[13px] text-muted-foreground">{t('admin.searchEmpty', { query: query.trim() })}</div>
+        <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t('admin.searchEmpty', { query: query.trim() })}</div>
       )}
     </div>
   );
 
   const footer = (
-    <div className="flex items-center gap-3 border-t px-3 py-1.5 text-[11px] text-muted-foreground [&_kbd]:h-4 [&_kbd]:min-w-4 [&_kbd]:text-[10px]">
+    <div className="flex items-center gap-3 border-t px-3 py-1.5 text-2xs text-muted-foreground [&_kbd]:h-4 [&_kbd]:min-w-4 [&_kbd]:text-[10px]">
       <span className="flex items-center gap-1">
         <Kbd><ArrowUpIcon /></Kbd>
         <Kbd><ArrowDownIcon /></Kbd>

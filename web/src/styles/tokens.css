@@ -1,0 +1,277 @@
+/* ── Design tokens ──
+   Neutral greys, hairline rings and four type sizes. Values follow the
+   opencode app (MIT, see THIRD_PARTY_NOTICES.md). The one hue is
+   `--brand-accent`, which a branding profile can set (lib/brand.ts). */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500 600; font-style: normal; font-display: swap; src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+
+@theme inline {
+  /* Surfaces, from the ground up: the app sits on `deep`, cards on it are
+     `background`, and what rests on a card steps through the layers. */
+  --color-deep: var(--deep);
+  --color-background: var(--background);
+  --color-layer-1: var(--layer-1);
+  --color-layer-2: var(--layer-2);
+  --color-layer-3: var(--layer-3);
+  --color-layer-4: var(--layer-4);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-bubble: var(--bubble);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-sidebar: var(--deep);
+  --color-sidebar-accent: var(--hover);
+  --color-sidebar-active: var(--pressed);
+  --color-contrast: var(--contrast);
+  --color-contrast-foreground: var(--contrast-foreground);
+  --color-scrim: var(--scrim);
+  /* Washes laid over any surface. */
+  --color-hover: var(--hover);
+  --color-pressed: var(--pressed);
+  --color-secondary: var(--hover);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--hover);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--foreground);
+  /* Words, in three steps. */
+  --color-foreground: var(--foreground);
+  --color-strong: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-link: var(--link);
+  --color-icon: var(--icon);
+  --color-icon-muted: var(--icon-muted);
+  /* The brand hue. */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  /* Lines. */
+  --color-border: var(--border);
+  --color-border-muted: var(--border-muted);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  /* States: the colour itself, its quiet ground and its line. */
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-line: var(--destructive-line);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-tool-pass: var(--muted-foreground);
+  --color-tool-fail: var(--destructive);
+
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
+  --shadow-raised: var(--elevation-raised);
+  --shadow-floating: var(--elevation-floating);
+  --shadow-overlay: var(--elevation-overlay);
+  --shadow-field: var(--elevation-field);
+  --shadow-neutral: var(--elevation-neutral);
+  --shadow-contrast: var(--elevation-contrast);
+  --shadow-hairline: 0 0 0 0.5px var(--border-strong);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-weight-normal: 440;
+  --font-weight-medium: 530;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 670;
+
+  /* 11 / 12 / 13 / 14 are the working sizes; the rest are headings. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.4rem;
+  --text-lg: 0.9375rem;
+  --text-lg--line-height: 1.25rem;
+  --text-xl: 1.0625rem;
+  --text-xl--line-height: 1.5rem;
+  --text-2xl: 1.25rem;
+  --text-2xl--line-height: 1.625rem;
+
+  /* Hover answers at once: a colour that trails the pointer feels slow. */
+  --default-transition-duration: 0ms;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  color-scheme: light;
+  --brand-accent: #3b5cf6;
+
+  --deep: #fafafa;
+  --background: #ffffff;
+  --layer-1: #fafafa;
+  --layer-2: #f2f2f2;
+  --layer-3: #eeeeee;
+  --layer-4: #dbdbdb;
+  --card: var(--layer-1);
+  --bubble: var(--layer-2);
+  --popover: var(--layer-1);
+  --composer: var(--background);
+  --contrast: #242424;
+  --contrast-foreground: #ffffff;
+  --button-neutral: #ffffff;
+  --scrim: rgb(0 0 0 / 40%);
+
+  --foreground: #161616;
+  --muted-foreground: #5c5c5c;
+  --faint: #808080;
+  --icon: #3a3a3a;
+  --icon-muted: #808080;
+
+  --primary: var(--brand-accent);
+  --primary-foreground: #ffffff;
+  --link: color-mix(in oklab, var(--brand-accent) 92%, black);
+  --ring: color-mix(in oklab, var(--brand-accent) 70%, white);
+
+  --hover: rgb(0 0 0 / 4%);
+  --pressed: rgb(0 0 0 / 8%);
+  --border-muted: rgb(0 0 0 / 8%);
+  --border: rgb(0 0 0 / 10%);
+  --border-strong: rgb(0 0 0 / 20%);
+  --input: rgb(0 0 0 / 14%);
+
+  --success: #198b43;
+  --success-soft: #e7f9ea;
+  --warning: #a87c12;
+  --warning-soft: #fefaec;
+  --destructive: #b82d35;
+  --destructive-soft: #fceceb;
+  --destructive-line: #f2bbb7;
+  --info: #3250df;
+  --info-soft: #ecf1fe;
+
+  --elevation-raised: 0 0 0 0.5px rgb(0 0 0 / 12%), 0 1px 2px -1px rgb(0 0 0 / 8%), 0 2px 4px rgb(0 0 0 / 4%);
+  --elevation-floating: 0 0 0 0.5px rgb(0 0 0 / 12%), 0 4px 8px rgb(0 0 0 / 8%), 0 8px 16px rgb(0 0 0 / 4%);
+  --elevation-overlay: 0 0 0 0.5px rgb(0 0 0 / 12%), 0 8px 16px rgb(0 0 0 / 8%), 0 16px 32px rgb(0 0 0 / 4%);
+  --elevation-field: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 1.5px rgb(0 0 0 / 10%);
+  --elevation-neutral: var(--elevation-field);
+  --elevation-contrast: inset 0 -1px 2px rgb(0 0 0 / 6%), inset 0 1px 2px rgb(255 255 255 / 14%), 0 0 0 0.5px #242424, 0 1px 1.5px rgb(0 0 0 / 20%);
+
+  --shimmer-peak: color-mix(in srgb, var(--foreground) 85%, transparent);
+
+  --syntax-string: #006656;
+  --syntax-number: #c03a06;
+  --syntax-property: #b8399a;
+  --syntax-type: #596600;
+  --syntax-constant: #007b80;
+
+  /* Shares of one quantity (the context ring and its bar): one hue, fading. */
+  --ctx-1: var(--primary);
+  --ctx-2: color-mix(in oklab, var(--primary) 82%, white);
+  --ctx-3: color-mix(in oklab, var(--primary) 66%, white);
+  --ctx-4: color-mix(in oklab, var(--primary) 52%, white);
+  --ctx-5: color-mix(in oklab, var(--primary) 40%, white);
+  --ctx-6: color-mix(in oklab, var(--primary) 30%, white);
+  --ctx-7: color-mix(in oklab, var(--primary) 22%, white);
+  --ctx-8: color-mix(in oklab, var(--primary) 14%, white);
+
+  /* Metrics series: one colour per meaning, shared by every chart. Checked as
+     a set for colour-blind separation in light and dark. */
+  --viz-answer: #2a78d6;
+  --viz-thinking: #eb6834;
+  --viz-tools: #1baf7a;
+  --viz-prep: #eda100;
+  --viz-wait: #6250d6;
+  --viz-unsplit: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --deep: #080808;
+  --background: #161616;
+  --layer-1: #242424;
+  --layer-2: #2e2e2e;
+  --layer-3: #3a3a3a;
+  --layer-4: #5c5c5c;
+  --composer: var(--layer-1);
+  --contrast: #dbdbdb;
+  --contrast-foreground: #161616;
+  --button-neutral: rgb(255 255 255 / 6%);
+  --scrim: rgb(0 0 0 / 60%);
+
+  --foreground: #fafafa;
+  --muted-foreground: #aeaeae;
+  --faint: #808080;
+  --icon: #dbdbdb;
+  --icon-muted: #808080;
+
+  --link: color-mix(in oklab, var(--brand-accent) 48%, white);
+  --ring: color-mix(in oklab, var(--brand-accent) 48%, white);
+
+  --hover: rgb(255 255 255 / 6%);
+  --pressed: rgb(255 255 255 / 10%);
+  --border-muted: rgb(255 255 255 / 8%);
+  --border: rgb(255 255 255 / 10%);
+  --border-strong: rgb(255 255 255 / 20%);
+  --input: rgb(255 255 255 / 16%);
+
+  --success: #6bd586;
+  --success-soft: #14361d;
+  --warning: #f2cf76;
+  --warning-soft: #4b4025;
+  --destructive: #f17471;
+  --destructive-soft: #461516;
+  --destructive-line: #97252b;
+  --info: #7698fd;
+  --info-soft: #021945;
+
+  --elevation-raised: 0 -0.5px 0 rgb(255 255 255 / 6%), 0 0 0 0.5px rgb(255 255 255 / 16%), 0 1px 2px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 30%);
+  --elevation-floating: 0 -0.5px 0 rgb(255 255 255 / 6%), 0 0 0 0.5px rgb(255 255 255 / 16%), 0 4px 8px rgb(0 0 0 / 30%), 0 8px 16px rgb(0 0 0 / 30%);
+  --elevation-overlay: 0 -0.5px 0 rgb(255 255 255 / 6%), 0 0 0 0.5px rgb(255 255 255 / 16%), 0 8px 16px rgb(0 0 0 / 30%), 0 16px 32px rgb(0 0 0 / 30%);
+  --elevation-field: 0 -0.5px 0 rgb(255 255 255 / 6%), 0 0 0 0.5px rgb(255 255 255 / 16%);
+  --elevation-neutral: 0 -0.5px 0 rgb(255 255 255 / 10%), 0 0 0 0.5px rgb(255 255 255 / 20%), 0 1px 2px rgb(0 0 0 / 40%);
+  --elevation-contrast: 0 -0.5px 0 rgb(255 255 255 / 30%), 0 0 0 0.5px rgb(255 255 255 / 40%), 0 1px 2px rgb(0 0 0 / 40%);
+
+  --syntax-string: #00ceb9;
+  --syntax-number: #ffba92;
+  --syntax-property: #ff9ae2;
+  --syntax-type: #ecf58c;
+  --syntax-constant: #93e9f6;
+
+  --ctx-2: color-mix(in oklab, var(--primary) 84%, white);
+  --ctx-3: color-mix(in oklab, var(--primary) 70%, white);
+  --ctx-4: color-mix(in oklab, var(--primary) 58%, white);
+  --ctx-5: color-mix(in oklab, var(--primary) 48%, white);
+  --ctx-6: color-mix(in oklab, var(--primary) 40%, white);
+  --ctx-7: color-mix(in oklab, var(--primary) 32%, white);
+  --ctx-8: color-mix(in oklab, var(--primary) 26%, white);
+
+  --viz-answer: #3987e5;
+  --viz-thinking: #d95926;
+  --viz-tools: #199e70;
+  --viz-prep: #c98500;
+  --viz-wait: #9085e9;
+}

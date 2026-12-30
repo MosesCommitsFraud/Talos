@@ -46,7 +46,7 @@ function ChartGrid() {
       {CHARTS.map((def) => (
         <section key={def.id} className="min-w-0">
           <div className="mb-1 flex min-h-7 items-center">
-            <h2 className="text-[13px] font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
+            <h2 className="text-sm font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
           </div>
           <ChartSkeleton />
         </section>
@@ -58,7 +58,7 @@ function ChartGrid() {
 function SectionHead({ title }: { title: string }) {
   return (
     <div className="mb-1.5 flex min-h-6 items-center">
-      <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
     </div>
   );
 }
@@ -68,7 +68,7 @@ function Rows({ heads, rows, cols, tall }: { heads: string[]; rows: number; cols
   return (
     <div className="overflow-x-auto text-xs">
       <div className="min-w-[560px]">
-        <div className={cn('grid items-end gap-x-3 border-b border-border pb-1 text-[11px] text-muted-foreground', cols)}>
+        <div className={cn('grid items-end gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground', cols)}>
           {heads.map((h, i) => (
             <span key={h} className={cn(i > 0 && 'text-right')}>
               {h}
@@ -105,9 +105,9 @@ export function LiveSkeleton() {
         <dl className="-mt-px -ml-px grid grid-cols-2 @lg/stats:grid-cols-4">
           {stats.map((k, i) => (
             <div key={k} className="min-w-0 border-t border-l border-border px-3 py-2">
-              <dt className="truncate text-[11px] text-muted-foreground">{t(`monitoring.live.${k}`)}</dt>
+              <dt className="truncate text-2xs text-muted-foreground">{t(`monitoring.live.${k}`)}</dt>
               {/* line box of the 15px value, so the tile keeps its height */}
-              <dd className="flex h-[1.375em] items-center text-[15px]">
+              <dd className="flex h-[1.375em] items-center text-lg">
                 <Bar className={cn('h-3.5', i % 3 === 2 ? 'w-20' : 'w-10')} />
               </dd>
             </div>

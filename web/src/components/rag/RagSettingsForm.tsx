@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckIcon, InfoIcon, RotateCcwIcon, XIcon } from 'lucide-react';
+import { CheckIcon, InfoIcon, RotateCcwIcon, XIcon } from '@/lib/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +21,7 @@ import { Row, Section, Segmented } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { toastSaved } from '../ui/toast';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
-import { Input, Switch, Textarea, Tooltip } from '../ui/misc';
+import { Input, OnOff, Textarea, Tooltip } from '../ui/misc';
 
 interface EndpointTest {
   kind: string;
@@ -72,7 +72,7 @@ function InfoHint({ text, def }: { text?: string; def?: string | number }) {
           {def !== undefined && def !== '' && (
             <span className="block text-muted-foreground">
               {t('settings.rag.defaultLabel')}:{' '}
-              <code className="rounded bg-muted px-1 font-mono text-[11px]">{String(def)}</code>
+              <code className="rounded bg-muted px-1 font-mono text-2xs">{String(def)}</code>
             </span>
           )}
         </span>
@@ -124,7 +124,7 @@ function FeatureRow({
             <InfoHint text={hint} />
             {marker}
           </div>
-          <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{note}</p>
+          <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{note}</p>
         </div>
         <div className="flex shrink-0 flex-col items-start gap-1 @lg:items-end">
           {control}
@@ -157,7 +157,7 @@ function ServiceBlock({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground">{title}</h3>
-          <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{use}</p>
+          <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{use}</p>
         </div>
         {action}
       </div>
@@ -437,7 +437,7 @@ export function RagSettingsForm({
         : undefined;
     return (
       <div key={k as string} className={cn('flex min-w-0 flex-col justify-end gap-1.5', opts.className)}>
-        <div className="flex min-h-5 flex-wrap items-center gap-1.5 text-[13px] text-foreground">
+        <div className="flex min-h-5 flex-wrap items-center gap-1.5 text-sm text-foreground">
           <label htmlFor={id}>{label}</label>
           <InfoHint text={opts.hint} def={opts.def} />
           {marker(k)}
@@ -477,7 +477,7 @@ export function RagSettingsForm({
       hint={hint}
       marker={marker(k)}
       control={
-        <Switch
+        <OnOff
           aria-label={label}
           checked={draft[k] === undefined ? !!opts.dflt : !!draft[k]}
           onCheckedChange={(v) => set(k, v)}
@@ -515,7 +515,7 @@ export function RagSettingsForm({
     if (!saved) return undefined;
     if (saved.active || saved.mode === 'off') {
       return (
-        <span className={cn('text-[11px] leading-tight', saved.active ? 'text-success' : 'text-muted-foreground')}>
+        <span className={cn('text-2xs leading-tight', saved.active ? 'text-success' : 'text-muted-foreground')}>
           {t(saved.active ? 'settings.rag.laneRunning' : 'settings.rag.laneOff')}
         </span>
       );
@@ -527,12 +527,12 @@ export function RagSettingsForm({
       <button
         type="button"
         onClick={() => setTab('services')}
-        className="text-[11px] leading-tight text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+        className="text-2xs leading-tight text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
       >
         {text}
       </button>
     ) : (
-      <span className="text-[11px] leading-tight text-muted-foreground">{text}</span>
+      <span className="text-2xs leading-tight text-muted-foreground">{text}</span>
     );
   };
   const lane = (
@@ -696,13 +696,13 @@ export function RagSettingsForm({
             <>
               {field('video_asr_language', t('settings.rag.asrLanguage'), { hint: t('settings.rag.hint.asrLanguage'), def: 'auto' })}
               <div className="flex min-w-0 flex-col justify-end gap-1.5">
-                <div className="flex min-h-5 flex-wrap items-center gap-1.5 text-[13px] text-foreground">
+                <div className="flex min-h-5 flex-wrap items-center gap-1.5 text-sm text-foreground">
                   {t('settings.rag.asrCorrect')}
                   <InfoHint text={t('settings.rag.hint.asrCorrect')} />
                   {marker('video_asr_correct_enabled')}
                 </div>
                 <div className="flex h-8 items-center">
-                  <Switch
+                  <OnOff
                     aria-label={t('settings.rag.asrCorrect')}
                     checked={!!draft.video_asr_correct_enabled}
                     onCheckedChange={(v) => set('video_asr_correct_enabled', v)}
@@ -886,11 +886,11 @@ export function RagSettingsForm({
       </Dialog>
 
       {perBase ? (
-        <p className="-mb-4 text-[13px] text-muted-foreground">{t('rag.settings.baseIntro')}</p>
+        <p className="-mb-4 text-sm text-muted-foreground">{t('rag.settings.baseIntro')}</p>
       ) : (
         <Section title={t('settings.rag.group.general', { defaultValue: 'General' })}>
           <Row label={<span className="inline-flex items-center gap-1.5">{t('settings.rag.ragEnabled')}<InfoHint text={t('settings.rag.hint.enabled')} /></span>}>
-            <Switch
+            <OnOff
               aria-label={t('settings.rag.ragEnabled')}
               checked={draft.enabled}
               onCheckedChange={(v) => set('enabled', v)}

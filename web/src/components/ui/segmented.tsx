@@ -24,7 +24,7 @@ export function useActiveBox(container: HTMLElement | null, selector: string, ke
   return box;
 }
 
-/** The app's one segmented control: a pill track with the active option raised.
+/** The app's one segmented control: a track with the active option raised.
  *  Used wherever a view is scoped to one of a few values (a time range, a tab,
  *  a mode), so every such switch looks and moves the same. `size="sm"` is the
  *  compact form for toolbars and page headers. */
@@ -36,7 +36,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
   size?: 'sm' | 'md';
   className?: string;
 }) {
-  // One raised pill slides under the active option instead of each button
+  // One raised thumb slides under the active option instead of each button
   // painting its own background, so switching reads as motion.
   const [track, setTrack] = useState<HTMLDivElement | null>(null);
   const pill = useActiveBox(track, '[aria-checked="true"]', `${value}|${options.length}`);
@@ -45,12 +45,12 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
       ref={setTrack}
       role="radiogroup"
       aria-label={label}
-      className={cn('relative inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5', className)}
+      className={cn('relative inline-flex shrink-0 items-center rounded-md bg-layer-1 p-0.5 shadow-hairline dark:bg-layer-2', className)}
     >
       {pill && (
         <span
           aria-hidden
-          className="absolute top-0.5 bottom-0.5 rounded-full bg-background shadow-[0_0_0_1px_var(--border)] transition-[left,width] duration-200 ease-[cubic-bezier(0.34,1.25,0.64,1)] motion-reduce:transition-none"
+          className="absolute top-0.5 bottom-0.5 rounded-sm bg-background shadow-[0_0_0_0.5px_var(--border-strong)] transition-[left,width] duration-150 ease-out motion-reduce:transition-none dark:bg-layer-4"
           style={{ left: pill.left, width: pill.width }}
         />
       )}
@@ -64,9 +64,9 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           aria-label={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            'relative flex min-w-8 items-center justify-center rounded-full transition-colors [&_svg]:size-4 [&_svg]:transition-transform active:[&_svg]:scale-90',
-            size === 'sm' ? 'h-6 px-2.5 text-xs' : 'h-7 px-3 text-[13px]',
-            value === o.value ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+            'relative flex min-w-7 cursor-default items-center justify-center rounded-sm text-sm font-medium [&_svg]:size-4 pointer-coarse:h-8',
+            size === 'sm' ? 'h-5 px-2' : 'h-6 px-2.5',
+            value === o.value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           {o.label}

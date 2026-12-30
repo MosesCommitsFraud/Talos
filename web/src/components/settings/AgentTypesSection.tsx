@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDownIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, PlusIcon, Trash2Icon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteAgentType, fetchAgentTypes, saveAgentType, type AgentTypeFile } from '@/api/client';
@@ -33,8 +33,8 @@ export function AgentTypesSection() {
 
   return (
     <div>
-      <p className="border-b border-border/60 py-2.5 text-[13px] text-muted-foreground">{t('settings.ai.agentTypes.hint', { folder: data.folder })}</p>
-      {rows.length === 0 && <p className="border-b border-border/60 py-2.5 text-[13px] text-muted-foreground">{t('settings.ai.agentTypes.none')}</p>}
+      <p className="border-b border-border/60 py-2.5 text-sm text-muted-foreground">{t('settings.ai.agentTypes.hint', { folder: data.folder })}</p>
+      {rows.length === 0 && <p className="border-b border-border/60 py-2.5 text-sm text-muted-foreground">{t('settings.ai.agentTypes.none')}</p>}
       {rows.map((row) => (
         <TypeRow
           key={row.name}
@@ -117,7 +117,7 @@ function TypeRow({
     <div className="border-b border-border/60">
       <button type="button" className="flex w-full items-center gap-2 py-2.5 text-left" onClick={() => setOpen((o) => !o)}>
         <span className="min-w-0 flex-1 truncate font-mono text-sm">{row.name}</span>
-        <span className={cn('text-[11px]', row.loaded || isNew ? 'text-muted-foreground' : 'text-destructive-foreground')}>
+        <span className={cn('text-2xs', row.loaded || isNew ? 'text-muted-foreground' : 'text-destructive-foreground')}>
           {isNew
             ? t('settings.ai.agentTypes.unsaved')
             : row.loaded
@@ -129,7 +129,7 @@ function TypeRow({
       {open && (
         <div className="space-y-2 pb-3">
           <Textarea className="min-h-56 font-mono text-xs" value={text} spellCheck={false} onChange={(e) => setText(e.target.value)} />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             {t('settings.ai.agentTypes.toolsHint', {
               research: tools.research?.join(', ') ?? '',
               worker: tools.worker?.join(', ') ?? '',

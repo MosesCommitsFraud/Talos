@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronRightIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, CopyIcon } from '@/lib/icons';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ToolCall } from '@/api/types';
@@ -71,7 +71,7 @@ export function DiffView({ diff }: { diff: string }) {
         const kind = line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx';
         if (kind === 'hunk') {
           return (
-            <div key={i} className="px-3 py-0.5 text-[11px] text-muted-foreground/70">
+            <div key={i} className="px-3 py-0.5 text-2xs text-muted-foreground/70">
               {line}
             </div>
           );
@@ -177,7 +177,7 @@ function DetailSection({ label, meta, copy, tone, children }: {
 }) {
   return (
     <section className="border-t border-border/60 first:border-t-0">
-      <header className="flex h-7 items-center gap-2 pr-1.5 pl-3 font-sans text-[11px]">
+      <header className="flex h-7 items-center gap-2 pr-1.5 pl-3 font-sans text-2xs">
         <span
           className={cn(
             'font-medium tracking-wide uppercase',
@@ -285,7 +285,7 @@ function CallDetails({ call }: { call: ToolCall }) {
 
   if (!command && !call.diff && !output) return null;
   return (
-    <div className="overflow-hidden rounded-lg border bg-muted/30 font-mono text-[12.5px] leading-[1.6]">
+    <div className="overflow-hidden rounded-lg border bg-muted/30 font-mono text-xs leading-[1.6]">
       {command && (
         <DetailSection
           label={t(family === 'command' ? 'toolDetails.command' : family === 'code' ? 'toolDetails.code' : 'toolDetails.input')}
@@ -347,7 +347,7 @@ export function ToolRow({ call, compact = false }: { call: ToolCall; compact?: b
         // readers, which get no colour.
         aria-label={`${partsToString(label)}${call.status === 'error' ? ` — ${t('toolGroup.failed')}` : ''}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-lg font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <span className={`min-w-0 truncate ${running ? 'shimmer-text' : ''}`}>
           <ToolLabel parts={label} failed={call.status === 'error'} />

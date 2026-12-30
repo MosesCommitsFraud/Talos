@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from '@/lib/icons';
 import { selectPendingQuestion, useChat, type AskAnswer, type AskQuestion, type UiMessage } from '@/state/chat';
 import { Button } from './ui/button';
 import { KeybindingPill } from './ui/kbd';
@@ -141,11 +141,11 @@ export function AskUser({ msg }: { msg: UiMessage }) {
     >
       <div className="px-2.5 pt-2 pb-1.5">
         {q.header && (
-          <span className="mb-1.5 inline-flex rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+          <span className="mb-1.5 inline-flex rounded-md bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
             {q.header}
           </span>
         )}
-        <div className="text-[15px] leading-snug font-semibold text-strong">{q.question}</div>
+        <div className="text-lg leading-snug font-semibold text-strong">{q.question}</div>
         {q.multi && <div className="mt-0.5 text-xs text-muted-foreground">{t('askUser.chooseMany')}</div>}
       </div>
 
@@ -197,7 +197,7 @@ export function AskUser({ msg }: { msg: UiMessage }) {
                 }}
                 placeholder={t('askUser.somethingElse')}
                 aria-label={t('askUser.other')}
-                className="min-w-0 flex-1 bg-transparent text-[15px] text-strong outline-none placeholder:text-muted-foreground/70 disabled:opacity-60"
+                className="min-w-0 flex-1 bg-transparent text-lg text-strong outline-none placeholder:text-muted-foreground/70 disabled:opacity-60"
               />
             </div>
           </div>
@@ -212,7 +212,7 @@ export function AskUser({ msg }: { msg: UiMessage }) {
               onChange={(e) => patch({ text: e.target.value })}
               placeholder={t('askUser.placeholder')}
               rows={3}
-              className="fade-up w-full resize-y rounded-lg bg-muted px-3 py-2 text-[15px] text-strong outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+              className="fade-up w-full resize-y rounded-lg bg-muted px-3 py-2 text-lg text-strong outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
             />
           </div>
         )}
@@ -268,7 +268,7 @@ function Marker({ multi, on }: { multi: boolean; on: boolean }) {
         on ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/45',
       )}
     >
-      {on && (multi ? <CheckIcon className="size-2.5" strokeWidth={3.5} /> : <span className="size-1.5 rounded-full bg-primary-foreground" />)}
+      {on && (multi ? <CheckIcon className="size-2.5" strokeWidth={2.4} /> : <span className="size-1.5 rounded-full bg-primary-foreground" />)}
     </span>
   );
 }
@@ -304,8 +304,8 @@ function OptionRow({
         <Marker multi={multi} on={on} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-[15px] leading-[1.375rem] text-strong">{label}</span>
-        {description && <span className="text-[13px] leading-snug text-muted-foreground">{description}</span>}
+        <span className="text-lg leading-[1.375rem] text-strong">{label}</span>
+        {description && <span className="text-sm leading-snug text-muted-foreground">{description}</span>}
       </span>
     </button>
   );

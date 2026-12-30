@@ -20,7 +20,7 @@ import {
   Trash2Icon,
   UserIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -74,7 +74,7 @@ import { LANGUAGES } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
-import { Field, FormGrid, Input, Switch, Textarea } from './ui/misc';
+import { Field, FormGrid, Input, OnOff, Textarea } from './ui/misc';
 import { Select } from './ui/select';
 import { KeybindingPill } from './ui/kbd';
 import { SearchInput } from './ui/search';
@@ -119,8 +119,8 @@ export function Section({ title, hint, action, padded, children }: { title: stri
       {(!repeatsPageTitle || action || hint) && (
         <header className="flex min-h-7 flex-wrap items-end justify-between gap-x-3 gap-y-1 pb-2">
           <div className="min-w-0">
-            <h2 className={cn('text-[15px] font-semibold tracking-[-0.01em] text-foreground', repeatsPageTitle && 'sr-only')}>{title}</h2>
-            {hint && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{hint}</p>}
+            <h2 className={cn('text-lg font-semibold tracking-[-0.01em] text-foreground', repeatsPageTitle && 'sr-only')}>{title}</h2>
+            {hint && <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{hint}</p>}
           </div>
           {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
         </header>
@@ -145,7 +145,7 @@ export function Row({ label, hint, children, stacked }: { label: React.ReactNode
     )}>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="text-sm text-foreground">{label}</div>
-        {hint && <p className="settings-row-hint text-[13px] leading-snug text-muted-foreground">{hint}</p>}
+        {hint && <p className="settings-row-hint text-sm leading-snug text-muted-foreground">{hint}</p>}
       </div>
       {children && <div className={cn(
         'flex w-full min-w-0 shrink-0 flex-wrap items-center gap-2',
@@ -199,7 +199,7 @@ export type Draft = ReturnType<typeof useSettingsDraft>;
 export function BoolRow({ s, k, label, hint }: { s: Draft; k: string; label: string; hint?: string }) {
   return (
     <Row label={label} hint={hint}>
-      <Switch checked={!!s.value(k)} onCheckedChange={(v) => s.setValue(k, v)} />
+      <OnOff checked={!!s.value(k)} onCheckedChange={(v) => s.setValue(k, v)} />
     </Row>
   );
 }
@@ -426,7 +426,7 @@ function AppearancePanel() {
           />
         </Row>
         <Row label={t('settings.appearance.workingAnimation')} hint={t('settings.appearance.workingAnimationHint')}>
-          <Switch
+          <OnOff
             checked={prefs.workingAnimation === 'legacy'}
             onCheckedChange={(v) => { prefs.setWorkingAnimation(v ? 'legacy' : 'orb'); toastSaved(); }}
           />
@@ -440,7 +440,7 @@ function AppearancePanel() {
               label={t(`settings.appearance.vis.${it.key}`)}
               hint={it.hint ? t(`settings.appearance.vis.${it.key}Hint`) : undefined}
             >
-              <Switch
+              <OnOff
                 checked={prefs.visibility[it.key]}
                 onCheckedChange={(v) => {
                   prefs.setVisibility(it.key, v);
@@ -592,7 +592,7 @@ function PersonalizationPanel() {
     <Page>
       <Section title={t('settings.personalization.title')}>
         <Row label={t('settings.personalization.enabled')} hint={t('settings.personalization.enabledHint')}>
-          <Switch
+          <OnOff
             checked={current.enabled}
             disabled={isLoading}
             onCheckedChange={(enabled: boolean) => setDraft({ ...current, enabled })}
@@ -600,17 +600,17 @@ function PersonalizationPanel() {
         </Row>
         <div className="space-y-2 border-t border-border/60 py-3">
           <div className="space-y-0.5">
-            <div className="text-[13px] font-semibold tracking-[-0.01em]">{t('settings.personalization.instructions')}</div>
+            <div className="text-sm font-semibold tracking-[-0.01em]">{t('settings.personalization.instructions')}</div>
           </div>
           <Textarea
-            className="min-h-[220px] w-full text-[13px] leading-relaxed"
+            className="min-h-[220px] w-full text-sm leading-relaxed"
             value={current.text}
             maxLength={USER_INSTRUCTIONS_MAX}
             disabled={isLoading || !current.enabled}
             placeholder={t('settings.personalization.placeholder')}
             onChange={(e) => setDraft({ ...current, text: e.target.value })}
           />
-          <div className="text-right text-[11px] text-muted-foreground tabular-nums">
+          <div className="text-right text-2xs text-muted-foreground tabular-nums">
             {current.text.length} / {USER_INSTRUCTIONS_MAX}
           </div>
         </div>
@@ -790,7 +790,7 @@ export function IntegrationsPanel({ onClose }: { onClose: () => void }) {
                   <div className="truncate text-sm">{String(it.name ?? id)}</div>
                   {typeof it.base_url === 'string' && it.base_url && <div className="truncate text-xs text-muted-foreground">{it.base_url}</div>}
                 </div>
-                <Switch
+                <OnOff
                   checked={!!it.enabled}
                   onCheckedChange={(v) => void updateIntegration(id, { enabled: v }).then(refresh).catch((e) => setMsg((e as Error).message))}
                 />
@@ -805,7 +805,7 @@ export function IntegrationsPanel({ onClose }: { onClose: () => void }) {
               </div>
             );
           })}
-          {(integrations ?? []).length === 0 && <p className="border-b border-border/60 py-3 text-[13px] text-muted-foreground">{t('settings.integrations.none')}</p>}
+          {(integrations ?? []).length === 0 && <p className="border-b border-border/60 py-3 text-sm text-muted-foreground">{t('settings.integrations.none')}</p>}
         </div>
 
         <div className="space-y-3 py-4">
@@ -857,7 +857,7 @@ function SqlMiniRagSection({ onClose }: { onClose: () => void }) {
   return (
     <Section title={t('settings.sql.contextTitle')} hint={t('settings.sql.contextHint')}>
       <div>
-        {minis.length === 0 && <p className="py-3 text-[13px] text-muted-foreground">{t('settings.sql.knowledgeEmpty')}</p>}
+        {minis.length === 0 && <p className="py-3 text-sm text-muted-foreground">{t('settings.sql.knowledgeEmpty')}</p>}
         {minis.map((m) => (
           <div key={m.id} className="flex items-center gap-3 border-t border-border/60 py-2.5 first:border-t-0">
             <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -956,7 +956,7 @@ function SqlDatabaseSection() {
                   className="min-w-[10rem] flex-1" placeholder={t('settings.sql.namePlaceholder')}
                   value={row.name} onChange={(e) => setRow(i, 'name', e.target.value)}
                 />
-                <Switch checked={row.enabled} onCheckedChange={(v) => setRow(i, 'enabled', v)} />
+                <OnOff checked={row.enabled} onCheckedChange={(v) => setRow(i, 'enabled', v)} />
                 <Button
                   size="sm" variant="outline"
                   onClick={() => run(
@@ -1084,7 +1084,7 @@ export function WebPanel() {
 
       <Section title={t('settings.web.allowlist')} hint={t('settings.web.allowlistHint')} padded>
         <Textarea
-          className="min-h-[110px] font-mono text-[13px]"
+          className="min-h-[110px] font-mono text-sm"
           placeholder={'wikipedia.org\ndocs.python.org\nheise.de'}
           value={asText('web_domain_allowlist')}
           onChange={(e) => setFromText('web_domain_allowlist', e.target.value)}
@@ -1093,7 +1093,7 @@ export function WebPanel() {
 
       <Section title={t('settings.web.blocklist')} hint={t('settings.web.blocklistHint')} padded>
         <Textarea
-          className="min-h-[110px] font-mono text-[13px]"
+          className="min-h-[110px] font-mono text-sm"
           placeholder={'facebook.com\npastebin.com'}
           value={asText('web_domain_blocklist')}
           onChange={(e) => setFromText('web_domain_blocklist', e.target.value)}
@@ -1193,9 +1193,9 @@ export function ToolsPanel() {
               >
                 <ChevronRightIcon className={cn('size-3.5 text-muted-foreground transition-transform', open && 'rotate-90')} />
                 {t(`settings.tools.cats.${cat}`)}
-                <span className="text-[11px] text-muted-foreground">{enabledCount}/{items.length}</span>
+                <span className="text-2xs text-muted-foreground">{enabledCount}/{items.length}</span>
               </button>
-              <Switch
+              <OnOff
                 checked={enabledCount === items.length}
                 onCheckedChange={(v) => setEnabled(Object.fromEntries(items.map((i) => [i.id, v])))}
               />
@@ -1209,7 +1209,7 @@ export function ToolsPanel() {
                       <div className="truncate text-xs text-muted-foreground">{toolDesc(item.id)}</div>
                     </div>
                     <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title={t('settings.tools.ctxTitle')}>{item.ctx}</span>
-                    <Switch checked={item.enabled} onCheckedChange={(v) => setEnabled({ [item.id]: v })} />
+                    <OnOff checked={item.enabled} onCheckedChange={(v) => setEnabled({ [item.id]: v })} />
                   </div>
                 ))}
               </div>
@@ -1367,7 +1367,7 @@ function AssistantEditor({ initial, onDone, onCancel }: { initial: Partial<Assis
   return (
     <div className="space-y-1">
       <Row label={t('settings.assistants.enabled')}>
-        <Switch checked={draft.is_enabled !== false} onCheckedChange={(v) => set('is_enabled', v)} />
+        <OnOff checked={draft.is_enabled !== false} onCheckedChange={(v) => set('is_enabled', v)} />
       </Row>
       <Row label={t('settings.assistants.name')}>
         <Input className="w-56" value={String(draft.name ?? '')} onChange={(e) => set('name', e.target.value)} placeholder={t('settings.assistants.namePlaceholder')} />
@@ -1390,16 +1390,16 @@ function AssistantEditor({ initial, onDone, onCancel }: { initial: Partial<Assis
         <Input type="number" min="1" className="w-28" value={String(draft.max_tokens ?? 4096)} onChange={(e) => set('max_tokens', Number(e.target.value))} />
       </Row>
       <Row label={t('settings.assistants.useRag')} hint={t('settings.assistants.useRagHint')}>
-        <Switch checked={!!draft.use_rag} onCheckedChange={(v) => set('use_rag', v)} />
+        <OnOff checked={!!draft.use_rag} onCheckedChange={(v) => set('use_rag', v)} />
       </Row>
       <Row label={t('settings.assistants.useSql')} hint={t('settings.assistants.useSqlHint')}>
-        <Switch checked={!!draft.use_sql} onCheckedChange={(v) => set('use_sql', v)} />
+        <OnOff checked={!!draft.use_sql} onCheckedChange={(v) => set('use_sql', v)} />
       </Row>
       <Row label={t('settings.assistants.reasoning')} hint={t('settings.assistants.reasoningHint')}>
-        <Switch checked={!!draft.reasoning} onCheckedChange={(v) => set('reasoning', v)} />
+        <OnOff checked={!!draft.reasoning} onCheckedChange={(v) => set('reasoning', v)} />
       </Row>
       <Row label={t('settings.assistants.requireAuth')} hint={t('settings.assistants.requireAuthHint')}>
-        <Switch checked={draft.require_auth !== false} onCheckedChange={(v) => set('require_auth', v)} />
+        <OnOff checked={draft.require_auth !== false} onCheckedChange={(v) => set('require_auth', v)} />
       </Row>
       {draft.require_auth === false && (
         <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive-foreground">
@@ -1442,7 +1442,7 @@ export function AssistantsPanel() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 truncate text-sm">
                     {a.name}
-                    <code className="rounded bg-muted px-1 text-[11px] text-muted-foreground">{a.slug}</code>
+                    <code className="rounded bg-muted px-1 text-2xs text-muted-foreground">{a.slug}</code>
                   </div>
                   <div className="truncate text-xs text-muted-foreground">
                     {a.endpoint_name ?? a.endpoint_id} · {a.model || t('settings.assistants.autoModel')}
@@ -1450,7 +1450,7 @@ export function AssistantsPanel() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Switch
+                  <OnOff
                     checked={!!a.is_enabled}
                     onCheckedChange={(v) => void updateAssistant(a.id, { is_enabled: v }).then(refresh)}
                     aria-label={a.is_enabled ? t('settings.models.enabled') : t('settings.models.disabled')}
@@ -1460,13 +1460,13 @@ export function AssistantsPanel() {
                 </div>
               </div>
             ))}
-            {(assistants ?? []).length === 0 && <p className="py-3 text-[13px] text-muted-foreground">{t('settings.assistants.empty')}</p>}
+            {(assistants ?? []).length === 0 && <p className="py-3 text-sm text-muted-foreground">{t('settings.assistants.empty')}</p>}
           </div>
         )}
       </Section>
 
       <Section title={t('settings.assistants.usageTitle')} padded>
-        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 text-[11px] leading-relaxed">{`curl ${origin}/v1/chat/completions \\
+        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 text-2xs leading-relaxed">{`curl ${origin}/v1/chat/completions \\
   -H "Authorization: Bearer ody_..." \\
   -H "Content-Type: application/json" \\
   -d '{"model": "<slug>", "messages": [{"role":"user","content":"hi"}]}'`}</pre>
@@ -1553,7 +1553,7 @@ export function SharedSkillsPanel() {
             key={s.name}
             label={
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono text-[13px]">{s.name}</span>
+                <span className="font-mono text-sm">{s.name}</span>
                 {s.bundled && (
                   <span className="rounded-full border px-1.5 py-px text-[10px] font-medium text-muted-foreground">
                     {t('settings.skills.bundled')}
@@ -1589,7 +1589,7 @@ export function SharedSkillsPanel() {
             >
               <Trash2Icon />
             </Button>
-            <Switch
+            <OnOff
               checked={s.enabled}
               onCheckedChange={(v: boolean) => toggle.mutate({ name: s.name, enabled: v })}
             />
@@ -1771,7 +1771,7 @@ export function SettingsDialog({
                 explanation, so a setting is never met without its context. */}
             <header className="shrink-0 px-6 pt-5 pr-14 pb-4 sm:px-10 sm:pr-16">
               <h1 className="text-lg leading-tight font-semibold tracking-tight text-strong">{t(`settings.nav.${panel}`)}</h1>
-              <p className="mt-1 max-w-[70ch] text-[13px] leading-snug text-muted-foreground">{t(`settings.intro.${panel}`)}</p>
+              <p className="mt-1 max-w-[70ch] text-sm leading-snug text-muted-foreground">{t(`settings.intro.${panel}`)}</p>
             </header>
             <div className="mb-3 min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
             <PanelTitleContext.Provider value={t(`settings.nav.${panel}`)}>

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDownIcon, DownloadIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, DownloadIcon, Trash2Icon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -56,7 +56,7 @@ function ListTools({
         onChange={(v) => onSort(v as SortKey)}
         options={sorts.map((k) => ({ value: k, label: t(`settings.sandboxes.sort_${k}`) }))}
       />
-      <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+      <span className="ml-auto text-2xs tabular-nums text-muted-foreground">
         {shown < total ? t('settings.sandboxes.showing', { shown, total }) : t('settings.sandboxes.count', { count: total })}
       </span>
     </div>
@@ -79,7 +79,7 @@ function MoreButton({ shown, total, onMore }: { shown: number; total: number; on
   const { t } = useTranslation();
   if (shown >= total) return null;
   return (
-    <button type="button" className="w-full py-1.5 text-center text-[11px] text-muted-foreground hover:text-foreground" onClick={onMore}>
+    <button type="button" className="w-full py-1.5 text-center text-2xs text-muted-foreground hover:text-foreground" onClick={onMore}>
       {t('settings.sandboxes.more', { count: total - shown })}
     </button>
   );
@@ -235,7 +235,7 @@ function AccountRow({
         <ChevronDownIcon className={cn('size-4 transition-transform', open && 'rotate-180')} />
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-sm font-medium" title={row.label}>{row.label}</span>
-          <span className="shrink-0 text-[11px] text-muted-foreground">
+          <span className="shrink-0 text-2xs text-muted-foreground">
             {t(`settings.sandboxes.kind_${row.kind}`)}
             {row.state && row.state !== 'shared' ? ` · ${t(`settings.sandboxes.state_${row.state}`, { defaultValue: row.state })}` : ''}
             {ownMb !== undefined ? ` · ${t('settings.sandboxes.ownLimitShort')}` : ''}
@@ -299,7 +299,7 @@ function QuotaEditor({
         aria-label={t('settings.sandboxes.ownLimit', { name: label })}
         onChange={(e) => setMb(e.target.value.replace(/[^0-9]/g, ''))}
       />
-      <span className="text-[11px] text-muted-foreground">
+      <span className="text-2xs text-muted-foreground">
         MB · {t('settings.sandboxes.ownLimitHint', { mb: defaultMb || 0 })}
       </span>
       <Button size="sm" variant="outline" disabled={busy || mb === null} onClick={() => void save()}>
@@ -387,7 +387,7 @@ function AccountDetail({ account, onChanged }: { account: string; onChanged: () 
                 {ws.orphaned ? t('settings.sandboxes.orphaned', { id: ws.id.slice(0, 8) }) : ws.name}
               </span>
             </button>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
+            <span className="text-2xs tabular-nums text-muted-foreground">
               {t('settings.sandboxes.files', { count: ws.files })} · {formatBytes(ws.bytes)}
             </span>
             <a className="text-muted-foreground hover:text-foreground" href={sandboxZipUrl(account, ws.id)} download title={t('settings.sandboxes.downloadZip')}>
@@ -424,8 +424,8 @@ function FileList({ account, workspace, onDelete, busy }: { account: string; wor
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('size');
   const [limit, more] = useLimit(100, query, sort);
-  if (isLoading || !data) return <p className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">{t('common.loading')}</p>;
-  if (data.files.length === 0) return <p className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">{t('settings.sandboxes.noFiles')}</p>;
+  if (isLoading || !data) return <p className="border-t px-2.5 py-1.5 text-2xs text-muted-foreground">{t('common.loading')}</p>;
+  if (data.files.length === 0) return <p className="border-t px-2.5 py-1.5 text-2xs text-muted-foreground">{t('settings.sandboxes.noFiles')}</p>;
   const files = data.files
     .filter((f) => matches(query, f.path))
     .sort((a, b) =>
@@ -442,7 +442,7 @@ function FileList({ account, workspace, onDelete, busy }: { account: string; wor
           const dir = cut >= 0 ? f.path.slice(0, cut + 1) : '';
           const name = cut >= 0 ? f.path.slice(cut + 1) : f.path;
           return (
-            <div key={f.path} className="flex items-center gap-2 rounded py-1 pr-1 text-[11px] hover:bg-accent/50" title={f.path}>
+            <div key={f.path} className="flex items-center gap-2 rounded py-1 pr-1 text-2xs hover:bg-accent/50" title={f.path}>
               <span className="min-w-0 flex-1 truncate font-mono">
                 {dir && <span className="text-muted-foreground">{dir}</span>}
                 <span>{name}</span>
@@ -459,7 +459,7 @@ function FileList({ account, workspace, onDelete, busy }: { account: string; wor
         })}
         <MoreButton shown={Math.min(limit, files.length)} total={files.length} onMore={more} />
       </div>
-      {data.truncated && <p className="py-1 text-[11px] text-muted-foreground">{t('settings.sandboxes.truncated')}</p>}
+      {data.truncated && <p className="py-1 text-2xs text-muted-foreground">{t('settings.sandboxes.truncated')}</p>}
     </div>
   );
 }

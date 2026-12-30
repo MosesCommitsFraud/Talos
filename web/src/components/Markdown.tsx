@@ -1,12 +1,10 @@
-import { CheckIcon, CopyIcon, DownloadIcon } from 'lucide-react';
-import { memo, useState } from 'react';
+import { CheckIcon, CopyIcon, DownloadIcon } from '@/lib/icons';
+import { memo, useMemo, useState } from 'react';
 import ReactMarkdown, { type Options as MarkdownOptions } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import rehypeHighlight from 'rehype-highlight';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
 import { copyTextToClipboard } from '@/lib/utils';
+import { lazyModule } from '@/lib/lazyModule';
 import { normalizeMath } from '@/lib/math';
 import { useUi } from '@/state/ui';
 import { CitationRef, remarkCitations } from './Citations';
@@ -161,14 +159,28 @@ function TableBlock({ node, children }: { node?: HastNode; children: React.React
 /* Stable plugin/component references so react-markdown doesn't see a fresh
    config object every render while a sibling message streams. */
 const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkCitations];
-// `strict: false` keeps a slightly loose formula rendering instead of turning
-// the whole message red; errors render as the source text in place.
-const KATEX_OPTIONS = { throwOnError: false, strict: false as const, output: 'html' as const };
-const HIGHLIGHT_PLUGINS: MarkdownOptions['rehypePlugins'] = [rehypeHighlight, [rehypeKatex, KATEX_OPTIONS]];
-// Math still typesets while streaming: an unfinished `$$…` isn't math yet to
-// remark-math, so it stays literal text and settles into a formula when the
-// closing delimiter arrives — no flashing, unlike re-highlighting code.
-const MATH_ONLY_PLUGINS: MarkdownOptions['rehypePlugins'] = [[rehypeKatex, KATEX_OPTIONS]];
+type RehypePlugins = NonNullable<MarkdownOptions['rehypePlugins']>;
+
+/* Formulas and code colours are half a megabyte of code that most answers do
+   not use, so they arrive when the first formula or code block does. Until then
+   the source stands there as plain text.
+
+   `strict: false` keeps a slightly loose formula rendering instead of turning
+   the whole message red; errors render as the source text in place. */
+const mathPlugins = lazyModule<RehypePlugins>(async () => {
+  const [{ default: rehypeKatex }] = await Promise.all([import('rehype-katex'), import('katex/dist/katex.min.css')]);
+  return [[rehypeKatex, { throwOnError: false, strict: false, output: 'html' }]];
+});
+const codePlugins = lazyModule<RehypePlugins>(async () => [(await import('rehype-highlight')).default]);
+
+/** Fetch both ahead of need, once the page has settled. */
+export function preloadMarkdownPlugins() {
+  mathPlugins.preload();
+  codePlugins.preload();
+}
+
+const HAS_MATH = /(^|[^\\])\$/;
+const HAS_CODE = /```|~~~/;
 
 // Inline images (e.g. RAG figures the model embeds) are constrained so a
 // high-DPI crop doesn't blow out the message width; click opens the in-app
@@ -223,18 +235,25 @@ export const Markdown = memo(function Markdown({
   /** Stand a caret after the last word: this is the text being written now. */
   caret?: boolean;
 }) {
+  const source = useMemo(() => normalizeMath(text), [text]);
+  // Math typesets while streaming, too: an unfinished `$$…` isn't math yet to
+  // remark-math, so it stays literal and settles when the closing delimiter
+  // arrives. Code colours wait for the end, see above.
+  const math = mathPlugins.use(HAS_MATH.test(source));
+  const code = codePlugins.use(!streaming && HAS_CODE.test(source));
+  const rehypePlugins = useMemo(() => [...((!streaming && code) || []), ...(math ?? [])], [streaming, code, math]);
   return (
     <div
-      className="chat-markdown text-[15px]"
+      className="chat-markdown text-base"
       data-streaming={streaming ? '' : undefined}
       data-caret={streaming && caret ? '' : undefined}
     >
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={streaming ? MATH_ONLY_PLUGINS : HIGHLIGHT_PLUGINS}
+        rehypePlugins={rehypePlugins}
         components={MD_COMPONENTS}
       >
-        {normalizeMath(text)}
+        {source}
       </ReactMarkdown>
     </div>
   );

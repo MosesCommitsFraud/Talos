@@ -1,6 +1,6 @@
 import { answersChats } from '@/api/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DownloadIcon, PlayIcon, PlusIcon, RefreshCwIcon, SquareIcon, Trash2Icon } from 'lucide-react';
+import { DownloadIcon, PlayIcon, PlusIcon, RefreshCwIcon, SquareIcon, Trash2Icon } from '@/lib/icons';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchModels } from '@/api/client';
@@ -27,7 +27,7 @@ import { Markdown } from '../Markdown';
 import { StatusBadge, type TaskState } from '../TaskRow';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
-import { Field, FormGrid, Input, Switch } from '../ui/misc';
+import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toastText } from '../ui/toast';
 import { GRADE_KEYS, LimitFields } from './SettingsTab';
@@ -478,7 +478,7 @@ function StartRunDialog({ onClose, onStarted }: { onClose: () => void; onStarted
             <div className="flex flex-wrap gap-4">
               {categories.map((c) => (
                 <label key={c} className="flex items-center gap-2 text-sm">
-                  <Switch checked={cats[c] !== false} onCheckedChange={(v) => setCats((prev) => ({ ...prev, [c]: v }))} />
+                  <OnOff checked={cats[c] !== false} onCheckedChange={(v) => setCats((prev) => ({ ...prev, [c]: v }))} />
                   {c} ({questions.filter((q) => q.category === c).length})
                 </label>
               ))}

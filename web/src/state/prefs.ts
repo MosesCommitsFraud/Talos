@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import i18n, { DEFAULT_LANG, pickLang, type Lang } from '@/i18n';
+import { DEFAULT_LANG, pickLang, setLanguage, type Lang } from '@/i18n';
 import { toast } from '@/components/ui/toast';
 
 export type Theme = 'dark' | 'light' | 'system';
@@ -233,7 +233,7 @@ export const usePrefs = create<PrefsState>()(
       setSortMode: (sortMode) => set({ sortMode }),
       // Picking a language is the reader stating an opinion, which from here on
       // outranks the flipped default (see pickLang in @/i18n).
-      setLang: (lang) => { void i18n.changeLanguage(lang); set({ lang, langChosen: true }); },
+      setLang: (lang) => { void setLanguage(lang); set({ lang, langChosen: true }); },
       setLlmLang: (llmLang) => set({ llmLang }),
       setWorkingAnimation: (workingAnimation) => set({ workingAnimation }),
       setReasoningEffort: (reasoningEffort) => set({ reasoningEffort }),
@@ -391,7 +391,7 @@ export async function syncPrefsForUser(who: string): Promise<void> {
       patch.langChosen = !!value.langChosen;
       patch.lang = pickLang(value.lang, value.langChosen);
       usePrefs.setState(patch);
-      void i18n.changeLanguage(patch.lang);
+      void setLanguage(patch.lang);
       hydrating = false;
     } else {
       // First login on this account: seed the server with the local prefs.
@@ -413,11 +413,11 @@ export function applyTheme(theme: Theme) {
 export function applyDensity(density: Density) {
   // The whole UI is sized in rem, so this root step is what "slightly bigger
   // text everywhere" means — each density keeps its relative footing.
-  document.documentElement.style.fontSize = { compact: '15px', comfortable: '17px', spacious: '18px' }[density];
+  document.documentElement.style.fontSize = { compact: '15px', comfortable: '16px', spacious: '17.5px' }[density];
 }
 
 /** Sync i18next + <html lang> with the stored language. */
 export function applyLang(lang: Lang) {
-  if (i18n.language !== lang) void i18n.changeLanguage(lang);
+  void setLanguage(lang);
   document.documentElement.lang = lang;
 }

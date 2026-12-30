@@ -1,11 +1,10 @@
-import { SearchIcon } from 'lucide-react';
+import { SearchIcon } from '@/lib/icons';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
-/** Search field in the t3code style: a leading icon addon sized to the field,
- *  and a bordered shell that owns the focus ring so the input itself stays
- *  chrome-free. `bare` drops the shell for use inside a surface that already
- *  provides one (the command palette's header). */
+/** Search field: a leading glass and a filled shell that lifts on focus. `bare`
+ *  drops the shell for use inside a surface that already provides one (the
+ *  command palette's header). */
 export function SearchInput({
   className,
   wrapperClassName,
@@ -24,15 +23,14 @@ export function SearchInput({
       className={cn(
         'relative inline-flex w-full text-foreground',
         !bare &&
-          'rounded-lg border border-input bg-transparent shadow-xs/5 transition-shadow focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25 dark:bg-input/20',
+          'rounded-md bg-layer-2/60 hover:bg-layer-2 focus-within:bg-layer-2',
         wrapperClassName,
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-y-0 start-0 flex items-center opacity-80 [&_svg]:shrink-0 [&_svg]:text-muted-foreground',
-          size === 'lg' ? 'ps-3 [&_svg]:size-4.5 sm:[&_svg]:size-4' : 'ps-2.5 [&_svg]:size-4',
+          'pointer-events-none absolute inset-y-0 start-0 flex items-center ps-2 text-icon-muted [&_svg]:size-4',
         )}
       >
         <SearchIcon />
@@ -41,8 +39,8 @@ export function SearchInput({
         ref={ref}
         type="search"
         className={cn(
-          'w-full min-w-0 rounded-[inherit] bg-transparent pe-3 text-base outline-none placeholder:text-muted-foreground/70 sm:text-sm [&::-webkit-search-cancel-button]:hidden',
-          size === 'lg' ? 'h-9.5 ps-9.5 sm:h-8.5 sm:ps-9' : 'h-9 ps-8',
+          'w-full min-w-0 rounded-[inherit] bg-transparent pe-2 text-sm outline-none placeholder:text-faint pointer-coarse:text-[16px] [&::-webkit-search-cancel-button]:hidden',
+          size === 'lg' ? 'h-9 ps-8' : 'h-7 ps-7.5 pointer-coarse:h-9',
           className,
         )}
         {...props}

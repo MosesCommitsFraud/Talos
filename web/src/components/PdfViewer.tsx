@@ -12,7 +12,7 @@ import {
   SearchIcon,
   ZoomInIcon,
   ZoomOutIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer as PdfTextLayer } from 'pdfjs-dist';
 import { Button } from './ui/button';
 import { Tooltip } from './ui/misc';

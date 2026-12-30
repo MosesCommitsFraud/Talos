@@ -6,7 +6,7 @@ import {
   FileUpIcon,
   RefreshCwIcon,
   RotateCcwIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -40,7 +40,7 @@ function CopyValue({ value }: { value: string }) {
   if (!value) return <span className="text-muted-foreground">—</span>;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      <code className="min-w-0 font-mono text-[11px] break-all">{value}</code>
+      <code className="min-w-0 font-mono text-2xs break-all">{value}</code>
       <button
         className="shrink-0 text-muted-foreground hover:text-foreground"
         title={t('common.copy', 'Copy')}
@@ -178,15 +178,15 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
           )}
         </Field>
         <Field label={t('rag.doc.pipeline')}>
-          <code className="font-mono text-[11px] text-muted-foreground">{d.pipeline_fingerprint || '—'}</code>
+          <code className="font-mono text-2xs text-muted-foreground">{d.pipeline_fingerprint || '—'}</code>
         </Field>
       </dl>
 
       {d.versions.length > 0 && (
         <div>
-          <div className="pb-1 text-[11px] font-semibold text-foreground/70">{t('rag.doc.versions')}</div>
+          <div className="pb-1 text-2xs font-semibold text-foreground/70">{t('rag.doc.versions')}</div>
           <div className="overflow-x-auto rounded-md border border-border/60">
-            <table className="w-full text-[11px]">
+            <table className="w-full text-2xs">
               <thead className="bg-muted/40 text-muted-foreground">
                 <tr className="text-left">
                   <th className="px-2 py-1 font-medium">{t('rag.doc.version')}</th>

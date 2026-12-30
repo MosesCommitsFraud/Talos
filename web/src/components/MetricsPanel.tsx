@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { GaugeIcon, RefreshCwIcon, XIcon } from 'lucide-react';
+import { GaugeIcon, RefreshCwIcon, XIcon } from '@/lib/icons';
 import { fetchSessionMetrics, type TurnMetricsRow } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
@@ -27,7 +27,7 @@ const iconBtn =
  *  identity never rests on color alone. */
 function Legend({ series, totals, format }: { series: Series[]; totals?: number[]; format?: (n: number) => string }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
       {series.map((s, i) => (
         <span key={s.key} className="flex items-center gap-1">
           <i className="size-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
@@ -150,7 +150,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
   return (
     <section className="rounded-lg border bg-card p-3">
       <h3 className="text-xs font-medium">{title}</h3>
-      {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-0.5 text-2xs text-muted-foreground">{hint}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -394,7 +394,7 @@ export function MetricsPane({ className }: { className?: string }) {
               />
               {ctxRows.length > 0 && (
                 <div className="mt-3 border-t border-border/60 pt-3">
-                  <p className="mb-1.5 text-[11px] text-muted-foreground">{t('metrics.contextLast')}</p>
+                  <p className="mb-1.5 text-2xs text-muted-foreground">{t('metrics.contextLast')}</p>
                   <BarList rows={ctxRows} empty="" />
                 </div>
               )}
@@ -410,7 +410,7 @@ export function MetricsPane({ className }: { className?: string }) {
                 chart above (and what the CSV export holds). */}
             <Card title={t('metrics.tableTitle')}>
               <div className="overflow-x-auto">
-                <table className="w-full text-[11px] tabular-nums">
+                <table className="w-full text-2xs tabular-nums">
                   <thead className="text-muted-foreground">
                     <tr className="text-right [&>th]:px-1.5 [&>th]:pb-1 [&>th]:font-normal">
                       <th className="text-left">#</th>

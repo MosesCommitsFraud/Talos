@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DownloadIcon, ExternalLinkIcon, FileJsonIcon, PaperclipIcon } from 'lucide-react';
+import { DownloadIcon, ExternalLinkIcon, FileJsonIcon, PaperclipIcon } from '@/lib/icons';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -72,7 +72,7 @@ function SnapshotAttachments({ msg }: { msg: UiMessage }) {
           key={file.id}
           href={`/api/upload/${encodeURIComponent(file.id)}`}
           download
-          className="flex max-w-full items-center gap-1 rounded-md bg-accent px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex max-w-full items-center gap-1 rounded-md bg-accent px-1.5 py-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <PaperclipIcon className="size-3 shrink-0" />
           <span className="truncate">{file.name || file.id}</span>
@@ -127,7 +127,7 @@ function ArtifactStrip({
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px]">{file.name}</span>
+                <span className="block truncate text-xs">{file.name}</span>
                 {file.size != null && (
                   <span className="block text-[10px] text-muted-foreground">{formatSize(file.size)}</span>
                 )}
@@ -246,7 +246,7 @@ export function TranscriptViewer({
         </div>
 
         {data && (data.format_version ?? 1) < 2 && (
-          <p className="border-b bg-accent/40 px-5 py-2 text-[11px] text-muted-foreground">
+          <p className="border-b bg-accent/40 px-5 py-2 text-2xs text-muted-foreground">
             {t('tickets.viewer.legacyHint')}
           </p>
         )}

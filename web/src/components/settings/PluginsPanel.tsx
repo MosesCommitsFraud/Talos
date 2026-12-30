@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRightIcon, CopyIcon } from 'lucide-react';
+import { ChevronRightIcon, CopyIcon } from '@/lib/icons';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Page, Row, Section } from '../SettingsDialog';

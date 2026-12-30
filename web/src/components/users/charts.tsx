@@ -279,7 +279,7 @@ export function ShareBar({ items, format }: {
       </div>
       <ul className="mt-3 space-y-1.5">
         {items.map((it) => (
-          <li key={it.key} className="flex items-center gap-2 text-[13px]">
+          <li key={it.key} className="flex items-center gap-2 text-sm">
             <span className="size-2 shrink-0 rounded-full" style={{ background: it.color }} />
             <span className="min-w-0 flex-1 truncate" title={it.label}>{it.label}</span>
             <span className="text-muted-foreground tabular-nums">{format(it.value)}</span>

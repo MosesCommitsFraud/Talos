@@ -14,7 +14,7 @@ import {
   SparklesIcon,
   Trash2Icon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -99,7 +99,7 @@ function CheckList({ checks }: { checks: SkillCheck[] }) {
   const { t } = useTranslation();
   if (checks.length === 0) {
     return (
-      <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <CheckIcon className="size-3.5 text-primary" /> {t('skillEditor.check.allGood')}
       </p>
     );
@@ -107,7 +107,7 @@ function CheckList({ checks }: { checks: SkillCheck[] }) {
   return (
     <ul className="space-y-1.5">
       {checks.map((c) => (
-        <li key={c.key} className="flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
+        <li key={c.key} className="flex items-start gap-2 text-sm leading-snug text-muted-foreground">
           <span className="mt-0.5">{CHECK_ICON[c.level]}</span>
           <span>{t(`skillEditor.check.${c.key}`, c.params)}</span>
         </li>
@@ -126,7 +126,7 @@ function Readiness({ checks }: { checks: SkillCheck[] }) {
   const label = errors ? t('skillEditor.ready.blocked') : warns ? t('skillEditor.ready.almost') : t('skillEditor.ready.good');
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
+      <div className="mb-1.5 flex items-baseline justify-between text-sm">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-xs text-muted-foreground tabular-nums">
           {errors + warns > 0 ? t('skillEditor.ready.open', { count: errors + warns }) : ''}
@@ -499,11 +499,11 @@ export function SkillEditorPage({
         <div className="grid gap-6 @3xl/editor:grid-cols-[minmax(0,1fr)_272px]">
           <div className="min-w-0 space-y-6">
             {error && (
-              <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[13px] text-destructive-foreground">
+              <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground">
                 {error}
               </p>
             )}
-            {editName && loadFailed && <p className="text-[13px] text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
+            {editName && loadFailed && <p className="text-sm text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
 
             {tab === 'idea' && (
               <div className="space-y-5">
@@ -573,7 +573,7 @@ export function SkillEditorPage({
                 {!editName && briefIsEmpty(brief) && (
                   <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-4 py-3">
                     <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
-                    <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{t('skillEditor.chatOffer')}</p>
+                    <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('skillEditor.chatOffer')}</p>
                     <Button size="sm" variant="outline" onClick={() => void toChat()}>
                       {t('skillEditor.chatOfferButton')}
                     </Button>
@@ -582,7 +582,7 @@ export function SkillEditorPage({
                 {!linked && (
                   <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 px-4 py-3">
                     <Link2Icon className="size-4 shrink-0 text-muted-foreground" />
-                    <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{t('skillEditor.unlinked')}</p>
+                    <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('skillEditor.unlinked')}</p>
                     <Button size="sm" variant="ghost" onClick={relink}>
                       {t('skillEditor.relink')}
                     </Button>
@@ -634,7 +634,7 @@ export function SkillEditorPage({
                             {t('skillEditor.descChars', { count: descLen })}
                           </span>
                         </div>
-                        <p className="text-[13px] leading-snug text-muted-foreground">
+                        <p className="text-sm leading-snug text-muted-foreground">
                           {parsed?.description || t('skillEditor.descEmpty')}
                         </p>
                       </div>
@@ -683,7 +683,7 @@ export function SkillEditorPage({
                 ) : (
                   <div className="min-h-[60vh] rounded-xl border bg-card px-5 py-4">
                     {parsed?.description && (
-                      <p className="mb-4 border-b border-border/60 pb-3 text-[13px] text-muted-foreground">
+                      <p className="mb-4 border-b border-border/60 pb-3 text-sm text-muted-foreground">
                         <span className="font-medium text-foreground">{t('skillEditor.descriptionLabel')}</span> {parsed.description}
                       </p>
                     )}
@@ -710,7 +710,7 @@ export function SkillEditorPage({
                   <Section title={t('skillEditor.tab.files')}>
                     <div className="-mx-4">
                       {filePaths.length === 0 && (
-                        <p className="px-4 py-3 text-[13px] text-muted-foreground">{t('skillEditor.files.none')}</p>
+                        <p className="px-4 py-3 text-sm text-muted-foreground">{t('skillEditor.files.none')}</p>
                       )}
                       {filePaths.map((p) => (
                         <button
@@ -755,14 +755,14 @@ export function SkillEditorPage({
                   </Section>
                   <div className="min-w-0">
                     {!openFile && (
-                      <div className="flex h-full min-h-40 items-center justify-center rounded-xl border border-dashed px-4 text-center text-[13px] text-muted-foreground">
+                      <div className="flex h-full min-h-40 items-center justify-center rounded-xl border border-dashed px-4 text-center text-sm text-muted-foreground">
                         {t('skillEditor.files.pick')}
                       </div>
                     )}
                     {openFile && current && (
                       <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-foreground">{openFile}</span>
+                          <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">{openFile}</span>
                           {parsed && !parsed.body.includes(openFile) && (
                             <Button size="sm" variant="ghost" onClick={() => mention(openFile)} title={t('skillEditor.files.mentionHint')}>
                               <Link2Icon /> {t('skillEditor.files.mention')}
@@ -779,9 +779,9 @@ export function SkillEditorPage({
                           </Button>
                         </div>
                         {!current.loaded ? (
-                          <p className="py-6 text-[13px] text-muted-foreground">{t('common.loading')}</p>
+                          <p className="py-6 text-sm text-muted-foreground">{t('common.loading')}</p>
                         ) : current.binary ? (
-                          <p className="rounded-xl border bg-card px-4 py-6 text-[13px] text-muted-foreground">
+                          <p className="rounded-xl border bg-card px-4 py-6 text-sm text-muted-foreground">
                             {t('skillEditor.files.binary', { size: current.size })}
                           </p>
                         ) : (
@@ -817,7 +817,7 @@ export function SkillEditorPage({
                       {testing ? t('skillEditor.test.running') : t('skillEditor.test.run')}
                     </Button>
                     {results && !testing && (
-                      <span className={cn('text-[13px] tabular-nums', passed === results.length ? 'text-primary' : 'text-amber-600 dark:text-amber-400')}>
+                      <span className={cn('text-sm tabular-nums', passed === results.length ? 'text-primary' : 'text-amber-600 dark:text-amber-400')}>
                         {t('skillEditor.test.score', { ok: passed, total: results.length })}
                       </span>
                     )}
@@ -842,7 +842,7 @@ export function SkillEditorPage({
                           {r.ok ? <CheckIcon className="size-3" /> : <XIcon className="size-3" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] text-foreground">{r.prompt}</div>
+                          <div className="text-sm text-foreground">{r.prompt}</div>
                           <div className="text-xs text-muted-foreground">
                             {r.error
                               ? r.error

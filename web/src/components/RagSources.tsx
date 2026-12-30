@@ -9,7 +9,7 @@ import {
   SparklesIcon,
   TextIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Citation, RagSource } from '@/api/types';
@@ -187,7 +187,7 @@ function StackMark({ entry }: { entry: Entry }) {
 
 const ROW =
   'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
-const ROW_META = 'ml-auto shrink-0 pl-3 font-mono text-[10.5px] text-muted-foreground/80 tabular-nums';
+const ROW_META = 'ml-auto shrink-0 pl-3 font-mono text-2xs text-muted-foreground/80 tabular-nums';
 
 /** One line of the source list: mark, name, and in monospace at the right edge
  *  where it lives — the host, the kind of data, or how much of a file was read. */
@@ -280,7 +280,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
           : t('messages.chunkN', { n: index + 1 });
   const link = s.deeplink || s.video_url;
   const chip =
-    'mt-2.5 inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-background/70 pr-2 pl-1.5 text-[11.5px] text-foreground/90';
+    'mt-2.5 inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-background/70 pr-2 pl-1.5 text-2xs text-foreground/90';
   const chipBody = (
     <>
       {group.kind === 'video' ? (
@@ -295,7 +295,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
     <article className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card/60">
       <header className="flex items-center gap-2 px-3 py-2">
         <TextIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-strong">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-strong">{title}</span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {t('messages.chunkChars', { count: text.length, n: text.length.toLocaleString(i18n.language) })}
         </span>
@@ -317,7 +317,7 @@ function ChunkCard({ group, s, index }: { group: SourceGroup; s: RagSource; inde
           <p
             onClick={() => setExpanded((v) => !v)}
             className={cn(
-              'selectable cursor-pointer text-[12.5px] leading-relaxed whitespace-pre-line text-foreground/80',
+              'selectable cursor-pointer text-xs leading-relaxed whitespace-pre-line text-foreground/80',
               !expanded && 'line-clamp-3',
             )}
           >
@@ -441,7 +441,7 @@ export function TurnSources({
           {chunks.length > 0 && (
             <>
               <div className="mt-3 mb-1.5 flex min-w-0 items-center gap-2 px-0.5">
-                <span className="min-w-0 truncate text-[13px] font-medium text-strong">
+                <span className="min-w-0 truncate text-sm font-medium text-strong">
                   {picked ? picked.label : t('messages.allChunks')}
                 </span>
                 <span className="shrink-0 rounded-md bg-muted px-1.5 text-xs leading-5 text-muted-foreground tabular-nums">

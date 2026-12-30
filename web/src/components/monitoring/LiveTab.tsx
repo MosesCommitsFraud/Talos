@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRightIcon } from 'lucide-react';
+import { ChevronRightIcon } from '@/lib/icons';
 import type { Call, Live, Point, Server } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
 import { Segmented } from '../ui/segmented';
@@ -60,7 +60,7 @@ function ServerTable({ servers }: { servers: Server[] }) {
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[760px] text-xs">
-        <div className={cn('grid items-end gap-x-3 border-b border-border pb-1 text-[11px] text-muted-foreground', cols)}>
+        <div className={cn('grid items-end gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground', cols)}>
           <span>{t('monitoring.live.server')}</span>
           <span className="text-right">{t('monitoring.live.running')}</span>
           <span className="text-right">{t('monitoring.live.waiting')}</span>
@@ -94,7 +94,7 @@ function ServerTable({ servers }: { servers: Server[] }) {
                       <StatusDot status={s.status} />
                       {s.sleep_state && s.sleep_state !== 'awake' && <Badge>{t('monitoring.live.sleeping')}</Badge>}
                     </span>
-                    <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
                       <span className="truncate">{hostOf(s)}</span>
                       <Roles server={s} />
                     </span>
@@ -186,7 +186,7 @@ function CallsTable({ calls, now }: { calls: Call[]; now: number }) {
   return (
     <div className="overflow-x-auto text-xs">
       <div className="min-w-[560px]">
-        <div className={cn('grid gap-x-3 border-b border-border pb-1 text-[11px] text-muted-foreground', cols)}>
+        <div className={cn('grid gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground', cols)}>
           <span>{t('monitoring.live.user')}</span>
           <span>{t('monitoring.live.model')}</span>
           <span>{t('monitoring.live.phase')}</span>
@@ -335,11 +335,11 @@ export function LiveTab({ live }: { live: Live }) {
         }
       />
 
-      <Section title={t('monitoring.live.users')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.live.usersHint')}</span>}>
+      <Section title={t('monitoring.live.users')} action={<span className="text-2xs text-muted-foreground">{t('monitoring.live.usersHint')}</span>}>
         <UsersTable live={live} />
       </Section>
 
-      <Section title={t('monitoring.live.calls')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
+      <Section title={t('monitoring.live.calls')} action={<span className="text-2xs text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
         <CallsTable calls={live.calls} now={live.now} />
       </Section>
     </div>

@@ -1,6 +1,6 @@
 import { answersChats } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon } from '@/lib/icons';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAppSettings, fetchModels } from '@/api/client';

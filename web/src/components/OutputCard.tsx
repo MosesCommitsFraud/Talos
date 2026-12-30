@@ -1,7 +1,7 @@
 import {
   ChevronDownIcon, CodeIcon, DownloadIcon, ExternalLinkIcon, EyeIcon, FileIcon, FileTextIcon, FolderArchiveIcon,
-  GlobeIcon, PresentationIcon, Sheet as SheetIcon, type LucideIcon,
-} from 'lucide-react';
+  GlobeIcon, PresentationIcon, SheetIcon, type Icon as LucideIcon,
+} from '@/lib/icons';
 import { useTranslation } from 'react-i18next';
 import { artifactDownloadUrl, artifactRenderUrl, downloadArtifact, downloadArtifactsZip } from '@/api/client';
 import { displayName, fileTypeLabel, isPreviewable, previewKind, type PreviewKind } from '@/lib/files';
@@ -68,7 +68,7 @@ export function OutputTile({ sessionId, file, size = 'md' }: { sessionId: string
             {/* Tint over the card colour, so the tile reads as solid when it
                 covers the fanned sheet. */}
             <div className={cn('absolute inset-0', style.tile, 'border-0')} />
-            <Icon className={cn('relative transition-transform duration-300 group-hover/out:scale-110', size === 'md' ? 'size-5' : 'size-4')} strokeWidth={1.75} />
+            <Icon className={cn('relative transition-transform duration-300 group-hover/out:scale-110', size === 'md' ? 'size-5' : 'size-4')} />
           </>
         )}
       </div>
@@ -104,8 +104,8 @@ export function OutputCard({ sessionId, file }: { sessionId: string; file: Sessi
       >
         <OutputTile sessionId={sessionId} file={file} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-medium text-foreground">{displayName(file.name)}</div>
-          <div className="mt-0.5 truncate text-[13px] text-muted-foreground">
+          <div className="truncate text-lg font-medium text-foreground">{displayName(file.name)}</div>
+          <div className="mt-0.5 truncate text-sm text-muted-foreground">
             {kindLabel(file)}{kind !== 'none' || ext !== 'FILE' ? ` · ${ext}` : ''}
           </div>
         </div>

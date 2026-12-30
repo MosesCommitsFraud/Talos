@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { HelpCircleIcon } from 'lucide-react';
+import { HelpCircleIcon } from '@/lib/icons';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -8,7 +8,7 @@ import { useChat } from '@/state/chat';
 import { usePrefs, type ReasoningEffort } from '@/state/prefs';
 import { cn } from '@/lib/utils';
 import { Menu, MenuPopup, MenuTrigger } from './ui/menu';
-import { Switch, Tooltip } from './ui/misc';
+import { OnOff, Tooltip } from './ui/misc';
 
 export interface ModelEfforts {
   /** The model's levels, cheapest first; `[]` = only the thinking switch. */
@@ -138,7 +138,7 @@ export function EffortPicker() {
           <span className="text-sm font-medium text-foreground">{t('composer.reasoning.on')}</span>
           <Tooltip label={reasoning ? t('composer.reasoning.onDesc') : t('composer.reasoning.offDesc')} side="top">
             <span className="ms-auto flex items-center">
-              <Switch
+              <OnOff
                 checked={reasoning}
                 onCheckedChange={() => toggle('reasoning')}
                 aria-label={t('composer.reasoning.label')}
@@ -160,7 +160,7 @@ export function EffortPicker() {
             </Tooltip>
           </div>
 
-          <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
+          <div className="mt-3 flex items-center justify-between text-2xs text-muted-foreground">
             <span>{t('composer.effort.faster')}</span>
             <span>{t('composer.effort.smarter')}</span>
           </div>

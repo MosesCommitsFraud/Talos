@@ -30,7 +30,7 @@ export function StatusDisc({ state, count, animate = false }: { state: TaskState
           )}
         </svg>
         {count != null && (
-          <span className={cn('relative text-[10.5px] font-semibold tabular-nums', state === 'running' ? 'text-strong' : 'text-muted-foreground')}>
+          <span className={cn('relative text-2xs font-semibold tabular-nums', state === 'running' ? 'text-strong' : 'text-muted-foreground')}>
             {count}
           </span>
         )}
@@ -73,7 +73,7 @@ const BADGE_TONE: Record<Exclude<TaskState, 'ahead'>, string> = {
 /** The state spelled out, as a small grey pill at the end of a task row. */
 export function StatusBadge({ state, children, className }: { state: Exclude<TaskState, 'ahead'>; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full px-2 text-[11.5px] font-medium whitespace-nowrap', BADGE_TONE[state], className)}>
+    <span className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full px-2 text-2xs font-medium whitespace-nowrap', BADGE_TONE[state], className)}>
       {children}
     </span>
   );

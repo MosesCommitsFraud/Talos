@@ -175,7 +175,7 @@ function Heatmap({ daily }: { daily: UsageStats['daily'] }) {
       </div>
       {/* The day under the pointer on the left, the key to the colours on the
           right; nothing floats over the grid. */}
-      <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+      <div className="mt-2 flex items-center justify-between gap-3 text-2xs text-muted-foreground">
         <span className={cn('min-w-0 truncate tabular-nums', point && 'text-foreground')}>
           {point
             ? `${day(point.date, true)} — ${t('home.heatmapCount', { count: point.count })}`

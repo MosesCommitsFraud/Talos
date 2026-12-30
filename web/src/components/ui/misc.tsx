@@ -1,6 +1,7 @@
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import * as SwitchPrimitive from '@radix-ui/react-switch';
 import type * as React from 'react';
+import { useTranslation } from 'react-i18next';
+import { CheckIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
 /* ── Tooltip ── */
@@ -14,7 +15,7 @@ export function Tooltip({ label, children, side = 'bottom', open, onOpenChange }
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-50 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+          className="tooltip-in z-[90] max-w-80 origin-[var(--radix-tooltip-content-transform-origin)] rounded-sm bg-popover px-1.5 py-1 text-2xs font-medium text-foreground shadow-floating"
         >
           {label}
         </TooltipPrimitive.Content>
@@ -23,20 +24,71 @@ export function Tooltip({ label, children, side = 'bottom', open, onOpenChange }
   );
 }
 
-/* ── Switch (MIDA proportions) ── */
-export function Switch({ className, ...props }: SwitchPrimitive.SwitchProps) {
-  return (
-    <SwitchPrimitive.Root
+/* ── On or off ──
+   Two words side by side, the one that applies raised. It says its state in
+   text, so nobody has to know which way a knob points. One click anywhere on
+   it changes over. For a row of its own; lists and tables use `Checkbox`. */
+export interface OnOffProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onChange'> {
+  checked: boolean;
+  onCheckedChange: (on: boolean) => void;
+}
+
+export function OnOff({ checked, onCheckedChange, className, onClick, ...props }: OnOffProps) {
+  const { t } = useTranslation();
+  const side = (on: boolean) => (
+    <span
       className={cn(
-        'group/switch peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 ease-out data-[state=checked]:bg-primary data-[state=unchecked]:bg-foreground/20 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-6 min-w-9 items-center justify-center rounded-sm px-2 pointer-coarse:h-8',
+        on === checked
+          ? 'bg-background text-foreground shadow-[0_0_0_0.5px_var(--border-strong)] dark:bg-layer-4'
+          : 'text-faint group-hover/onoff:text-muted-foreground',
+      )}
+    >
+      {t(on ? 'common.on' : 'common.off')}
+    </span>
+  );
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!e.defaultPrevented) onCheckedChange(!checked);
+      }}
+      className={cn(
+        'group/onoff inline-flex shrink-0 cursor-default items-center rounded-md bg-layer-1 p-0.5 text-sm font-medium shadow-hairline outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 dark:bg-layer-2',
         className,
       )}
       {...props}
     >
-      {/* The thumb slides with a slight overshoot and stretches while pressed,
-          anchored to the side it will leave from. */}
-      <SwitchPrimitive.Thumb className="block h-4 w-4 translate-x-0.5 rounded-full bg-white shadow-sm transition-[transform,width] duration-250 ease-[cubic-bezier(0.34,1.4,0.64,1)] group-active/switch:w-5 data-[state=checked]:translate-x-[18px] data-[state=checked]:group-active/switch:translate-x-[14px] motion-reduce:transition-none" />
-    </SwitchPrimitive.Root>
+      {side(false)}
+      {side(true)}
+    </button>
+  );
+}
+
+/* ── Checkbox ── */
+export function Checkbox({ checked, onCheckedChange, className, onClick, ...props }: OnOffProps) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!e.defaultPrevented) onCheckedChange(!checked);
+      }}
+      className={cn(
+        // The hit area reaches past the 16 px box, without taking up room.
+        "relative inline-flex size-4 shrink-0 cursor-default items-center justify-center rounded-sm outline-none after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 pointer-coarse:after:-inset-3",
+        checked ? 'bg-contrast text-contrast-foreground' : 'shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-hover',
+        className,
+      )}
+      {...props}
+    >
+      {checked && <CheckIcon className="size-3.5" strokeWidth={1.5} />}
+    </button>
   );
 }
 
@@ -47,7 +99,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   return (
     <input
       className={cn(
-        'h-8 w-full min-w-0 rounded-lg border border-input bg-foreground/[0.03] px-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 hover:border-foreground/20 focus-visible:border-ring focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/30',
+        'h-7 w-full min-w-0 rounded-md bg-background px-2 text-sm shadow-field outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_1px_var(--ring)] focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-9 pointer-coarse:text-[16px]',
         className,
       )}
       {...props}
@@ -67,10 +119,10 @@ export function Field({ label, hint, className, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="text-[13px] font-medium text-foreground">{label}</span>
+    <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <span className="text-sm font-medium text-foreground">{label}</span>
       {children}
-      {hint && <span className="text-xs leading-snug text-muted-foreground">{hint}</span>}
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </label>
   );
 }
@@ -90,7 +142,7 @@ export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<H
   return (
     <textarea
       className={cn(
-        'min-h-[88px] w-full min-w-0 resize-y rounded-lg border border-input bg-foreground/[0.03] px-2.5 py-2 text-sm leading-relaxed outline-none transition-colors placeholder:text-muted-foreground/70 hover:border-foreground/20 focus-visible:border-ring focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/30',
+        'min-h-20 w-full min-w-0 resize-y rounded-md bg-background p-2 text-sm shadow-field outline-none placeholder:text-faint focus-visible:shadow-[0_0_0_1px_var(--ring)] focus-visible:outline-none disabled:opacity-50 pointer-coarse:text-[16px]',
         className,
       )}
       {...props}

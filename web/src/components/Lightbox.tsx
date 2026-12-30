@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { DownloadIcon, XIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
+import { DownloadIcon, XIcon, ZoomInIcon, ZoomOutIcon } from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUi } from '@/state/ui';

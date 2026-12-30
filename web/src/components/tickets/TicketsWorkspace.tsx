@@ -6,7 +6,7 @@ import {
   RotateCcwIcon,
   TicketIcon,
   Trash2Icon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -38,7 +38,7 @@ function TicketRow({ ticket, selected, onSelect }: { ticket: Ticket; selected: b
       )}
     >
       <div className="truncate text-sm">{ticket.title}</div>
-      <div className="truncate text-[11px] text-muted-foreground">
+      <div className="truncate text-2xs text-muted-foreground">
         {ticket.created_by || t('tickets.unknownUser')}
         {ticket.created_at && ` · ${formatRelativeTime(ticket.created_at)}`}
         {ticket.attachment_count > 0 &&
@@ -209,7 +209,7 @@ export function TicketsWorkspace() {
                 <div key={a.id} className="flex items-center gap-2 rounded-lg border px-3 py-2">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm">{a.session_name || t('common.untitled')}</div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-2xs text-muted-foreground">
                       {t('tickets.viewer.messages', { count: a.message_count })}
                       {!!a.artifact_count && ` · ${t('tickets.viewer.artifacts', { count: a.artifact_count })}`}
                     </div>

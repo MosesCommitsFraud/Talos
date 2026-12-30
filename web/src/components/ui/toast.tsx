@@ -1,4 +1,4 @@
-import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, TriangleAlertIcon } from '@/lib/icons';
 import { create } from 'zustand';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils';
 /** How long a toast stays before it fades out. Short: these confirm a switch
  *  the reader just flipped, and the state they describe is already visible
  *  behind them. A failure stays longer: it has to be read, not just noticed. */
-const TOAST_MS = 2400;
-const TOAST_ERROR_MS = 5000;
+const TOAST_MS = 3000;
+const TOAST_ERROR_MS = 7000;
 
 export type ToastTone = 'success' | 'error';
 
@@ -73,24 +73,14 @@ function ToastRow({ item }: { item: Toast }) {
   return (
     <button
       type="button"
-      // Clicking it takes it away early. No close glyph: the whole pill is the
+      // Clicking it takes it away early. No close glyph: the whole card is the
       // target, and a toast this short does not need furniture.
       onClick={() => dismiss(item.id)}
       className={cn(
-        'pointer-events-auto flex max-w-[min(24rem,80vw)] items-center gap-2 rounded-full border bg-popover py-1.5 pr-3.5 pl-2.5 text-left text-[13px]',
-        'text-foreground shadow-[0_8px_24px_-12px_rgb(0_0_0/45%)] transition-colors hover:bg-card',
-        'animate-toast-in',
+        'pointer-events-auto flex w-80 max-w-[calc(100vw-2rem)] cursor-default items-start gap-2 rounded-lg bg-layer-1 p-3 text-start text-sm text-foreground shadow-floating animate-toast-in',
       )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          'flex size-4 shrink-0 items-center justify-center rounded-full',
-          item.tone === 'error' ? 'bg-destructive/15 text-destructive-foreground' : 'bg-success/15 text-success',
-        )}
-      >
-        <Icon className="size-2.5" strokeWidth={3} />
-      </span>
+      <Icon className={cn('mt-0.5 shrink-0', item.tone === 'error' ? 'text-destructive' : 'text-success')} />
       <span className="min-w-0 break-words">{item.raw ? item.messageKey : t(item.messageKey, item.params)}</span>
     </button>
   );

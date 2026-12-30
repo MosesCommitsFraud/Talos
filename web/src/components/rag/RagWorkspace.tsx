@@ -1,4 +1,4 @@
-import { PlusIcon, SettingsIcon } from 'lucide-react';
+import { PlusIcon, SettingsIcon } from '@/lib/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRagBase } from '@/state/ragBase';

@@ -1,4 +1,4 @@
-import { CheckIcon, ListFilterIcon } from 'lucide-react';
+import { CheckIcon, ListFilterIcon } from '@/lib/icons';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';

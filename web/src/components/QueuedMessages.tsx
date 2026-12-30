@@ -1,4 +1,4 @@
-import { XIcon } from 'lucide-react';
+import { XIcon } from '@/lib/icons';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
 import { useChat } from '@/state/chat';
@@ -33,7 +33,7 @@ export function QueuedMessages() {
             </div>
           )}
           {item.text && (
-            <div className="max-w-[85%] rounded-[14px] bg-bubble px-3.5 py-2 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-strong">
+            <div className="max-w-[85%] rounded-[14px] bg-bubble px-3.5 py-2 text-lg leading-relaxed break-words whitespace-pre-wrap text-strong">
               <CollapsibleText>{item.text}</CollapsibleText>
             </div>
           )}

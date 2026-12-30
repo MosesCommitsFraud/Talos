@@ -11,7 +11,7 @@ import {
   PlugZapIcon,
   RefreshCwIcon,
   Undo2Icon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,7 +34,7 @@ import {
 } from '@/api/modeltest';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { Field, FormGrid, Input, Switch } from '../ui/misc';
+import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toastText } from '../ui/toast';
 
@@ -143,11 +143,11 @@ export function SettingsTab() {
             </Field>
           </FormGrid>
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={!!draft.grader_enabled} onCheckedChange={(v) => set('grader_enabled', v)} />
+            <OnOff checked={!!draft.grader_enabled} onCheckedChange={(v) => set('grader_enabled', v)} />
             {t('modelTest.settings.graderEnabled')}
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <Switch checked={!!draft.grader_web_check} onCheckedChange={(v) => set('grader_web_check', v)} />
+            <OnOff checked={!!draft.grader_web_check} onCheckedChange={(v) => set('grader_web_check', v)} />
             <span>
               {t('modelTest.settings.webCheck')}
               <span className="block text-xs text-muted-foreground">{t('modelTest.settings.webCheckHint')}</span>

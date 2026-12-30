@@ -6,7 +6,7 @@ import {
   CopyIcon,
   LoaderIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { stopBgTask } from '@/api/client';
 import type { BgTask, ToolCall } from '@/api/types';
@@ -128,10 +128,10 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
           {/* While it runs the ring counts the steps taken so far. */}
           <StatusDisc state={outcome} count={running && steps > 0 ? steps : undefined} animate={sawRunning.current} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium text-strong">{title}</span>
+            <span className="block truncate text-sm font-medium text-strong">{title}</span>
             {running && <RunningDetail task={task} />}
           </span>
-          <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground">
+          <span className="shrink-0 font-mono text-2xs text-muted-foreground">
             <Elapsed task={task} />
           </span>
           {!running && (
@@ -164,7 +164,7 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
           </Tooltip>
         )}
       </div>
-      {error && <p className="px-3 pb-2 text-[11px] text-destructive-foreground">{error}</p>}
+      {error && <p className="px-3 pb-2 text-2xs text-destructive-foreground">{error}</p>}
       <div className={cn('collapse-grid', open && 'is-open')}>
         <div>{everOpen && <TaskDetail task={task} />}</div>
       </div>
@@ -196,7 +196,7 @@ function TaskDetail({ task }: { task: BgTask }) {
   };
 
   const output = task.output.replace(/\s+$/, '');
-  const log = 'font-mono text-[11.5px] leading-relaxed break-words text-muted-foreground';
+  const log = 'font-mono text-2xs leading-relaxed break-words text-muted-foreground';
 
   return (
     <div ref={box} className="group/detail relative max-h-96 space-y-2.5 overflow-y-auto px-3 pt-0.5 pb-3">
@@ -247,7 +247,7 @@ function TaskDetail({ task }: { task: BgTask }) {
             </div>
           )}
           {output ? (
-            <div className="text-[13px]">
+            <div className="text-sm">
               <Markdown text={task.output} streaming={running} />
             </div>
           ) : (

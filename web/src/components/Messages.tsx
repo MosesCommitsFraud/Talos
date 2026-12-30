@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronDownIcon, CopyIcon, CornerDownLeftIcon, FoldVerticalIcon, PinIcon, RefreshCwIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, CopyIcon, CornerDownLeftIcon, FoldVerticalIcon, PinIcon, RefreshCwIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from '@/lib/icons';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
@@ -59,7 +59,7 @@ function WorkingTimer({ startedAt }: { startedAt: number }) {
     const id = setInterval(tick, 100);
     return () => clearInterval(id);
   }, [startedAt]);
-  return <span ref={ref} className="font-mono text-[11.5px] tabular-nums">{formatWorkingElapsed(startedAt, Date.now())}</span>;
+  return <span ref={ref} className="font-mono text-2xs tabular-nums">{formatWorkingElapsed(startedAt, Date.now())}</span>;
 }
 
 /** Relative timestamp shown under a bubble: "just now" under a minute, "{n} min
@@ -346,7 +346,7 @@ function Working({
       // Sits low, with room above it: the row is a footer to the turn, not part
       // of it. One box for all three states, so the resting logo occupies the
       // exact spot the animation and its readouts had.
-      className="mt-3 flex min-w-0 items-center gap-2 pb-1 text-[11px] text-muted-foreground/70 tabular-nums"
+      className="mt-3 flex min-w-0 items-center gap-2 pb-1 text-2xs text-muted-foreground/70 tabular-nums"
       aria-label={running ? t('messages.generating') : undefined}
     >
       {/* Both marks share one box and cross-fade inside it, so the hand-off is
@@ -538,7 +538,7 @@ function ActivityFold({ turn, showThinking, durationMs, shownOutside }: { turn: 
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex max-w-full select-none items-center gap-1.5 text-[15px] font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
+        className="flex max-w-full select-none items-center gap-1.5 text-lg font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
       >
         <span className="min-w-0 truncate">{label}</span>
         <ChevronDownIcon className={`size-3.5 shrink-0 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -585,7 +585,7 @@ export function TurnBody({ turn, showThinking, hideContentFor, settled }: { turn
           return (
             <div
               key={`think-${seg.id}`}
-              className="my-1 text-[15px] leading-relaxed whitespace-pre-wrap text-muted-foreground italic"
+              className="my-1 text-lg leading-relaxed whitespace-pre-wrap text-muted-foreground italic"
             >
               {seg.text}
             </div>
@@ -800,7 +800,7 @@ function ModelSwitchMarker({ from, to }: { from: string; to?: string }) {
   return (
     <div className="my-2 flex items-center gap-2.5 text-muted-foreground/70" role="status">
       <span className="h-px flex-1 bg-border" />
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+      <span className="inline-flex items-center gap-1.5 text-2xs font-medium">
         <RefreshCwIcon className="size-3.5" />
         {t('messages.modelFollowed', { from, to: to ?? '?' })}
       </span>
@@ -816,7 +816,7 @@ function CompactionMarker() {
   return (
     <div className="my-2 flex items-center gap-2.5 text-muted-foreground/70" role="status">
       <span className="h-px flex-1 bg-border" />
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+      <span className="inline-flex items-center gap-1.5 text-2xs font-medium">
         <FoldVerticalIcon className="size-3.5" />
         {t('messages.compacted')}
       </span>
@@ -873,7 +873,7 @@ function StopNotice({ reason, actionable }: { reason: StopReason; actionable: bo
   const showAction = actionable && !readOnly && reason !== 'context_overflow';
   return (
     <div
-      className="mt-3 flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground"
+      className="mt-3 flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
       role="status"
       data-stop-reason={reason}
     >
@@ -1194,7 +1194,7 @@ export function Messages() {
               {block.msg.askAnswers ? (
                 <AskAnswers answers={block.msg.askAnswers} />
               ) : (
-                <div className="selectable rounded-lg rounded-br-sm bg-bubble px-3 py-1 text-[15px] leading-relaxed whitespace-pre-wrap text-strong">
+                <div className="selectable rounded-lg rounded-br-sm bg-bubble px-3 py-1 text-lg leading-relaxed whitespace-pre-wrap text-strong">
                   <CollapsibleText>{block.msg.content}</CollapsibleText>
                 </div>
               )}

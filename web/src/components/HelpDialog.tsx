@@ -1,4 +1,4 @@
-import { HelpCircleIcon } from 'lucide-react';
+import { HelpCircleIcon } from '@/lib/icons';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent } from './ui/dialog';
 

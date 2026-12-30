@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrainIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { BrainIcon, PencilIcon, PlusIcon, Trash2Icon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,7 +16,7 @@ import {
 import { formatRelativeTime } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { toast, toastSaved } from '../ui/toast';
-import { Input, Switch, Textarea } from '../ui/misc';
+import { Input, OnOff, Textarea } from '../ui/misc';
 import { Page, Row, Section } from '../SettingsDialog';
 
 const ENABLED_PREF = 'memories_enabled';
@@ -67,7 +67,7 @@ export function MemoryEditor({
         onChange={(e) => setTitle(e.target.value)}
       />
       <Textarea
-        className="min-h-[88px] w-full text-[13px] leading-relaxed"
+        className="min-h-[88px] w-full text-sm leading-relaxed"
         value={text}
         aria-label={t('settings.memory.textLabel')}
         placeholder={t('settings.memory.textPlaceholder')}
@@ -78,7 +78,7 @@ export function MemoryEditor({
       />
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex items-center gap-2">
-        <span className={`text-[11px] tabular-nums ${length > limits.text ? 'text-destructive' : 'text-muted-foreground'}`}>
+        <span className={`text-2xs tabular-nums ${length > limits.text ? 'text-destructive' : 'text-muted-foreground'}`}>
           {length} / {limits.text}
         </span>
         <div className="ml-auto flex gap-2">
@@ -95,10 +95,10 @@ export function MemoryRow({ entry, onEdit, onDelete }: { entry: UserMemoryEntry;
   return (
     <div className="group flex items-start gap-2 border-t border-border/60 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-semibold tracking-[-0.01em] break-words">{entry.title}</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed break-words text-muted-foreground">{entry.text}</p>
+        <div className="text-sm font-semibold tracking-[-0.01em] break-words">{entry.title}</div>
+        <p className="mt-0.5 text-sm leading-relaxed break-words text-muted-foreground">{entry.text}</p>
         {entry.updated_at && (
-          <p className="mt-1 text-[11px] text-muted-foreground/80">{formatRelativeTime(entry.updated_at)}</p>
+          <p className="mt-1 text-2xs text-muted-foreground/80">{formatRelativeTime(entry.updated_at)}</p>
         )}
       </div>
       <div className="flex shrink-0 gap-0.5 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
@@ -179,7 +179,7 @@ export function MemoryPanel() {
     <Page>
       <Section title={t('settings.memory.title')}>
         <Row label={t('settings.memory.enabled')} hint={t('settings.memory.enabledHint')}>
-          <Switch
+          <OnOff
             checked={enabled}
             disabled={prefLoading || toggle.isPending}
             aria-label={t('settings.memory.enabled')}
@@ -203,7 +203,7 @@ export function MemoryPanel() {
         {isError && <p role="alert" className="py-6 text-center text-sm text-destructive">{t('settings.memory.loadFailed')}</p>}
         {error && <p role="alert" className="py-2 text-xs text-destructive">{error}</p>}
         {data && entries.length === 0 && editing !== 'new' && (
-          <div className="flex flex-col items-center gap-2 py-8 text-center text-[13px] text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
             <BrainIcon className="size-5 opacity-60" />
             {t('settings.memory.empty')}
           </div>

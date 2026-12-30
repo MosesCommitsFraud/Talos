@@ -12,7 +12,7 @@ import {
   MinusIcon,
   TableIcon,
   TerminalIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -33,7 +33,7 @@ import { ApiTokensSection } from '../settings/ApiTokensSection';
 import { GitSyncSection } from '../settings/GitSyncSection';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
-import { Input, Switch, Textarea } from '../ui/misc';
+import { Input, OnOff, Textarea } from '../ui/misc';
 import { Segmented } from '../ui/segmented';
 import { Select } from '../ui/select';
 import { toastSaved } from '../ui/toast';
@@ -343,10 +343,10 @@ function FamilyHead({
           )}
         >
           <label className="flex cursor-pointer items-center gap-3">
-            <Switch checked={on} onCheckedChange={onChange} aria-label={switchLabel} />
+            <OnOff checked={on} onCheckedChange={onChange} aria-label={switchLabel} />
             <span>
               <span className="block text-sm font-medium text-foreground">{switchLabel}</span>
-              <span className="block text-[13px] leading-snug text-muted-foreground">
+              <span className="block text-sm leading-snug text-muted-foreground">
                 {t(on ? 'mcpServer.family.onNote' : 'mcpServer.family.offNote')}
               </span>
             </span>
@@ -375,8 +375,8 @@ function Block({ title, hint, action, children }: { title: string; hint?: string
     <section className="mb-8">
       <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pb-2">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{title}</h3>
-          {hint && <p className="mt-0.5 max-w-[68ch] text-[13px] leading-snug text-muted-foreground">{hint}</p>}
+          <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{title}</h3>
+          {hint && <p className="mt-0.5 max-w-[68ch] text-sm leading-snug text-muted-foreground">{hint}</p>}
         </div>
         {action}
       </header>
@@ -397,12 +397,12 @@ function ToolList({ s, k, tools }: { s: Draft; k: string; tools: string[] }) {
           label={
             <span className="flex flex-wrap items-baseline gap-x-2">
               {t(`mcpServer.toolNames.${name}`)}
-              <code className="font-mono text-[11px] text-muted-foreground">{name}</code>
+              <code className="font-mono text-2xs text-muted-foreground">{name}</code>
             </span>
           }
           hint={t(`settings.mcp.toolHints.${name}`)}
         >
-          <Switch
+          <OnOff
             checked={on.includes(name)}
             onCheckedChange={(v) => s.setValue(k, v ? [...on, name] : on.filter((n) => n !== name))}
           />
@@ -437,7 +437,7 @@ function ScopeChoice({
           { value: 'some', label: someLabel },
         ]}
       />
-      <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{hint}</p>
+      <p className="mt-2 text-sm leading-snug text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -455,7 +455,7 @@ function CopyField({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-muted/40 px-3 py-2 font-mono text-[12.5px] leading-relaxed whitespace-pre">{value}</pre>
+      <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-muted/40 px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre">{value}</pre>
       <Button
         size="icon-sm"
         variant="ghost"
@@ -487,16 +487,16 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
         {(['offer', 'token', 'connect'] as const).map((step, i) => (
           <li key={step} className="rounded-xl border px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{i + 1}</span>
+              <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-2xs font-semibold text-primary">{i + 1}</span>
               {t(`mcpServer.overview.steps.${step}.title`)}
             </div>
-            <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t(`mcpServer.overview.steps.${step}.text`)}</p>
+            <p className="mt-1 text-sm leading-snug text-muted-foreground">{t(`mcpServer.overview.steps.${step}.text`)}</p>
           </li>
         ))}
       </ol>
-      <p className="mt-3 max-w-[70ch] text-[13px] leading-snug text-muted-foreground">{t('mcpServer.overview.rule')}</p>
+      <p className="mt-3 max-w-[70ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.overview.rule')}</p>
 
-      <h3 className="mt-8 pb-2 text-[15px] font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.familiesTitle')}</h3>
+      <h3 className="mt-8 pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.familiesTitle')}</h3>
       <div className="grid gap-3 @xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
         {families.map((f) => {
           const st = status[f];
@@ -512,14 +512,14 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
                 <span className="min-w-0 flex-1 truncate">{t(`mcpServer.nav.${f}`)}</span>
                 <span
                   className={cn(
-                    'rounded-full px-2 py-px text-[11px] font-medium',
+                    'rounded-full px-2 py-px text-2xs font-medium',
                     st.on ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground',
                   )}
                 >
                   {t(f === 'git' ? (st.on ? 'mcpServer.status.configured' : 'mcpServer.status.notConfigured') : st.on ? 'mcpServer.on' : 'mcpServer.off')}
                 </span>
               </div>
-              <div className={cn('text-[13px] leading-snug text-muted-foreground', !st.on && f !== 'git' && 'opacity-60')}>
+              <div className={cn('text-sm leading-snug text-muted-foreground', !st.on && f !== 'git' && 'opacity-60')}>
                 {st.detail}
                 {st.tools && <> · {t('mcpServer.status.tools', { on: st.tools[0], total: st.tools[1] })}</>}
               </div>
@@ -532,24 +532,24 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
         })}
       </div>
 
-      <h3 className="mt-8 pb-2 text-[15px] font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.connectTitle')}</h3>
+      <h3 className="mt-8 pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.connectTitle')}</h3>
       <div className="space-y-3 rounded-xl border px-4 py-4">
         <div>
-          <div className="mb-1 text-[13px] text-muted-foreground">{t('mcpServer.overview.endpoint')}</div>
+          <div className="mb-1 text-sm text-muted-foreground">{t('mcpServer.overview.endpoint')}</div>
           <CopyField value={url} label={t('mcpServer.copy')} />
         </div>
         <div>
-          <div className="mb-1 text-[13px] text-muted-foreground">{t('mcpServer.overview.header')}</div>
+          <div className="mb-1 text-sm text-muted-foreground">{t('mcpServer.overview.header')}</div>
           <CopyField value="Authorization: Bearer <TOKEN>" label={t('mcpServer.copy')} />
         </div>
         <div>
-          <div className="mb-1 text-[13px] text-muted-foreground">{t('mcpServer.overview.claudeCode')}</div>
+          <div className="mb-1 text-sm text-muted-foreground">{t('mcpServer.overview.claudeCode')}</div>
           <CopyField
             value={`claude mcp add --transport http talos ${url} \\\n  --header "Authorization: Bearer <TOKEN>"`}
             label={t('mcpServer.copy')}
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-muted-foreground">
           <span>
             {t('mcpServer.overview.tokens', { count: tokens?.length ?? 0 })}
             {' · '}
@@ -582,10 +582,10 @@ function AccessSection({ s }: { s: Draft }) {
       </div>
 
       <section className="mb-8">
-        <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
-        <p className="mt-0.5 mb-2 max-w-[68ch] text-[13px] leading-snug text-muted-foreground">{t('mcpServer.access.profilesHint')}</p>
+        <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
+        <p className="mt-0.5 mb-2 max-w-[68ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.access.profilesHint')}</p>
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-[13px]">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-muted-foreground">
                 <th className="px-3 py-2 text-left font-medium">{t('mcpServer.access.profile')}</th>
@@ -666,7 +666,7 @@ function RagSection({ s }: { s: Draft }) {
               ) : (
                 bases.map((b) => (
                   <Row key={b.id} label={b.name || b.id} hint={b.description || undefined}>
-                    <Switch
+                    <OnOff
                       checked={allowed.includes(b.id)}
                       onCheckedChange={(v) => s.setValue('mcp_rag_allowed', v ? [...allowed, b.id] : allowed.filter((x) => x !== b.id))}
                     />
@@ -683,7 +683,7 @@ function RagSection({ s }: { s: Draft }) {
           <Block title={t('mcpServer.rag.special')} hint={t('settings.mcp.ragScopesHint')}>
             {RAG_SCOPES.map((id) => (
               <Row key={id} label={t(`settings.mcp.ragScopes.${id}`)}>
-                <Switch
+                <OnOff
                   checked={scopes.includes(id)}
                   onCheckedChange={(v) => s.setValue('mcp_rag_allowed_scopes', v ? [...scopes, id] : scopes.filter((x) => x !== id))}
                 />
@@ -746,7 +746,7 @@ function SkillsSection({ s }: { s: Draft }) {
               ) : (
                 library.map((sk) => (
                   <Row key={sk.name} label={sk.name} hint={sk.description}>
-                    <Switch
+                    <OnOff
                       checked={isAllowed(sk.name)}
                       onCheckedChange={(v) =>
                         s.setValue('mcp_skills_allowed', v ? [...allowed, sk.name] : allowed.filter((n) => n.toLowerCase() !== sk.name.toLowerCase()))
@@ -764,7 +764,7 @@ function SkillsSection({ s }: { s: Draft }) {
 
           <Block title={t('mcpServer.skills.presentation')}>
             <Row label={t('settings.mcp.perSkillTools')} hint={t('settings.mcp.perSkillToolsHint')}>
-              <Switch checked={s.bool('mcp_skills_per_skill_tools')} onCheckedChange={(v) => s.setValue('mcp_skills_per_skill_tools', v)} />
+              <OnOff checked={s.bool('mcp_skills_per_skill_tools')} onCheckedChange={(v) => s.setValue('mcp_skills_per_skill_tools', v)} />
             </Row>
           </Block>
         </>
@@ -826,13 +826,13 @@ function WebSection({ s }: { s: Draft }) {
               </Block>
 
               <section className="mb-8">
-                <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.web.domains')}</h3>
+                <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.web.domains')}</h3>
                 <div className="mt-2 grid gap-4 @2xl/settings:grid-cols-2">
                   <label className="block">
                     <span className="text-sm text-foreground">{t('settings.mcp.allowlist')}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{t('settings.mcp.allowlistHint')}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t('settings.mcp.allowlistHint')}</span>
                     <Textarea
-                      className="mt-2 min-h-[130px] font-mono text-[13px]"
+                      className="mt-2 min-h-[130px] font-mono text-sm"
                       placeholder={'wikipedia.org\ndocs.python.org'}
                       value={asText('mcp_web_domain_allowlist')}
                       onChange={(e) => setFromText('mcp_web_domain_allowlist', e.target.value)}
@@ -840,9 +840,9 @@ function WebSection({ s }: { s: Draft }) {
                   </label>
                   <label className="block">
                     <span className="text-sm text-foreground">{t('settings.mcp.blocklist')}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{t('settings.mcp.blocklistHint')}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t('settings.mcp.blocklistHint')}</span>
                     <Textarea
-                      className="mt-2 min-h-[130px] font-mono text-[13px]"
+                      className="mt-2 min-h-[130px] font-mono text-sm"
                       placeholder={'facebook.com\npastebin.com'}
                       value={asText('mcp_web_domain_blocklist')}
                       onChange={(e) => setFromText('mcp_web_domain_blocklist', e.target.value)}
@@ -879,7 +879,7 @@ function SqlSection({ s }: { s: Draft }) {
       {on && (
         <>
           <Block title={t('mcpServer.sql.connection')}>
-            <p className="py-3 text-[13px] leading-snug text-muted-foreground">{t('settings.mcp.sqlConnectionHint')}</p>
+            <p className="py-3 text-sm leading-snug text-muted-foreground">{t('settings.mcp.sqlConnectionHint')}</p>
           </Block>
           <Block title={t('mcpServer.sql.network')}>
             <Row label={t('settings.mcp.sqlDnsSearch')} hint={t('settings.mcp.sqlDnsSearchHint')}>
@@ -908,7 +908,7 @@ function SandboxSection({ s }: { s: Draft }) {
       />
       {on && (
         <Block title={t('mcpServer.sandbox.howTitle')}>
-          <ul className="list-disc space-y-1.5 py-3 pl-5 text-[13px] leading-snug text-muted-foreground">
+          <ul className="list-disc space-y-1.5 py-3 pl-5 text-sm leading-snug text-muted-foreground">
             <li>{t('mcpServer.sandbox.how1')}</li>
             <li>{t('mcpServer.sandbox.how2')}</li>
             <li>{t('mcpServer.sandbox.how3')}</li>
@@ -937,7 +937,7 @@ function GitSection({ s }: { s: Draft }) {
         onChange={(repos) => s.setValue('rag_git_repos', repos)}
       >
         <Row label={t('settings.mcp.git.openOnLan')} hint={t('mcpServer.git.openOnLanHint')}>
-          <Switch checked={s.bool('mcp_update_rag_open')} onCheckedChange={(v) => s.setValue('mcp_update_rag_open', v)} />
+          <OnOff checked={s.bool('mcp_update_rag_open')} onCheckedChange={(v) => s.setValue('mcp_update_rag_open', v)} />
         </Row>
       </GitSyncSection>
     </div>

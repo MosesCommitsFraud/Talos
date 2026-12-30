@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { compareRuns, fetchRuns, type Figures } from '@/api/modeltest';
 import { cn } from '@/lib/utils';
-import { Switch } from '../ui/misc';
+import { OnOff } from '../ui/misc';
 
 const ROWS: { key: keyof Figures; digits: number; pct?: boolean }[] = [
   { key: 'success', digits: 0, pct: true },
@@ -46,7 +46,7 @@ export function CompareTab() {
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {finished.map((r) => (
             <label key={r.id} className="flex items-center gap-2 text-sm">
-              <Switch
+              <OnOff
                 checked={ids.includes(r.id)}
                 onCheckedChange={(v) => setPicked(v ? [...ids, r.id] : ids.filter((x) => x !== r.id))}
               />

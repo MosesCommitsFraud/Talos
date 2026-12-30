@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trash2Icon } from 'lucide-react';
+import { Trash2Icon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -105,7 +105,7 @@ function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
         {tiles.turns > 0 ? (
           <Rhythm hours={data.hours} weekday={data.weekday} label={t('users.kpi.turns')} color={VIZ.turns} />
         ) : (
-          <p className="text-[13px] text-muted-foreground">{t('users.empty.hours')}</p>
+          <p className="text-sm text-muted-foreground">{t('users.empty.hours')}</p>
         )}
         {seen && <CardFoot className="-mx-4 -mb-4 mt-4">{seen}</CardFoot>}
       </Section>
@@ -188,7 +188,7 @@ function UsageSection({ username, days }: { username: string; days: number }) {
   if (isError || fetchStatus === 'paused') {
     return (
       <Section title={t('users.section.activity')} padded>
-        <p className="text-[13px] text-destructive-foreground">{t('users.loadFailed', { user: username })}</p>
+        <p className="text-sm text-destructive-foreground">{t('users.loadFailed', { user: username })}</p>
         <p className="mt-1 text-xs break-words text-muted-foreground">
           {(error as Error)?.message ?? t('users.unreachable')}
         </p>
@@ -198,7 +198,7 @@ function UsageSection({ username, days }: { username: string; days: number }) {
       </Section>
     );
   }
-  if (!data) return <p className="py-6 text-[13px] text-muted-foreground">{t('common.loading')}</p>;
+  if (!data) return <p className="py-6 text-sm text-muted-foreground">{t('common.loading')}</p>;
   return <UsageBody data={data} days={days} />;
 }
 
@@ -256,7 +256,7 @@ function StorageSection({ username }: { username: string }) {
       ) : (
         <div>
           {nonEmpty.map((cat) => (
-            <div key={cat.kind} className="flex h-10 items-center gap-3 border-t border-border/60 text-[13px] first:border-t-0">
+            <div key={cat.kind} className="flex h-10 items-center gap-3 border-t border-border/60 text-sm first:border-t-0">
               <span className="min-w-0 flex-1 truncate">{t(`users.storage.kind.${cat.kind}`)}</span>
               <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
                 {t('users.storage.items', { count: cat.count })}
@@ -276,7 +276,7 @@ function StorageSection({ username }: { username: string }) {
           ))}
         </div>
       )}
-      <CardFoot className="text-[11px]">
+      <CardFoot className="text-2xs">
         {t('users.storage.note')}
         {!data.uploads_attributable && ` ${t('users.storage.uploadsNote')}`}
       </CardFoot>
@@ -322,7 +322,7 @@ export function UserDetail({ user, days, range, onBack, onManage }: {
       <div className="space-y-8">
         <UsageSection username={user.username} days={days} />
         {!user.orphaned && <StorageSection username={user.username} />}
-        <p className="text-[11px] text-muted-foreground">{t('users.privacyNote')}</p>
+        <p className="text-2xs text-muted-foreground">{t('users.privacyNote')}</p>
       </div>
     </AdminPage>
   );

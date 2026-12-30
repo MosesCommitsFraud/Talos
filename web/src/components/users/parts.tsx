@@ -122,17 +122,17 @@ export function StatGrid({ stats, columns = 4, className }: {
       >
         {stats.map((s) => (
           <div key={s.label} className="min-w-0 border-t border-l border-border px-3 py-2">
-            <dt className="truncate text-[11px] text-muted-foreground">{s.label}</dt>
+            <dt className="truncate text-2xs text-muted-foreground">{s.label}</dt>
             <dd
               className={cn(
-                'truncate text-[15px] leading-snug font-semibold tracking-[-0.01em] tabular-nums',
+                'truncate text-lg leading-snug font-semibold tracking-[-0.01em] tabular-nums',
                 s.tone === 'warn' ? 'text-destructive-foreground' : 'text-strong',
               )}
               title={s.value}
             >
               {s.value}
             </dd>
-            {s.hint && <dd className="truncate text-[11px] leading-tight text-muted-foreground">{s.hint}</dd>}
+            {s.hint && <dd className="truncate text-2xs leading-tight text-muted-foreground">{s.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -152,7 +152,7 @@ export function Section({ title, action, children, className }: {
   return (
     <section className={cn('min-w-0', className)}>
       <div className="mb-1.5 flex min-h-6 items-center justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {action}
       </div>
       {children}
@@ -163,7 +163,7 @@ export function Section({ title, action, children, className }: {
 /** A caption inside a section, for its second list ("Authored skills"). */
 export function SubLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('text-[11px] font-medium tracking-wide text-muted-foreground uppercase', className)}>
+    <div className={cn('text-2xs font-medium tracking-wide text-muted-foreground uppercase', className)}>
       {children}
     </div>
   );
@@ -288,7 +288,7 @@ export function KpiChart({ kpis, dates, days, empty, initial }: {
                 >
                   {k.value}
                 </div>
-                {hasSub && <div className="mt-1.5 h-4 truncate text-[11px] leading-4 text-muted-foreground">{k.sub}</div>}
+                {hasSub && <div className="mt-1.5 h-4 truncate text-2xs leading-4 text-muted-foreground">{k.sub}</div>}
                 {on && charted.length > 0 && (
                   <span className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: k.color }} aria-hidden />
                 )}
@@ -351,7 +351,7 @@ export function DetailList({ items }: { items: DetailItem[] }) {
   return (
     <dl className="grid @xl/settings:grid-cols-2 @xl/settings:gap-x-8 [&>div:first-child]:border-t-0 @xl/settings:[&>div:nth-child(2)]:border-t-0">
       {items.map((it) => (
-        <div key={it.label} className="flex h-10 min-w-0 items-center justify-between gap-4 border-t border-border/60 text-[13px]" title={it.hint}>
+        <div key={it.label} className="flex h-10 min-w-0 items-center justify-between gap-4 border-t border-border/60 text-sm" title={it.hint}>
           <dt className="min-w-0 truncate text-muted-foreground">{it.label}</dt>
           <dd className={cn('shrink-0 tabular-nums', it.tone === 'warn' ? 'text-destructive-foreground' : 'text-foreground')}>
             {it.value}
@@ -419,7 +419,7 @@ export function CardFoot({ children, className }: { children: React.ReactNode; c
 
 /** A quiet line in a card standing in for a list that has nothing in it. */
 export function CardEmpty({ children }: { children: React.ReactNode }) {
-  return <p className="py-3 text-[13px] text-muted-foreground">{children}</p>;
+  return <p className="py-3 text-sm text-muted-foreground">{children}</p>;
 }
 
 export interface RankedRow {
@@ -444,10 +444,10 @@ export function RankedRows({ rows, empty, color = RANK_BAR }: { rows: RankedRow[
         const pct = Math.max(1.5, (r.value / max) * 100);
         const errPct = r.errors && r.value ? Math.min(1, r.errors / r.value) * pct : 0;
         return (
-          <div key={r.key} className="flex h-10 items-center gap-3 border-t border-border/60 text-[13px] first:border-t-0">
+          <div key={r.key} className="flex h-10 items-center gap-3 border-t border-border/60 text-sm first:border-t-0">
             <span className="flex min-w-0 flex-1 items-baseline gap-2">
               <span className="truncate" title={r.label}>{r.label}</span>
-              {r.errorLabel && <span className="shrink-0 text-[11px] text-destructive-foreground">{r.errorLabel}</span>}
+              {r.errorLabel && <span className="shrink-0 text-2xs text-destructive-foreground">{r.errorLabel}</span>}
             </span>
             <span className="relative h-1 w-[30%] max-w-36 min-w-12 shrink-0 overflow-hidden rounded-full" style={{ background: TRACK }} aria-hidden>
               <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: color }} />

@@ -1,4 +1,4 @@
-import { ArchiveIcon, BugIcon, ChevronDownIcon, GaugeIcon, GhostIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { ArchiveIcon, BugIcon, ChevronDownIcon, GaugeIcon, GhostIcon, PencilIcon, Trash2Icon } from '@/lib/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';

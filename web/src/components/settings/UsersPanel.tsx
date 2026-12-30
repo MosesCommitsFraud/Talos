@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDownIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, PlusIcon, Trash2Icon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { toast } from '../ui/toast';
 import { Page, Row, Section } from '../SettingsDialog';
-import { Field, FormGrid, Input, Switch } from '../ui/misc';
+import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 
 /* Mirrors the legacy admin panel's privilege keys (static/js/admin.js);
    labels come from i18n at settings.users.priv.<key>. */
@@ -150,10 +150,10 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
       {readOnly && (
         <p className="pt-1.5 pb-1 text-xs text-muted-foreground">{t('settings.users.adminReadOnly')}</p>
       )}
-      <div className="pt-1 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.features')}</div>
+      <div className="pt-1 pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.features')}</div>
       {PRIV_KEYS.map((key) => (
         <MiniRow key={key} label={t(`settings.users.priv.${key}`)}>
-          <Switch
+          <OnOff
             checked={!!user.privileges?.[key]}
             disabled={readOnly}
             className={cn(readOnly && 'cursor-default opacity-70')}
@@ -161,10 +161,10 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
           />
         </MiniRow>
       ))}
-      <div className="pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.tools')}</div>
+      <div className="pt-2 pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.tools')}</div>
       {TOOL_PRIV_KEYS.map((key) => (
         <MiniRow key={key} label={t(`settings.users.priv.${key}`)} hint={t(`settings.users.privHint.${key}`)}>
-          <Switch
+          <OnOff
             checked={!!user.privileges?.[key]}
             disabled={readOnly}
             className={cn(readOnly && 'cursor-default opacity-70')}
@@ -172,7 +172,7 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
           />
         </MiniRow>
       ))}
-      <div className="pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.limits')}</div>
+      <div className="pt-2 pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.limits')}</div>
       <MiniRow
         label={t('settings.users.dailyLimit')}
         hint={readOnly ? t('settings.users.noLimit') : t('settings.users.dailyLimitHint')}
@@ -308,7 +308,7 @@ export function UsersPanel({ currentUser }: { currentUser?: string }) {
     <Page>
       <Section title={t('settings.users.registration')}>
         <Row label={t('settings.users.openSignup')} hint={t('settings.users.openSignupHint')}>
-          <Switch checked={!!status?.signup_enabled} onCheckedChange={() => void toggleSignup().then(() => refetchStatus())} />
+          <OnOff checked={!!status?.signup_enabled} onCheckedChange={() => void toggleSignup().then(() => refetchStatus())} />
         </Row>
       </Section>
 
@@ -333,7 +333,7 @@ export function UsersPanel({ currentUser }: { currentUser?: string }) {
               <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <div className="flex items-center gap-2.5 self-end pb-1.5 text-sm">
-              <Switch checked={isAdmin} onCheckedChange={setIsAdmin} aria-label={t('settings.users.administrator')} />
+              <OnOff checked={isAdmin} onCheckedChange={setIsAdmin} aria-label={t('settings.users.administrator')} />
               <span>
                 {t('settings.users.administrator')}
                 <span className="block text-xs text-muted-foreground">{t('settings.users.administratorHint')}</span>

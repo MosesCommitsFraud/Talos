@@ -8,13 +8,11 @@
  * than in the backend keeps every stored conversation rendering the same way
  * without a migration — an old turn's widget is just data too.
  */
-import { createElement, type ComponentType } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import {
   ChevronDownIcon, CloudDrizzleIcon, CloudFogIcon, CloudHailIcon, CloudIcon, CloudLightningIcon, CloudMoonIcon,
   CloudRainIcon, CloudSnowIcon, CloudSunIcon, DropletsIcon, ExternalLinkIcon, MoonIcon, NewspaperIcon, SunIcon,
-  SunriseIcon, SunsetIcon, WindIcon,
-} from 'lucide-react';
+  SunriseIcon, SunsetIcon, WindIcon, iconSvg, type Icon,
+} from '@/lib/icons';
 import type { UiSource } from './uiFrame';
 import weatherJs from './views/weather.js?raw';
 import weatherCss from './views/weather.css?raw';
@@ -30,11 +28,10 @@ const asStr = (v: unknown): string => (typeof v === 'string' ? v : '');
 export const BUILTIN_VIEW_TYPES = new Set(['weather', 'news', 'table']);
 
 let iconCache: Record<string, string> | null = null;
-/** Lucide icons as SVG markup — the same set the app uses, drawn in the frame. */
+/** The app's icons as SVG markup — the same set the app uses, drawn in the frame. */
 function icons(): Record<string, string> {
   if (iconCache) return iconCache;
-  const svg = (Icon: ComponentType<{ size?: number; strokeWidth?: number }>) => renderToStaticMarkup(createElement(Icon, { size: 16, strokeWidth: 2 }));
-  const map: Record<string, ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  const map: Record<string, Icon> = {
     clear: SunIcon, 'mainly-clear': CloudSunIcon, 'partly-cloudy': CloudSunIcon, overcast: CloudIcon, fog: CloudFogIcon,
     drizzle: CloudDrizzleIcon, rain: CloudRainIcon, 'freezing-rain': CloudHailIcon, snow: CloudSnowIcon, 'snow-grains': CloudSnowIcon,
     showers: CloudRainIcon, 'snow-showers': CloudSnowIcon, thunderstorm: CloudLightningIcon, 'thunderstorm-hail': CloudLightningIcon,
@@ -42,7 +39,7 @@ function icons(): Record<string, string> {
     droplets: DropletsIcon, wind: WindIcon, sunrise: SunriseIcon, sunset: SunsetIcon, chevron: ChevronDownIcon,
     newspaper: NewspaperIcon, external: ExternalLinkIcon,
   };
-  iconCache = Object.fromEntries(Object.entries(map).map(([k, Icon]) => [k, svg(Icon)]));
+  iconCache = Object.fromEntries(Object.entries(map).map(([k, Icon]) => [k, iconSvg(Icon, 1.2)]));
   return iconCache;
 }
 

@@ -1,13 +1,13 @@
 import { answersChats } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon } from '@/lib/icons';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAppSettings, fetchModels } from '@/api/client';
 import { useChat } from '@/state/chat';
 import { usePrefs } from '@/state/prefs';
 import { cn } from '@/lib/utils';
-import { Menu, MenuItem, MenuLabel, MenuPopup, MenuSeparator, MenuSwitch, MenuTrigger, roomyMenuClass } from './ui/menu';
+import { Menu, MenuItem, MenuLabel, MenuPopup, MenuSeparator, MenuCheck, MenuTrigger } from './ui/menu';
 import { ModelIcon, iconOf } from './ModelIcon';
 import { activeEffort, effortName, useReasoningEfforts } from './EffortPicker';
 
@@ -99,7 +99,7 @@ export function ModelEffortPicker({
         </button>
       </MenuTrigger>
 
-      <MenuPopup align="end" side="top" className={cn(roomyMenuClass, 'w-64 max-w-[calc(100vw-1.5rem)]')}>
+      <MenuPopup align="end" side="top" className={'w-64 max-w-[calc(100vw-1.5rem)]'}>
         <MenuLabel>{t('modelPicker.model')}</MenuLabel>
         {options.length === 0 && (
           <div className="px-2 pb-1.5 text-xs text-muted-foreground">{t('modelPicker.noEndpoints')}</div>
@@ -118,7 +118,7 @@ export function ModelEffortPicker({
                 className={cn('size-4', selected ? 'text-foreground' : 'text-muted-foreground')}
               />
               <span className={cn('min-w-0 truncate', selected && 'font-medium text-strong')}>{displayName(o.model)}</span>
-              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{o.endpointName}</span>
+              <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{o.endpointName}</span>
               <Tick on={selected} />
             </MenuItem>
           );
@@ -144,7 +144,7 @@ export function ModelEffortPicker({
                 <span className="min-w-0 truncate">{effortName(t, level)}</span>
                 {/* The two ends say which way the scale runs. */}
                 {(i === 0 || i === levels.length - 1) && (
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+                  <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
                     {t(i === 0 ? 'composer.effort.faster' : 'composer.effort.smarter')}
                   </span>
                 )}
@@ -173,7 +173,7 @@ export function ModelEffortPicker({
             }}
           >
             <span className="min-w-0 flex-1 truncate">{t('composer.reasoning.on')}</span>
-            <MenuSwitch on={reasoning} />
+            <MenuCheck on={reasoning} />
           </MenuItem>
         )}
       </MenuPopup>

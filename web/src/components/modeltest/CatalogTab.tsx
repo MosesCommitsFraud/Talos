@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DownloadIcon, PaperclipIcon, PlusIcon, Trash2Icon, UploadIcon, XIcon } from 'lucide-react';
+import { DownloadIcon, PaperclipIcon, PlusIcon, Trash2Icon, UploadIcon, XIcon } from '@/lib/icons';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,7 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
-import { Field, FormGrid, Input, Switch, Textarea } from '../ui/misc';
+import { Field, FormGrid, Input, OnOff, Textarea } from '../ui/misc';
 import { toastText } from '../ui/toast';
 
 const FLAG_KEYS = ['rag', 'db', 'web', 'deep_research'] as const;
@@ -84,7 +84,7 @@ export function CatalogTab() {
         <span className="text-sm text-muted-foreground">{t('modelTest.catalog.count', { count: total })}</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Switch checked={replace} onCheckedChange={setReplace} />
+            <OnOff checked={replace} onCheckedChange={setReplace} />
             {t('modelTest.catalog.importReplace')}
           </label>
           <input
@@ -133,7 +133,7 @@ export function CatalogTab() {
                   <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{q.id}</span>
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2">{q.prompt}</span>
-                    <span className="mt-1 flex flex-wrap gap-1.5 text-[11.5px] text-muted-foreground">
+                    <span className="mt-1 flex flex-wrap gap-1.5 text-2xs text-muted-foreground">
                       {FLAG_KEYS.filter((k) => q.flags[k]).map((k) => (
                         <span key={k} className="rounded-full bg-foreground/5 px-1.5">
                           {t(`modelTest.q.${k}`)}
@@ -270,7 +270,7 @@ function QuestionDialog({
             <div className="flex flex-wrap gap-4">
               {FLAG_KEYS.map((k) => (
                 <label key={k} className="flex items-center gap-2 text-sm">
-                  <Switch checked={q.flags[k]} onCheckedChange={(v) => set('flags', { ...q.flags, [k]: v })} />
+                  <OnOff checked={q.flags[k]} onCheckedChange={(v) => set('flags', { ...q.flags, [k]: v })} />
                   {t(`modelTest.q.${k}`)}
                 </label>
               ))}
@@ -322,7 +322,7 @@ function QuestionDialog({
             <Textarea value={extraText} onChange={(e) => setExtraText(e.target.value)} className="min-h-[64px] font-mono text-xs" />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={q.enabled} onCheckedChange={(v) => set('enabled', v)} />
+            <OnOff checked={q.enabled} onCheckedChange={(v) => set('enabled', v)} />
             {t('modelTest.q.enabled')}
           </label>
         </DialogSection>

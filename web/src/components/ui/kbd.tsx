@@ -1,13 +1,13 @@
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
-/** Single keycap pill — mirrors t3code's Kbd. */
+/** A single keycap. */
 export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
   return (
     <kbd
       data-slot="kbd"
       className={cn(
-        "pointer-events-none inline-flex h-5 min-w-5 select-none items-center justify-center gap-1 rounded bg-muted px-1 font-sans text-xs font-medium text-muted-foreground [&_svg:not([class*='size-'])]:size-3",
+        "pointer-events-none inline-flex h-4 min-w-4 select-none items-center justify-center gap-1 rounded-xs bg-layer-3 px-1 font-sans text-2xs font-medium text-muted-foreground [&_svg:not([class*='size-'])]:size-3",
         className,
       )}
       {...props}
@@ -85,7 +85,7 @@ export function KeybindingPill({ value, className }: { value: string; className?
   return (
     <KbdGroup className="bg-transparent p-0 shadow-none">
       {parts.map((part, i) => (
-        <Kbd key={`${part}-${i}`} className={cn('min-w-6 justify-center px-1.5', className)}>
+        <Kbd key={`${part}-${i}`} className={cn('min-w-5 justify-center', className)}>
           {tokenLabel(part)}
         </Kbd>
       ))}

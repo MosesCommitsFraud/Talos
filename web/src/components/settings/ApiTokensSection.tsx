@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon, KeyRoundIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon, KeyRoundIcon, Trash2Icon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createApiToken, deleteApiToken, fetchApiTokens, type ApiToken } from '@/api/client';
@@ -31,7 +31,7 @@ function NewToken({ name, token, onDone }: { name: string; token: string; onDone
   return (
     <div className="my-2 space-y-2 rounded-lg border border-border bg-muted/40 p-3">
       <div className="text-sm text-foreground">{t('settings.mcp.tokens.created', { name })}</div>
-      <p className="text-[13px] leading-snug text-muted-foreground">{t('settings.mcp.tokens.onlyOnce')}</p>
+      <p className="text-sm leading-snug text-muted-foreground">{t('settings.mcp.tokens.onlyOnce')}</p>
       <div className="flex items-center gap-2">
         <Input
           readOnly
@@ -39,7 +39,7 @@ function NewToken({ name, token, onDone }: { name: string; token: string; onDone
           autoComplete="off"
           data-1p-ignore
           aria-label={t('settings.mcp.tokens.value')}
-          className="min-w-0 flex-1 font-mono text-[13px]"
+          className="min-w-0 flex-1 font-mono text-sm"
           value={token}
           onFocus={(e) => e.target.select()}
         />
@@ -58,10 +58,10 @@ function NewToken({ name, token, onDone }: { name: string; token: string; onDone
         </Button>
       </div>
       {copy === 'failed' && (
-        <p className="text-[13px] leading-snug text-destructive">{t('settings.mcp.tokens.copyFailed')}</p>
+        <p className="text-sm leading-snug text-destructive">{t('settings.mcp.tokens.copyFailed')}</p>
       )}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] leading-snug text-muted-foreground">
+        <p className="text-sm leading-snug text-muted-foreground">
           {t('settings.mcp.tokens.usage')} <code className="font-mono">Authorization: Bearer ody_…</code>
         </p>
         <Button size="sm" variant="ghost" onClick={onDone}>{t('settings.mcp.tokens.done')}</Button>
@@ -80,7 +80,7 @@ function TokenRow({ token, onRevoke }: { token: ApiToken; onRevoke: () => void }
       label={(
         <>
           <div>{token.name}</div>
-          <div className="text-[13px] leading-snug text-muted-foreground">
+          <div className="text-sm leading-snug text-muted-foreground">
             <code className="font-mono">{token.token_prefix}…</code> · {token.scopes.join(', ')} · {used}
           </div>
         </>
@@ -116,7 +116,7 @@ export function ApiTokensSection() {
 
   return (
     <Section title={t('settings.mcp.tokens.title')}>
-      <p className="pb-2 text-[13px] leading-snug text-muted-foreground">{t('settings.mcp.tokens.intro')}</p>
+      <p className="pb-2 text-sm leading-snug text-muted-foreground">{t('settings.mcp.tokens.intro')}</p>
       <Row stacked label={t('settings.mcp.tokens.new')}>
         <Input
           className="w-48"
@@ -138,10 +138,10 @@ export function ApiTokensSection() {
         </Button>
       </Row>
       {create.isError && (
-        <p className="pb-2 text-[13px] leading-snug text-destructive">{(create.error as Error).message}</p>
+        <p className="pb-2 text-sm leading-snug text-destructive">{(create.error as Error).message}</p>
       )}
       {revoke.isError && (
-        <p className="pb-2 text-[13px] leading-snug text-destructive">{(revoke.error as Error).message}</p>
+        <p className="pb-2 text-sm leading-snug text-destructive">{(revoke.error as Error).message}</p>
       )}
       {created && <NewToken {...created} onDone={() => setCreated(null)} />}
       {(tokens ?? []).map((token) => (

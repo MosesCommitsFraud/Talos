@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrainIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { BrainIcon, PencilIcon, PlusIcon, Trash2Icon } from '@/lib/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -72,7 +72,7 @@ function NoteEditor({
       />
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex items-center gap-2">
-        <span className={cn('text-[11px] tabular-nums text-muted-foreground', tooLong && 'text-destructive')}>
+        <span className={cn('text-2xs tabular-nums text-muted-foreground', tooLong && 'text-destructive')}>
           {t(room < entryLimit ? 'memories.counterRoom' : 'memories.counter', { count: length, limit })}
         </span>
         <div className="ml-auto flex gap-2">
@@ -102,7 +102,7 @@ function NoteRow({
     <li className="group flex items-start gap-2 rounded-lg border px-3 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-relaxed break-words">{entry.text}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-2xs text-muted-foreground">
           #{entry.id} · {t('memories.writtenBy', { user: entry.created_by || unknown })}
           {entry.created_at && ` · ${formatRelativeTime(entry.created_at)}`}
           {changed &&
@@ -173,11 +173,11 @@ function DatabaseSection({
     <section className="space-y-2">
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2 className="text-sm font-medium">{database.name}</h2>
-        {database.removed && <span className="text-[11px] text-muted-foreground">{t('memories.removed')}</span>}
+        {database.removed && <span className="text-2xs text-muted-foreground">{t('memories.removed')}</span>}
         {!database.removed && !database.enabled && (
-          <span className="text-[11px] text-muted-foreground">{t('memories.disabled')}</span>
+          <span className="text-2xs text-muted-foreground">{t('memories.disabled')}</span>
         )}
-        <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+        <span className="ml-auto text-2xs tabular-nums text-muted-foreground">
           {t('memories.usage', { used: number(database.used), limit: number(overview.total_limit) })}
         </span>
       </header>
@@ -283,7 +283,7 @@ export function MemoriesWorkspace() {
       <div className="mx-auto w-full max-w-3xl space-y-6 px-6 py-6">
         <header className="space-y-3">
           <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-strong">{t('memories.title')}</h1>
-          <p className="text-[13px] text-muted-foreground">{t('admin.desc.memories')}</p>
+          <p className="text-sm text-muted-foreground">{t('admin.desc.memories')}</p>
           <SearchInput
             value={query}
             onChange={(e) => setQuery(e.target.value)}

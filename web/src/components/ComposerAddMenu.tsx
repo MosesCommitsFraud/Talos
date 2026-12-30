@@ -12,7 +12,7 @@ import {
   SquareSlashIcon,
   TelescopeIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -37,9 +37,8 @@ import {
   MenuSub,
   MenuSubPopup,
   MenuSubTrigger,
-  MenuSwitch,
+  MenuCheck,
   MenuTrigger,
-  roomyMenuClass,
 } from './ui/menu';
 
 /** A row's name, and at the right edge its current value when it has one (the
@@ -49,7 +48,7 @@ function RowText({ title, value }: { title: string; value?: string }) {
   return (
     <>
       <span className={cn('truncate', value ? 'shrink-0' : 'min-w-0 flex-1')}>{title}</span>
-      {value && <span className="min-w-0 flex-1 truncate text-right text-[11px] text-muted-foreground">{value}</span>}
+      {value && <span className="min-w-0 flex-1 truncate text-right text-2xs text-muted-foreground">{value}</span>}
     </>
   );
 }
@@ -91,7 +90,7 @@ function SkillsSubmenu({ canManage }: { canManage: boolean }) {
         <SparklesIcon />
         <RowText title={t('settings.nav.skills')} />
       </MenuSubTrigger>
-      <MenuSubPopup className={cn(roomyMenuClass, 'max-h-80 w-56 overflow-y-auto')}>
+      <MenuSubPopup className={'max-h-80 w-56 overflow-y-auto'}>
         {skills.length === 0 && <MenuLabel>{t('composer.skills.none')}</MenuLabel>}
         {skills.map((s) => (
           <MenuItem
@@ -105,7 +104,7 @@ function SkillsSubmenu({ canManage }: { canManage: boolean }) {
             }}
           >
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            {canManage && <MenuSwitch on={s.enabled} />}
+            {canManage && <MenuCheck on={s.enabled} />}
           </MenuItem>
         ))}
         <MenuSeparator />
@@ -136,7 +135,7 @@ function ConnectorsSubmenu() {
         <PlugIcon />
         <RowText title={t('customize.tab.connectors')} />
       </MenuSubTrigger>
-      <MenuSubPopup className={cn(roomyMenuClass, 'max-h-80 w-56 overflow-y-auto')}>
+      <MenuSubPopup className={'max-h-80 w-56 overflow-y-auto'}>
         {(servers ?? []).length === 0 && <MenuLabel>{t('composer.connectors.none')}</MenuLabel>}
         {(servers ?? []).map((s) => (
           <MenuItem
@@ -151,7 +150,7 @@ function ConnectorsSubmenu() {
             {s.is_enabled && s.tool_count > 0 && (
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{s.enabled_tool_count}</span>
             )}
-            <MenuSwitch on={s.is_enabled} />
+            <MenuCheck on={s.is_enabled} />
           </MenuItem>
         ))}
         <MenuSeparator />
@@ -185,7 +184,7 @@ function MicSubmenu() {
         <MicIcon />
         <RowText title={t('composer.micSelect')} />
       </MenuSubTrigger>
-      <MenuSubPopup className={cn(roomyMenuClass, 'w-56')}>
+      <MenuSubPopup className={'w-56'}>
         <MenuItem onSelect={() => setMicDeviceId(null)}>
           <span className="min-w-0 flex-1 truncate">{t('composer.micDefault')}</span>
           <Tick on={micDeviceId === null} />
@@ -236,7 +235,7 @@ function KnowledgeItems() {
       >
         {caps.rag ? <BookOpenIcon /> : <DatabaseIcon />}
         <RowText title={caps.rag ? t('composer.mention.knowledge') : t('composer.mention.database')} />
-        <MenuSwitch on={on} />
+        <MenuCheck on={on} />
       </MenuItem>
     );
   }
@@ -256,7 +255,7 @@ function KnowledgeItems() {
         <BookOpenIcon />
         <RowText title={t('composer.mode.label')} value={active.label} />
       </MenuSubTrigger>
-      <MenuSubPopup className={cn(roomyMenuClass, 'min-w-44')}>
+      <MenuSubPopup className={'min-w-44'}>
         {modes.map((m) => (
           <MenuItem key={m.key} onSelect={() => setKnowledge(m.rag, m.db)}>
             <span className="min-w-0 flex-1 truncate">{m.label}</span>
@@ -304,13 +303,13 @@ export function ComposerAddMenu({
             className,
           )}
         >
-          {/* Drawn rather than lucide's: full-length arms with rounded ends. */}
+          {/* Heavier than the icon set's plus: the one button that has to be found. */}
           <svg viewBox="0 0 14 14" aria-hidden="true" className={cn('size-[14px]', uploading && 'animate-pulse')}>
             <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </button>
       </MenuTrigger>
-      <MenuPopup align="start" className={cn(roomyMenuClass, 'w-60 max-w-[calc(100vw-1.5rem)]')}>
+      <MenuPopup align="start" className={'w-60 max-w-[calc(100vw-1.5rem)]'}>
         <MenuItem title={t('composer.attachFilesDesc')} onSelect={onAttach}>
           <PaperclipIcon />
           <RowText title={t('composer.attachFiles')} />
@@ -340,7 +339,7 @@ export function ComposerAddMenu({
         >
           <GlobeIcon />
           <RowText title={t('composer.webSearch')} />
-          <MenuSwitch on={useWeb} />
+          <MenuCheck on={useWeb} />
         </MenuItem>
         {/* A mode, not a source: the next messages run as a research project
             (plan, parallel subagents, gap check, cited report). */}
@@ -355,7 +354,7 @@ export function ComposerAddMenu({
         >
           <TelescopeIcon />
           <RowText title={t('composer.deepResearch')} />
-          <MenuSwitch on={deepResearch} />
+          <MenuCheck on={deepResearch} />
         </MenuItem>
       </MenuPopup>
     </Menu>

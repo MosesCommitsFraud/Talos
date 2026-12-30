@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { CheckIcon, ChevronDownIcon, MessageSquareIcon, XIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, MessageSquareIcon, XIcon } from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createTicket, fetchSessions } from '@/api/client';
@@ -87,7 +87,7 @@ function ChatPicker({
                   <CheckIcon className={cn('size-3.5 shrink-0', isSelected ? 'text-primary' : 'invisible')} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{s.name || t('common.untitled')}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
+                    <span className="block truncate text-2xs text-muted-foreground">
                       {formatRelativeTime(s.last_message_at ?? s.updated_at)}
                     </span>
                   </span>
@@ -189,13 +189,13 @@ export function TicketDialog({ open, onClose }: { open: boolean; onClose: () => 
                 <ChatPicker sessions={sessions} selected={selected} onToggle={toggle} />
                 {/* An attached chat is copied whole — reasoning, tool calls and
                     the files it produced — so say so before it is sent. */}
-                <p className="text-[11px] text-muted-foreground">{t('tickets.dialog.attachHint')}</p>
+                <p className="text-2xs text-muted-foreground">{t('tickets.dialog.attachHint')}</p>
                 {selected.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {selected.map((id) => (
                       <span
                         key={id}
-                        className="flex max-w-full items-center gap-1 rounded-md bg-accent px-1.5 py-1 text-[11px]"
+                        className="flex max-w-full items-center gap-1 rounded-md bg-accent px-1.5 py-1 text-2xs"
                       >
                         <span className="truncate">{byId.get(id)?.name || t('common.untitled')}</span>
                         <button

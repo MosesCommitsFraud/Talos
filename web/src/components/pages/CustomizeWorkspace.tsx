@@ -9,7 +9,7 @@ import {
   Trash2Icon,
   UploadIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -29,7 +29,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
-import { Switch } from '../ui/misc';
+import { OnOff } from '../ui/misc';
 import { toast } from '../ui/toast';
 import { useAuth } from '../auth/AuthGate';
 import { McpServersPanel } from '../settings/McpServersPanel';
@@ -105,12 +105,12 @@ function SkillDialog({
                   </Badge>
                 </div>
                 {skill.description && (
-                  <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{skill.description}</p>
+                  <p className="mt-1 text-sm leading-snug text-muted-foreground">{skill.description}</p>
                 )}
-                {meta && <p className="mt-1 text-[11px] text-muted-foreground/80">{meta}</p>}
+                {meta && <p className="mt-1 text-2xs text-muted-foreground/80">{meta}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {canManage && <Switch checked={skill.enabled} onCheckedChange={onToggle} aria-label={skill.name} className="mr-1.5" />}
+                {canManage && <OnOff checked={skill.enabled} onCheckedChange={onToggle} aria-label={skill.name} className="mr-1.5" />}
                 {canManage && (
                   <Button size="sm" variant="outline" className="mr-1" onClick={onEdit}>
                     <PencilIcon /> {t('skillEditor.edit')}
@@ -133,12 +133,12 @@ function SkillDialog({
               </div>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              {isError && <p className="text-[13px] text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
-              {!data && !isError && <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>}
-              {data && (body ? <Markdown text={body} /> : <p className="text-[13px] text-muted-foreground">{t('customize.skillEmpty')}</p>)}
+              {isError && <p className="text-sm text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
+              {!data && !isError && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+              {data && (body ? <Markdown text={body} /> : <p className="text-sm text-muted-foreground">{t('customize.skillEmpty')}</p>)}
               {data && data.file_paths.length > 0 && (
                 <section className="mt-6 border-t border-border/60 pt-3">
-                  <h3 className="text-[13px] font-semibold text-foreground">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {t('settings.skills.files', { count: data.file_paths.length })}
                   </h3>
                   <ul className="selectable mt-1.5 space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -190,7 +190,7 @@ function SkillRow({
       />
       <div className="pointer-events-none relative min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className={cn('truncate text-[13px] font-medium', skill.enabled ? 'text-strong' : 'text-muted-foreground')}>{skill.name}</span>
+          <span className={cn('truncate text-sm font-medium', skill.enabled ? 'text-strong' : 'text-muted-foreground')}>{skill.name}</span>
           {skill.bundled && <Badge>{t('settings.skills.bundled')}</Badge>}
         </div>
         <div className="truncate text-xs text-muted-foreground">
@@ -199,12 +199,12 @@ function SkillRow({
         </div>
       </div>
       {skill.updated_at && (
-        <span className="pointer-events-none relative hidden shrink-0 text-[11px] text-muted-foreground tabular-nums sm:block">
+        <span className="pointer-events-none relative hidden shrink-0 text-2xs text-muted-foreground tabular-nums sm:block">
           {formatRelativeTime(skill.updated_at)}
         </span>
       )}
       <div className="relative flex shrink-0 items-center gap-0.5">
-        {canManage && <Switch checked={skill.enabled} onCheckedChange={onToggle} aria-label={skill.name} className="mr-1.5" />}
+        {canManage && <OnOff checked={skill.enabled} onCheckedChange={onToggle} aria-label={skill.name} className="mr-1.5" />}
         {canManage && (
           <Button
             size="icon-sm"

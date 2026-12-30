@@ -1,4 +1,4 @@
-import { XIcon, ZoomOutIcon } from 'lucide-react';
+import { XIcon, ZoomOutIcon } from '@/lib/icons';
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Call, Live } from '@/api/monitoring';
@@ -162,7 +162,7 @@ function Timeline({
         {now <= end && <line x1={x(now)} x2={x(now)} y1={0} y2={layout.height} stroke="var(--primary)" strokeOpacity={0.5} />}
         {layout.groups.map((g) => (
           <g key={g.model}>
-            <text x={0} y={g.top + ROW_H} className="fill-foreground text-[11px]">
+            <text x={0} y={g.top + ROW_H} className="fill-foreground text-2xs">
               {g.model.length > 20 ? `${g.model.slice(0, 19)}…` : g.model}
             </text>
             <text x={0} y={g.top + ROW_H + 12} className="fill-muted-foreground text-[10px]">
@@ -287,13 +287,13 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
     [t('monitoring.requests.speed'), call.tokens_per_s != null ? `${f.tps(call.tokens_per_s)} tok/s` : call.chars_per_s != null ? t('monitoring.live.charsPerSec', { v: f.tps(call.chars_per_s) }) : '–'],
     [t('monitoring.requests.chars'), f.int(call.chars)],
   ];
-  if (call.session_id) rows.push([t('monitoring.requests.session'), <code key="s" className="text-[11px]">{call.session_id}</code>]);
+  if (call.session_id) rows.push([t('monitoring.requests.session'), <code key="s" className="text-2xs">{call.session_id}</code>]);
   if (call.error) rows.push([t('monitoring.requests.error'), <span key="e" className="text-destructive-foreground">{call.error}</span>]);
 
   return (
     <section className="rounded-lg border border-border p-3">
       <div className="mb-2 flex items-center gap-2">
-        <h3 className="text-[13px] font-semibold">{t('monitoring.requests.detail', { id: call.id })}</h3>
+        <h3 className="text-sm font-semibold">{t('monitoring.requests.detail', { id: call.id })}</h3>
         <StatusBadge call={call} />
         <Button size="icon-sm" variant="ghost-muted" className="ml-auto" onClick={onClose} title={t('common.close')}>
           <XIcon />
@@ -305,7 +305,7 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
             <span className="h-full bg-primary/30" style={{ width: `${(Math.min(wait, total) / total) * 100}%` }} />
             <span className="h-full bg-primary" style={{ width: `${(Math.max(total - wait, 0) / total) * 100}%` }} />
           </div>
-          <div className="mt-1 flex justify-between text-[11px] text-muted-foreground tabular-nums">
+          <div className="mt-1 flex justify-between text-2xs text-muted-foreground tabular-nums">
             <span>{t('monitoring.requests.waitShare', { v: f.secs(wait) })}</span>
             <span>{t('monitoring.requests.genShare', { v: f.secs(Math.max(total - wait, 0)) })}</span>
           </div>
@@ -321,7 +321,7 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
       </dl>
       {sameTurn.length > 1 && (
         <div className="mt-3">
-          <div className="mb-1 text-[11px] font-medium text-muted-foreground uppercase">{t('monitoring.requests.turn', { count: sameTurn.length })}</div>
+          <div className="mb-1 text-2xs font-medium text-muted-foreground uppercase">{t('monitoring.requests.turn', { count: sameTurn.length })}</div>
           {sameTurn.map((c) => (
             <button
               key={c.id}
@@ -424,7 +424,7 @@ export function RequestsTab({ live }: { live: Live }) {
         })}
       </p>
 
-      <Section title={t('monitoring.requests.timeline')} action={<span className="text-[11px] text-muted-foreground">{t('monitoring.requests.timelineHint')}</span>}>
+      <Section title={t('monitoring.requests.timeline')} action={<span className="text-2xs text-muted-foreground">{t('monitoring.requests.timelineHint')}</span>}>
         <Timeline
           calls={filtered}
           now={live.now}
@@ -446,7 +446,7 @@ export function RequestsTab({ live }: { live: Live }) {
         ) : (
           <div className="overflow-x-auto text-xs">
             <div className="min-w-[860px]">
-              <div className="grid grid-cols-[5.5rem_minmax(7rem,1fr)_minmax(7rem,1fr)_4rem_5rem_5rem_6rem_5rem_5rem_6rem] gap-x-3 border-b border-border pb-1 text-[11px] text-muted-foreground">
+              <div className="grid grid-cols-[5.5rem_minmax(7rem,1fr)_minmax(7rem,1fr)_4rem_5rem_5rem_6rem_5rem_5rem_6rem] gap-x-3 border-b border-border pb-1 text-2xs text-muted-foreground">
                 <span>{t('monitoring.requests.started')}</span>
                 <span>{t('monitoring.live.user')}</span>
                 <span>{t('monitoring.live.model')}</span>

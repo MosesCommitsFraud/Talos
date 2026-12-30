@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangleIcon, InfoIcon, MessageSquareIcon, XCircleIcon } from 'lucide-react';
+import { AlertTriangleIcon, InfoIcon, MessageSquareIcon, XCircleIcon } from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '@/state/prefs';

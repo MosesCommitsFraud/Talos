@@ -8,7 +8,7 @@ import {
   BsFiletypeTxt, BsFiletypeXls, BsFiletypeXlsx, BsFiletypeXml, BsFiletypeYml,
 } from 'react-icons/bs';
 import type { IconType } from 'react-icons';
-import { FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, ImageIcon } from 'lucide-react';
+import { FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, ImageIcon } from '@/lib/icons';
 import { fileExt, previewKind, type PreviewKind } from '@/lib/files';
 
 /** Per-extension icons that have a real Bootstrap "Filetype" glyph (the type
@@ -42,7 +42,7 @@ const BY_EXT: Record<string, IconType> = {
   exe: BsFiletypeExe,
 };
 
-/** Generic lucide fallback when no extension-specific glyph exists. */
+/** Generic fallback when no extension-specific glyph exists. */
 function fallback(kind: PreviewKind): IconType {
   if (kind === 'excel' || kind === 'csv') return FileSpreadsheetIcon;
   if (kind === 'code') return FileCodeIcon;
@@ -52,7 +52,7 @@ function fallback(kind: PreviewKind): IconType {
 }
 
 /** Resolve the best icon for a file: the extension-specific Bootstrap glyph if
- *  one exists, otherwise a generic lucide icon for the preview kind. */
+ *  one exists, otherwise a generic icon for the preview kind. */
 export function FileTypeIcon({ path, mime, className }: { path: string; mime?: string; className?: string }) {
   const Icon = BY_EXT[fileExt(path)] ?? fallback(previewKind(path, mime));
   return <Icon className={className} />;

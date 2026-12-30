@@ -1,13 +1,11 @@
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from './menu';
 
 export type SelectOption = { value: string; label?: string };
 
-/** Dropdown built on the shared menu chrome — a bordered trigger with a
- *  chevron and a glass popup, instead of the OS-native `<select>` (which
- *  ignores the app's fonts/colors and can't take the menu design). The popup
- *  scrolls for long option lists (e.g. model pickers). */
+/** A choice from a list: a button with a chevron that opens the app's menu,
+ *  instead of the OS-native `<select>`. Long lists scroll. */
 export function Select({
   value,
   onChange,
@@ -32,13 +30,13 @@ export function Select({
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            'flex items-center justify-between gap-2 rounded-lg border border-input bg-transparent outline-none transition-colors hover:border-ring/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/20',
-            size === 'sm' ? 'h-7 min-w-24 px-2 text-xs' : 'h-8 min-w-[7rem] px-2.5 text-sm',
+            'flex cursor-default items-center justify-between gap-2 rounded-md bg-(--button-neutral) text-sm shadow-field outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 pointer-coarse:h-9',
+            size === 'sm' ? 'h-6 min-w-20 ps-2 pe-1' : 'h-7 min-w-28 ps-2.5 pe-1.5',
             className,
           )}
         >
           <span className="truncate">{label}</span>
-          <ChevronDownIcon className={cn('shrink-0 opacity-50', size === 'sm' ? 'size-3' : 'size-3.5')} />
+          <ChevronDownIcon className="size-4 shrink-0 text-icon-muted" />
         </button>
       </MenuTrigger>
       <MenuPopup
@@ -49,10 +47,10 @@ export function Select({
           <MenuItem
             key={o.value}
             onSelect={() => onChange(o.value)}
-            className={cn('justify-between gap-3', size === 'sm' && 'text-xs sm:text-xs')}
+            className="justify-between gap-3"
           >
             <span className="truncate">{o.label ?? (o.value || '—')}</span>
-            {o.value === value && <CheckIcon className="size-3.5 shrink-0 text-primary opacity-100" />}
+            {o.value === value && <CheckIcon className="size-4 shrink-0 text-icon" />}
           </MenuItem>
         ))}
       </MenuPopup>

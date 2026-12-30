@@ -201,7 +201,7 @@ function PromptSection({ s }: { s: Draft }) {
     <>
       <Section title={t('settings.ai.systemPrompt')} hint={t('settings.ai.systemPromptHint')} padded>
         <Textarea
-          className="min-h-[180px] font-mono text-[13px]"
+          className="min-h-[180px] font-mono text-sm"
           placeholder={t('settings.ai.systemPromptPlaceholder')}
           value={String(s.value('custom_system_prompt') ?? '')}
           onChange={(e) => s.setValue('custom_system_prompt', e.target.value)}

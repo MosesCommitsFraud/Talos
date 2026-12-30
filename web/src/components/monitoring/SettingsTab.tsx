@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCwIcon } from 'lucide-react';
+import { RefreshCwIcon } from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAppSettings, saveAppSettings } from '@/api/client';

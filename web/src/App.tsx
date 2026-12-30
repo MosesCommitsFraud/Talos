@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { IncognitoToggle } from './components/IncognitoToggle';
 import { Messages } from './components/Messages';
@@ -7,35 +7,50 @@ import { Welcome } from './components/Welcome';
 import { Composer } from './components/Composer';
 import { OPEN_SETTINGS_EVENT } from './components/ComposerAddMenu';
 import { CommandPalette } from './components/CommandPalette';
-import { SettingsDialog, type Panel, type SettingsScope } from './components/SettingsDialog';
-import { ArchiveDialog } from './components/ArchiveDialog';
-import { HelpDialog } from './components/HelpDialog';
+import type { Panel, SettingsScope } from './components/SettingsDialog';
 import { RightDock } from './components/RightPanel';
-import { RagWorkspace } from './components/rag/RagWorkspace';
-import { AiWorkspace } from './components/ai/AiWorkspace';
-import { McpWorkspace } from './components/mcp/McpWorkspace';
-import { ModelsWorkspace } from './components/models/ModelsWorkspace';
-import { ProjectPage, ReadOnlyChatNotice } from './components/pages/ProjectPage';
-import { ProjectsWorkspace } from './components/pages/ProjectsWorkspace';
-import { ArtifactsWorkspace } from './components/pages/ArtifactsWorkspace';
-import { CustomizeWorkspace } from './components/pages/CustomizeWorkspace';
-import { CreateProjectDialog } from './components/CreateProjectDialog';
-import { UsersWorkspace } from './components/users/UsersWorkspace';
-import { ModelTestWorkspace } from './components/modeltest/ModelTestWorkspace';
-import { MonitoringWorkspace } from './components/monitoring/MonitoringWorkspace';
-import { TicketsWorkspace } from './components/tickets/TicketsWorkspace';
-import { TicketDialog } from './components/tickets/TicketDialog';
-import { MemoriesWorkspace } from './components/memories/MemoriesWorkspace';
-import { AdminNav, AdminPanelPage } from './components/admin/AdminShell';
 import { Lightbox } from './components/Lightbox';
+import { preloadMarkdownPlugins } from './components/Markdown';
 import { PendingQuestion } from './components/AskUser';
 import { AuthGate } from './components/auth/AuthGate';
 import { TooltipProvider } from './components/ui/misc';
+import { QuestionHost } from './components/ui/ask';
 import { Toaster } from './components/ui/toast';
 import { applyDensity, applyLang, applyTheme, usePrefs } from './state/prefs';
 import { useChat } from './state/chat';
 import { isAdminView, useUi } from './state/ui';
+import { lazyNamed } from './lib/lazyNamed';
 import { queryClient } from './lib/queryClient';
+
+const RagWorkspace = lazyNamed(() => import('./components/rag/RagWorkspace'), 'RagWorkspace');
+const AiWorkspace = lazyNamed(() => import('./components/ai/AiWorkspace'), 'AiWorkspace');
+const McpWorkspace = lazyNamed(() => import('./components/mcp/McpWorkspace'), 'McpWorkspace');
+const ModelsWorkspace = lazyNamed(() => import('./components/models/ModelsWorkspace'), 'ModelsWorkspace');
+const ProjectsWorkspace = lazyNamed(() => import('./components/pages/ProjectsWorkspace'), 'ProjectsWorkspace');
+const ArtifactsWorkspace = lazyNamed(() => import('./components/pages/ArtifactsWorkspace'), 'ArtifactsWorkspace');
+const CustomizeWorkspace = lazyNamed(() => import('./components/pages/CustomizeWorkspace'), 'CustomizeWorkspace');
+const UsersWorkspace = lazyNamed(() => import('./components/users/UsersWorkspace'), 'UsersWorkspace');
+const ModelTestWorkspace = lazyNamed(() => import('./components/modeltest/ModelTestWorkspace'), 'ModelTestWorkspace');
+const MonitoringWorkspace = lazyNamed(() => import('./components/monitoring/MonitoringWorkspace'), 'MonitoringWorkspace');
+const TicketsWorkspace = lazyNamed(() => import('./components/tickets/TicketsWorkspace'), 'TicketsWorkspace');
+const MemoriesWorkspace = lazyNamed(() => import('./components/memories/MemoriesWorkspace'), 'MemoriesWorkspace');
+const ArchiveDialog = lazyNamed(() => import('./components/ArchiveDialog'), 'ArchiveDialog');
+const HelpDialog = lazyNamed(() => import('./components/HelpDialog'), 'HelpDialog');
+const TicketDialog = lazyNamed(() => import('./components/tickets/TicketDialog'), 'TicketDialog');
+const CreateProjectDialog = lazyNamed(() => import('./components/CreateProjectDialog'), 'CreateProjectDialog');
+const SettingsDialog = lazyNamed(() => import('./components/SettingsDialog'), 'SettingsDialog');
+const ProjectPage = lazyNamed(() => import('./components/pages/ProjectPage'), 'ProjectPage');
+const ReadOnlyChatNotice = lazyNamed(() => import('./components/pages/ProjectPage'), 'ReadOnlyChatNotice');
+const AdminNav = lazyNamed(() => import('./components/admin/AdminShell'), 'AdminNav');
+const AdminPanelPage = lazyNamed(() => import('./components/admin/AdminShell'), 'AdminPanelPage');
+
+/** Mounts its content the first time it is opened, and keeps it from then on:
+ *  the chunk is fetched only when wanted, and closing can still animate. */
+function OnceOpen({ open, children }: { open: boolean; children: ReactNode }) {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  return opened ? <Suspense>{children}</Suspense> : null;
+}
 
 /** Runs once, after auth resolves: reopens the chat that was on screen before
  *  the reload, then reattaches to every turn still running server-side. Without
@@ -75,6 +90,7 @@ export default function App() {
   const [ticketOpen, setTicketOpen] = useState(false);
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
+  const createProjectOpen = useUi((s) => s.createProjectOpen);
   const adminPanel = useUi((s) => s.adminPanel);
   // The admin area brings its own navigation and takes the sidebar's place.
   const inAdmin = isAdminView(view);
@@ -91,6 +107,12 @@ export default function App() {
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => applyDensity(density), [density]);
   useEffect(() => applyLang(lang), [lang]);
+  // Formula and code rendering are not part of the start bundle. Fetching them
+  // once the page has settled keeps the first answer from waiting for them.
+  useEffect(() => {
+    const timer = window.setTimeout(preloadMarkdownPlugins, 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // The settings dialog is owned here, so surfaces that only want to jump to a
   // panel (the composer's Skills menu) ask for it by event instead of threading
@@ -111,7 +133,7 @@ export default function App() {
           <SessionRestore />
           <div className="flex h-full">
             {inAdmin ? (
-              <AdminNav />
+              <Suspense fallback={<div className="w-60 shrink-0" />}><AdminNav /></Suspense>
             ) : (
               <Sidebar
                 onOpenPalette={() => setPalette(true)}
@@ -123,6 +145,7 @@ export default function App() {
                 onOpenTicketDialog={() => setTicketOpen(true)}
               />
             )}
+            <Suspense fallback={<div className="flex-1" />}>
             {view === 'admin' ? (
               <AdminPanelPage panel={adminPanel} />
             ) : view === 'models' ? (
@@ -190,6 +213,7 @@ export default function App() {
                 <RightDock />
               </div>
             )}
+            </Suspense>
           </div>
           <CommandPalette
             open={palette}
@@ -200,16 +224,19 @@ export default function App() {
             onOpenTickets={() => setView('tickets')}
             onOpenMemories={() => setView('memories')}
           />
-          <SettingsDialog
-            open={!!settings}
-            onClose={() => setSettings(null)}
-            initialPanel={settings?.panel}
-          />
-          <ArchiveDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} />
-          <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-          <TicketDialog open={ticketOpen} onClose={() => setTicketOpen(false)} />
-          <CreateProjectDialog />
+          <OnceOpen open={!!settings}>
+            <SettingsDialog
+              open={!!settings}
+              onClose={() => setSettings(null)}
+              initialPanel={settings?.panel}
+            />
+          </OnceOpen>
+          <OnceOpen open={archiveOpen}><ArchiveDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} /></OnceOpen>
+          <OnceOpen open={helpOpen}><HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} /></OnceOpen>
+          <OnceOpen open={ticketOpen}><TicketDialog open={ticketOpen} onClose={() => setTicketOpen(false)} /></OnceOpen>
+          <OnceOpen open={createProjectOpen}><CreateProjectDialog /></OnceOpen>
           <Lightbox />
+          <QuestionHost />
           <Toaster />
         </AuthGate>
       </TooltipProvider>

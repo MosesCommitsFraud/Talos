@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from 'lucide-react';
+import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from '@/lib/icons';
 import { useTranslation } from 'react-i18next';
 import { deleteSession, fetchArchivedSessions, unarchiveSession } from '@/api/client';
 import type { Session } from '@/api/types';

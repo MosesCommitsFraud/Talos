@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangleIcon, FolderOpenIcon, RefreshCwIcon, UploadCloudIcon } from 'lucide-react';
+import { AlertTriangleIcon, FolderOpenIcon, RefreshCwIcon, UploadCloudIcon } from '@/lib/icons';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -250,7 +250,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
                     </button>
                   </div>
                   <JobProgress j={j} />
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground tabular-nums">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground tabular-nums">
                     {total > 0 && <span>{t('rag.filesProgress', { done: j.processed_count ?? 0, total })}</span>}
                     {(j.sub_total ?? 0) > 0 && !TERMINAL.includes(j.status) && (
                       <span>
@@ -265,7 +265,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
                   {/* What the document register decided per file: a re-upload
                       that was skipped as unchanged must not look like a no-op. */}
                   {OUTCOME_KEYS.some((k) => (j.outcomes?.[k] ?? 0) > 0) && (
-                    <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
+                    <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-2xs text-muted-foreground tabular-nums">
                       {OUTCOME_KEYS.filter((k) => (j.outcomes?.[k] ?? 0) > 0).map((k) => (
                         <span key={k}>{t(`rag.outcome.${k}`, { n: j.outcomes?.[k] ?? 0 })}</span>
                       ))}
@@ -281,7 +281,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
       {/* Error console */}
       <div className={cn('flex flex-col', inline ? '' : 'min-h-0 flex-1')}>
         <span className={heading}>{t('rag.console')}</span>
-        <div className={cn('overflow-y-auto rounded-xl border bg-muted/40 p-2.5 font-mono text-[11px] leading-relaxed', inline ? 'max-h-48' : 'min-h-0 flex-1')}>
+        <div className={cn('overflow-y-auto rounded-xl border bg-muted/40 p-2.5 font-mono text-2xs leading-relaxed', inline ? 'max-h-48' : 'min-h-0 flex-1')}>
           {consoleLines.length === 0 ? (
             <span className="text-muted-foreground">{t('rag.consoleEmpty')}</span>
           ) : (
@@ -323,7 +323,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
   if (inline) {
     return (
       <section className="mt-8">
-        <h2 className="pb-2 text-[15px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
+        <h2 className="pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
         <div className="flex flex-col gap-3">{body}</div>
         {dialogs}
       </section>
@@ -332,7 +332,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
   return (
     <aside aria-label={title} className="flex w-72 shrink-0 flex-col border-l border-border bg-sidebar">
       <div className="shrink-0 px-4 pt-6 pb-2">
-        <h2 className="text-[15px] leading-tight font-semibold tracking-[-0.01em] text-strong">{title}</h2>
+        <h2 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-strong">{title}</h2>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">{body}</div>
       {dialogs}

@@ -18,7 +18,7 @@ import {
   SlidersHorizontalIcon,
   Trash2Icon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -236,8 +236,8 @@ function TilePreview({ item }: { item: Item }) {
     return (
       <div
         className={cn(
-          'size-full overflow-hidden px-4 pt-3.5 text-[11px] leading-[1.45] whitespace-pre-wrap break-words text-muted-foreground [mask-image:linear-gradient(to_bottom,black_55%,transparent)]',
-          code && 'font-mono text-[10.5px]',
+          'size-full overflow-hidden px-4 pt-3.5 text-2xs leading-[1.45] whitespace-pre-wrap break-words text-muted-foreground [mask-image:linear-gradient(to_bottom,black_55%,transparent)]',
+          code && 'font-mono text-2xs',
         )}
       >
         {snippet}
@@ -299,7 +299,7 @@ function ListRow({ item, onOpen, onPin, onRename, onDelete }: Omit<ViewProps, 'i
       <TypeBadge item={item} className="size-11" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-[15px] text-strong">{displayName(item.name)}</span>
+          <span className="truncate text-lg text-strong">{displayName(item.name)}</span>
           {item.pinned && <PinIcon className="size-3.5 shrink-0 text-muted-foreground" />}
         </div>
         {(item.raw.session_name || edited) && (
@@ -394,7 +394,7 @@ function Tile({ item, onOpen, onPin, onRename, onDelete }: Omit<ViewProps, 'item
         />
       </div>
       <div className="min-w-0 px-4 pt-5 pb-3.5">
-        <div className="truncate text-[15px] text-strong">{displayName(item.name)}</div>
+        <div className="truncate text-lg text-strong">{displayName(item.name)}</div>
         <div className="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
           {item.mtime ? <span>{t('artifacts.edited', { date: editedLabel(item.mtime, i18n.language) })}</span> : null}
           {item.raw.session_name && (

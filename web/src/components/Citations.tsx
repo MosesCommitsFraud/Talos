@@ -1,5 +1,5 @@
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import { ArrowUpRightIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { ArrowUpRightIcon, ChevronLeftIcon, ChevronRightIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { FileTypeIcon } from './FileTypeIcon';
 import { createContext, useContext, useEffect, useState } from 'react';
@@ -162,10 +162,10 @@ export function CitationCard({ c }: { c: Citation }) {
       <div className="flex min-w-0 items-center gap-1.5">
         <CitationAvatar c={c} className={web ? 'size-4 rounded-[4px] text-[9px]' : 'size-4 text-muted-foreground'} />
         <span className="min-w-0 truncate text-xs font-medium text-foreground">{web ? siteHost(c) : c.title}</span>
-        {meta && <span className="ml-auto shrink-0 pl-2 text-[11px] text-muted-foreground tabular-nums">{meta}</span>}
+        {meta && <span className="ml-auto shrink-0 pl-2 text-2xs text-muted-foreground tabular-nums">{meta}</span>}
       </div>
       {web && c.title && (
-        <div className="mt-1.5 line-clamp-2 text-[13px] leading-snug font-semibold text-strong">{c.title}</div>
+        <div className="mt-1.5 line-clamp-2 text-sm leading-snug font-semibold text-strong">{c.title}</div>
       )}
       {c.image_url && (
         <img src={c.image_url} alt="" loading="lazy" className="mt-1.5 max-h-28 rounded-md border object-contain" />
@@ -196,7 +196,7 @@ export function CitationLink({ c }: { c: Citation }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex h-6 items-center gap-0.5 rounded-full px-2 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10"
+      className="inline-flex h-6 items-center gap-0.5 rounded-full px-2 text-2xs font-medium text-primary transition-colors hover:bg-primary/10"
     >
       {t('messages.openSource')} <ArrowUpRightIcon className="size-3" />
     </a>
@@ -242,7 +242,7 @@ export function PassageNav({
           <button type="button" aria-label={t('messages.prevPassage')} className={btn} onClick={() => onStep((index + count - 1) % count)}>
             <ChevronLeftIcon className="size-3.5" />
           </button>
-          <span className="px-0.5 text-[11px] text-muted-foreground tabular-nums">
+          <span className="px-0.5 text-2xs text-muted-foreground tabular-nums">
             {index + 1}/{count}
           </span>
           <button type="button" aria-label={t('messages.nextPassage')} className={btn} onClick={() => onStep((index + 1) % count)}>
@@ -292,7 +292,7 @@ function CitationPill({ cites }: { cites: Citation[] }) {
           onClick={() => openCitation(first)}
           // A pill beside the claim, with air on both sides so it reads as a
           // reference and not as another word of the sentence.
-          className="cite-chip mx-1 inline-flex h-5 max-w-[13rem] -translate-y-px items-center gap-1 rounded-full border border-border/70 bg-muted/70 py-0 pr-2 pl-1 align-middle text-[11px] leading-none font-medium text-muted-foreground not-italic transition-colors hover:border-border hover:bg-accent hover:text-foreground"
+          className="cite-chip mx-1 inline-flex h-5 max-w-[13rem] -translate-y-px items-center gap-1 rounded-full border border-border/70 bg-muted/70 py-0 pr-2 pl-1 align-middle text-2xs leading-none font-medium text-muted-foreground not-italic transition-colors hover:border-border hover:bg-accent hover:text-foreground"
         >
           <CitationAvatar c={first} className={first.kind === 'web' ? 'size-3.5 rounded-full' : 'ml-0.5 size-3'} />
           <span className="truncate">{first.kind === 'web' ? siteHost(first) : siteLabel(first)}</span>

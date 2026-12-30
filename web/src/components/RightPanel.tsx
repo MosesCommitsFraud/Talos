@@ -1,8 +1,9 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DownloadIcon, GaugeIcon, LayersIcon, Maximize2Icon, Minimize2Icon, XIcon } from 'lucide-react';
+import { DownloadIcon, GaugeIcon, LayersIcon, Maximize2Icon, Minimize2Icon, XIcon } from '@/lib/icons';
 import { downloadPreviewFile } from '@/api/client';
 import { displayName, fileTypeLabel } from '@/lib/files';
+import { lazyNamed } from '@/lib/lazyNamed';
 import { useBgTasks } from '@/lib/useBgTasks';
 import { useChat } from '@/state/chat';
 import { type DockPane, type DockSizes, usePrefs } from '@/state/prefs';
@@ -10,11 +11,12 @@ import { useUi } from '@/state/ui';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth/AuthGate';
 import { FileTypeIcon } from './FileTypeIcon';
-import { MetricsPane } from './MetricsPanel';
-import { PreviewContent } from './PreviewPanel';
 import { SessionFilesPopover } from './SessionFilesPopover';
-import { TasksPane } from './TasksPanel';
 import { Tooltip } from './ui/misc';
+
+const MetricsPane = lazyNamed(() => import('./MetricsPanel'), 'MetricsPane');
+const PreviewContent = lazyNamed(() => import('./PreviewPanel'), 'PreviewContent');
+const TasksPane = lazyNamed(() => import('./TasksPanel'), 'TasksPane');
 
 const MIN_WIDTH = 320;
 /** Cap the dock at most of the viewport so the chat never fully disappears. */
@@ -62,7 +64,7 @@ function PreviewPane({ className, style }: { className?: string; style?: React.C
         <div className="flex min-w-0 items-center gap-2" title={preview.name}>
           <FileTypeIcon path={preview.name} mime={preview.mime} className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate text-sm font-medium">{displayName(preview.name)}</span>
-          <span className="shrink-0 text-[11px] font-medium tracking-wide text-muted-foreground">{fileTypeLabel(preview.name, preview.mime)}</span>
+          <span className="shrink-0 text-2xs font-medium tracking-wide text-muted-foreground">{fileTypeLabel(preview.name, preview.mime)}</span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -100,7 +102,7 @@ function PreviewPane({ className, style }: { className?: string; style?: React.C
         </div>
       </div>
 
-      <PreviewContent preview={preview} />
+      <Suspense><PreviewContent preview={preview} /></Suspense>
     </section>
   );
 }
@@ -269,8 +271,8 @@ export function RightDock() {
 
   const panes: PaneDef[] = [];
   if (previewOpen && !fullscreen) panes.push({ key: 'preview', node: (c) => <PreviewPane className={c} /> });
-  if (tasksOpen) panes.push({ key: 'tasks', node: (c) => <TasksPane className={cn(paneChrome, c)} /> });
-  if (metricsOpen && sessionId) panes.push({ key: 'metrics', node: (c) => <MetricsPane className={cn(paneChrome, c)} /> });
+  if (tasksOpen) panes.push({ key: 'tasks', node: (c) => <Suspense><TasksPane className={cn(paneChrome, c)} /></Suspense> });
+  if (metricsOpen && sessionId) panes.push({ key: 'metrics', node: (c) => <Suspense><MetricsPane className={cn(paneChrome, c)} /></Suspense> });
   const weights = dragSizes ?? sizes;
 
   return (

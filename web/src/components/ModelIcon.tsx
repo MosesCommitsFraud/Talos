@@ -1,4 +1,4 @@
-import { BotIcon } from 'lucide-react';
+import { BotIcon } from '@/lib/icons';
 import type { CSSProperties } from 'react';
 import type { ModelIconInfo } from '@/api/types';
 import { cn } from '@/lib/utils';

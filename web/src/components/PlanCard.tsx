@@ -58,7 +58,7 @@ export function PlanCard({ msg, live }: { msg: UiMessage; live: boolean }) {
               <StatusDisc state={state === 'current' ? 'running' : state} count={i + 1} animate={live} />
               <span
                 className={cn(
-                  'min-w-0 flex-1 text-[13px] leading-snug font-medium break-words',
+                  'min-w-0 flex-1 text-sm leading-snug font-medium break-words',
                   state === 'done' && 'text-muted-foreground',
                   state === 'current' && 'text-strong',
                   state === 'ahead' && 'text-foreground/80',

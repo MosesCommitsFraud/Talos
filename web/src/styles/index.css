@@ -1,53 +1,7 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
 @custom-variant dark (&:is(.dark, .dark *));
-
-/* ── Semantic token bridge (MIDA-style) ──
-   Visual system adapted from MIDA (~/DEV/MIDA apps/web): semantic
-   surface/foreground pairs, alpha-based borders, radius scale derived from
-   one base radius. Primary/ring swapped to the Talos blue. */
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-bubble: var(--bubble);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-active: var(--sidebar-active);
-  --color-strong: var(--strong);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-info: var(--info);
-  --color-tool-pass: var(--tool-pass);
-  --color-tool-fail: var(--tool-fail);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* Hover and press states answer in 100ms rather than Tailwind's 150ms: a
-     colour change that trails the pointer is what makes a control feel slow. */
-  --default-transition-duration: 100ms;
-}
 
 /* PDF.js text overlay keeps preview text selectable without importing the
    browser viewer's own visual chrome. */
@@ -129,174 +83,6 @@
   pointer-events: auto;
 }
 
-:root {
-  color-scheme: light;
-  --radius: 0.625rem;
-  --background: var(--color-white);
-  --foreground: var(--color-neutral-800);
-  /* Shared raised-surface color: sidebar, composer, user bubble. Light mode
-   * can't go lighter than the white background, so the panel step is a
-   * subtle gray instead. */
-  --card: color-mix(in srgb, var(--color-white) 96.2%, var(--color-black));
-  --card-foreground: var(--color-neutral-800);
-  /* Sent-message bubble. Light mode steps it further down than --card so the
-   * user's own turns read as clearly grey blocks against the white page; dark
-   * mode has enough separation from --card already and just reuses it. */
-  --bubble: color-mix(in srgb, var(--color-white) 93.5%, var(--color-black));
-  /* The sidebar recedes behind the chat: a step *down* from the page, so the
-   * conversation is the lit surface and the navigation is the frame around it. */
-  --sidebar: color-mix(in srgb, var(--color-white) 95.5%, var(--color-black));
-  /* Because the panel sits below the page, its rows have to highlight *up*
-   * towards it — the generic --accent darkens, which on this surface reads as
-   * the row sinking rather than lighting up. Selected goes one step further
-   * than hover so an open chat still stands out from the one under the mouse. */
-  --sidebar-accent: color-mix(in srgb, var(--sidebar) 55%, var(--color-white));
-  /* Selected lands exactly on the page white, so an open chat reads as sitting
-   * on the same plane as the conversation it opened. */
-  --sidebar-active: var(--color-white);
-  /* Reading text — the message stream, the composer, the selected chat. One
-   * step darker than --foreground: chrome and labels stay at neutral-800, the
-   * words you actually read sit closer to black. */
-  --strong: var(--color-neutral-900);
-  --popover: var(--color-white);
-  --popover-foreground: var(--color-neutral-800);
-  /* Talos blue (#3d87cb) as oklch so hover shades derive cleanly */
-  --primary: oklch(0.6 0.118 251);
-  --primary-foreground: var(--color-white);
-  --secondary: --alpha(var(--color-black) / 4%);
-  --secondary-foreground: var(--color-neutral-800);
-  --muted: --alpha(var(--color-black) / 4%);
-  --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-black));
-  /* The band passing over a running chat's name. Muted text is too close to the
-   * near-black names here to read as movement, so it goes a good step lighter. */
-  --shimmer-wave: var(--color-neutral-400);
-  --accent: --alpha(var(--color-black) / 4%);
-  --accent-foreground: var(--color-neutral-800);
-  --destructive: var(--color-red-500);
-  /* Light mode reads red-700 as brown against white — red-600 keeps the same
-   * contrast but stays recognisably red for failure states. */
-  --destructive-foreground: var(--color-red-600);
-  --border: --alpha(var(--color-black) / 8%);
-  --input: --alpha(var(--color-black) / 10%);
-  --ring: oklch(0.6 0.118 251);
-  --info: var(--color-blue-500);
-  --success: var(--color-emerald-500);
-  --warning: var(--color-amber-500);
-
-  /* Tool-call outcome tint. Only the action verb of a tool label wears this, on
-   * a line that is otherwise --muted-foreground, so it is mixed well down
-   * towards that muted grey: enough hue to read as pass/fail at a glance,
-   * not enough to pull the eye away from the answer text. Deliberately quieter
-   * than --success / --destructive-foreground, which are for real alerts. */
-  --tool-pass: color-mix(in oklab, var(--success) 42%, var(--muted-foreground));
-  --tool-fail: color-mix(in oklab, var(--destructive-foreground) 66%, var(--muted-foreground));
-
-  /* Glass surfaces (t3code): elevated popups tint their own --popover and blur
-   * whatever sits behind them. */
-  --glass-blur: 12px;
-  --glass-opacity: 80%;
-  --glass-saturation: 1.14;
-
-  /* Context-meter ramp: one hue (Talos blue) fading to lighter tints, so the
-   * stacked bar reads as a single quantity split into parts rather than five
-   * unrelated categories. Ordered densest → lightest; the meter assigns them
-   * in category order. Light mode fades toward white. */
-  --ctx-1: var(--primary);
-  --ctx-2: color-mix(in oklab, var(--primary) 82%, var(--color-white));
-  --ctx-3: color-mix(in oklab, var(--primary) 66%, var(--color-white));
-  --ctx-4: color-mix(in oklab, var(--primary) 52%, var(--color-white));
-  --ctx-5: color-mix(in oklab, var(--primary) 40%, var(--color-white));
-  --ctx-6: color-mix(in oklab, var(--primary) 30%, var(--color-white));
-  --ctx-7: color-mix(in oklab, var(--primary) 22%, var(--color-white));
-  --ctx-8: color-mix(in oklab, var(--primary) 14%, var(--color-white));
-
-  /* Metrics panel series (MetricsPanel.tsx). One color per meaning, shared by
-   * every chart there: answer/writing, thinking, tool calls, prep, waiting
-   * for the first token. Checked as a set for colour-blind separation in
-   * light and dark (dataviz validate_palette). */
-  --viz-answer: #2a78d6;
-  --viz-thinking: #eb6834;
-  --viz-tools: #1baf7a;
-  --viz-prep: #eda100;
-  --viz-wait: #6250d6;
-  --viz-unsplit: color-mix(in srgb, var(--foreground) 22%, transparent);
-}
-
-.dark {
-  color-scheme: dark;
-  --viz-answer: #3987e5;
-  --viz-thinking: #d95926;
-  --viz-tools: #199e70;
-  --viz-prep: #c98500;
-  --viz-wait: #9085e9;
-  --background: color-mix(in srgb, var(--color-neutral-950) 93%, var(--color-white));
-  --foreground: var(--color-neutral-100);
-  /* Shared raised-surface color: sidebar, composer, user bubble. A clear
-   * step lighter than the page background so bordered surfaces read as
-   * distinct panels. */
-  --card: color-mix(in srgb, var(--background) 96%, var(--color-white));
-  --card-foreground: var(--color-neutral-100);
-  --bubble: var(--card);
-  /* Unlike the other panels the sidebar goes the other way — darker than the
-   * page — so the chat reads as the lit surface and the nav as its frame. */
-  --sidebar: color-mix(in srgb, var(--background) 88%, var(--color-black));
-  /* Same idea as light mode: highlights lift the row off the panel. */
-  --sidebar-accent: color-mix(in srgb, var(--sidebar) 93%, var(--color-white));
-  --sidebar-active: color-mix(in srgb, var(--sidebar) 87%, var(--color-white));
-  /* Dark mode already runs its text near-white; no second step needed. */
-  --strong: var(--foreground);
-  /* Kept in step with --card so menus never read darker than the panel
-   * they open from. */
-  --popover: color-mix(in srgb, var(--background) 95%, var(--color-white));
-  --popover-foreground: var(--color-neutral-100);
-  --primary: oklch(0.64 0.118 251);
-  --primary-foreground: var(--color-white);
-  --secondary: --alpha(var(--color-white) / 4%);
-  --secondary-foreground: var(--color-neutral-100);
-  --muted: --alpha(var(--color-white) / 4%);
-  --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-white));
-  --shimmer-wave: var(--muted-foreground);
-  --accent: --alpha(var(--color-white) / 4%);
-  --accent-foreground: var(--color-neutral-100);
-  --destructive: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
-  --destructive-foreground: var(--color-red-400);
-  --border: --alpha(var(--color-white) / 6%);
-  --input: --alpha(var(--color-white) / 8%);
-  --ring: oklch(0.64 0.118 251);
-  --info: var(--color-blue-500);
-  --success: var(--color-emerald-500);
-  --warning: var(--color-amber-500);
-  /* Dark mode carries a touch more of the hue: the same mix reads flatter
-   * against a dark background than it does on white. */
-  --tool-pass: color-mix(in oklab, var(--success) 48%, var(--muted-foreground));
-  --tool-fail: color-mix(in oklab, var(--destructive-foreground) 52%, var(--muted-foreground));
-  --glass-blur: 16px;
-  --glass-saturation: 1.08;
-
-  /* Dark mode fades the same hue toward white too — lighter tints stay legible
-   * against the dark track, where fading toward the background would make the
-   * tail segments vanish. Held at a higher floor than light mode for contrast. */
-  --ctx-1: var(--primary);
-  --ctx-2: color-mix(in oklab, var(--primary) 84%, var(--color-white));
-  --ctx-3: color-mix(in oklab, var(--primary) 70%, var(--color-white));
-  --ctx-4: color-mix(in oklab, var(--primary) 58%, var(--color-white));
-  --ctx-5: color-mix(in oklab, var(--primary) 48%, var(--color-white));
-  --ctx-6: color-mix(in oklab, var(--primary) 40%, var(--color-white));
-  --ctx-7: color-mix(in oklab, var(--primary) 32%, var(--color-white));
-  --ctx-8: color-mix(in oklab, var(--primary) 26%, var(--color-white));
-}
-
-/* Self-hosted DM Sans (variable, 300–800) + Fira Code for code */
-@font-face {
-  font-family: "DM Sans";
-  font-style: normal;
-  font-weight: 300 800;
-  font-display: swap;
-  src: url("/fonts/DMSans-Variable.woff2") format("woff2");
-}
-@font-face { font-family: "Fira Code"; font-weight: 400; font-style: normal; font-display: swap; src: url("/static/fonts/FiraCode-Regular.woff2") format("woff2"); }
-@font-face { font-family: "Fira Code"; font-weight: 600; font-style: normal; font-display: swap; src: url("/static/fonts/FiraCode-SemiBold.woff2") format("woff2"); }
-
 @layer base {
   * {
     border-color: var(--border);
@@ -340,31 +126,21 @@
   user-select: none;
 }
 
-/* Custom scrollbars — wider and higher-contrast than the OS overlay bars
-   (which auto-hide and are near-invisible on some browsers). The thumb is a
-   rounded pill with a transparent border + padding-box clip so it reads as a
-   ~7px bar floating inside a 11px track, and stays visible (not only while
-   actively scrolling). Colours are foreground-mixed so they adapt to the
-   active theme without separate dark-mode rules. */
-::-webkit-scrollbar { width: 11px; height: 11px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--foreground) 28%, transparent);
-  border-radius: 9999px;
-  border: 3px solid transparent;
-  background-clip: padding-box;
+/* A thin pill that only shows while the pointer is over what scrolls. */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: transparent content-box;
+  }
+  :hover::-webkit-scrollbar-thumb { background-color: var(--border-strong); }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--foreground) 35%, transparent); }
 }
-::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--foreground) 45%, transparent);
-  background-clip: padding-box;
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 }
-::-webkit-scrollbar-thumb:active {
-  background: color-mix(in srgb, var(--foreground) 55%, transparent);
-  background-clip: padding-box;
-}
-::-webkit-scrollbar-corner { background: transparent; }
-/* Firefox: no ::-webkit support, so style via the standard properties. */
-* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 32%, transparent) transparent; }
 
 @layer base {
   :where(:focus-visible) {
@@ -373,125 +149,77 @@
   }
 }
 
-/* ── Elevated glass surface (t3code) ──
-   The single chrome shared by every dropdown, context menu and flyout: a
-   translucent, blurred tint of --popover with an alpha border and a deep,
-   tight shadow. Nesting the opacity mix inside an 18% popover tint keeps
-   high-contrast page content from blooming through the menu. */
 @layer components {
-  .dropdown-glass {
-    background: color-mix(
-      in srgb,
-      var(--popover) 18%,
-      color-mix(in srgb, var(--popover) var(--glass-opacity), transparent)
-    );
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
-    box-shadow: 0 16px 40px -18px rgb(0 0 0 / 55%);
+  /* The one surface of menus, lists and flyouts: opaque, a hairline ring. */
+  .surface-menu {
+    background: var(--popover);
+    color: var(--foreground);
+    border-radius: var(--radius-md);
+    box-shadow: var(--elevation-floating);
   }
-
-  .dark .dropdown-glass {
-    border-color: color-mix(in srgb, var(--color-white) 8%, transparent);
-    box-shadow: 0 18px 44px -18px rgb(0 0 0 / 80%);
+  /* A title too long for its row fades out instead of ending in dots. */
+  .fade-end {
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to left, transparent, black 16px);
   }
-
-  /* Overlay surfaces (command palette, dialogs): a broader, less dense tint
-     than a menu, since they cover more of the page and sit over a dimmed
-     backdrop rather than directly on content. */
-  .dialog-glass {
-    background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-    border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
-    box-shadow: 0 24px 64px -24px rgb(0 0 0 / 65%);
-  }
-
-  .dark .dialog-glass {
-    border-color: color-mix(in srgb, var(--color-white) 8%, transparent);
-    box-shadow:
-      inset 0 1px rgb(255 255 255 / 4%),
-      0 24px 72px -20px rgb(0 0 0 / 90%);
-  }
-
-  .dialog-backdrop {
-    background: color-mix(in srgb, var(--background) 60%, transparent);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-  }
-
-  .dark .dialog-backdrop {
-    background: color-mix(in srgb, var(--background) 64%, transparent);
-  }
-
-  /* Browsers without backdrop-filter get the opaque surface instead of a
-     washed-out translucent one. */
-  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    .dropdown-glass {
-      background: var(--popover);
-    }
-    .dialog-glass {
-      background: var(--background);
-    }
-  }
+  :dir(rtl) .fade-end { mask-image: linear-gradient(to right, transparent, black 16px); }
 }
 
-/* ── Sidebar "Working" shimmer ──
-   A light sweep travelling across the label text while a turn streams. The
-   gradient is clipped to the glyphs (transparent fill) so only the text shimmers,
-   not a box. Falls back to a steady accent tint if reduced-motion is requested. */
-.shimmer-text {
-  color: var(--primary);
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--primary) 55%, transparent) 35%,
-    var(--primary) 50%,
-    color-mix(in srgb, var(--primary) 55%, transparent) 65%
-  );
-  background-size: 200% 100%;
+/* ── Popups ──
+   They open in 120 ms from a hair smaller and are gone at once when closed:
+   what was dismissed should not linger. */
+.popup-in[data-state="open"], .popup-in[data-state$="-open"] { animation: popup-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes popup-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.tooltip-in[data-state$="open"] { animation: popup-in 120ms ease-out; }
+.dialog-in[data-state="open"] { animation: dialog-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dialog-in[data-state="closed"] { animation: dialog-out 150ms ease-in forwards; }
+@keyframes dialog-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+/* Closing needs keyframes of its own: Radix keeps a closing dialog mounted only
+   while an animation with a new name is running. */
+@keyframes dialog-out {
+  to { opacity: 0; scale: 0.96; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+.scrim-in[data-state="open"] { animation: fade-in 200ms ease-out; }
+.scrim-in[data-state="closed"] { animation: fade-out 150ms ease-in forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .popup-in, .dialog-in, .scrim-in { animation-duration: 1ms !important; }
+}
+
+/* ── Text that is being worked on ──
+   A wide soft band travels over the words at a steady pace. The band has a
+   fixed width, so a long line does not get a wider one. */
+.shimmer-text,
+.shimmer-text-muted {
+  background: linear-gradient(90deg, var(--muted-foreground) calc(50% - 70px), var(--shimmer-peak) 50%, var(--muted-foreground) calc(50% + 70px));
+  background-size: 320px 100%;
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: shimmer-sweep 1.6s linear infinite;
+  animation: shimmer-sweep 2.2s linear infinite;
 }
 @keyframes shimmer-sweep {
-  to { background-position: -200% 0; }
-}
-/* A grey band over the text's own color, for a running chat's name in the sidebar:
-   the name keeps its color and only the passing wave says something is going on. */
-.shimmer-text-muted {
-  background: linear-gradient(
-    100deg,
-    currentColor 40%,
-    var(--shimmer-wave) 50%,
-    currentColor 60%
-  );
-  /* A fixed tile, not a share of the text: a share would make the grey band wider
-     than the row on a long title, and the whole name would just look grey. */
-  background-size: 300px 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: shimmer-sweep-fixed 1.8s linear infinite;
-}
-@keyframes shimmer-sweep-fixed {
-  to { background-position: 300px 0; }
+  from { background-position: 0 0; }
+  to { background-position: 320px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shimmer-text,
-  .shimmer-text-muted { animation: none; }
+  .shimmer-text, .shimmer-text-muted { animation: none; }
 }
 
-/* ── Toast ──
-   The bottom-left confirmation pill. It rises from below the corner it lives
-   in, so the motion reads as the toast arriving rather than as the layout
-   shifting. */
-.animate-toast-in {
-  animation: toast-in 180ms ease-out;
-}
+/* ── Toast ── */
+.animate-toast-in { animation: toast-in 280ms cubic-bezier(0.2, 0, 0, 1), fade-in 160ms ease-out; }
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(12px); }
+  to { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-toast-in { animation: none; }
@@ -635,15 +363,13 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition:
-    grid-template-rows 220ms cubic-bezier(0.2, 0, 0, 1),
-    opacity 160ms ease;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms ease;
 }
 .collapse-grid > * {
   min-height: 0;
   overflow: hidden;
   visibility: hidden;
-  transition: visibility 0s linear 220ms;
+  transition: visibility 0s linear 200ms;
 }
 .collapse-grid.is-open {
   grid-template-rows: 1fr;
@@ -784,16 +510,11 @@
 .chat-markdown th, .chat-markdown td { border: 1px solid var(--border); padding: 0.35rem 0.45rem; text-align: left; }
 
 
-/* highlight.js — one set per scheme */
-.hljs-keyword, .hljs-selector-tag { color: #a626a4; }
-.hljs-string, .hljs-attr { color: #986801; }
-.hljs-comment, .hljs-quote { color: #a0a1a7; font-style: italic; }
-.hljs-title, .hljs-title.function_ { color: #4078f2; }
-.hljs-number, .hljs-literal { color: #b76b01; }
-.hljs-built_in, .hljs-type { color: #0184bc; }
-.dark .hljs-keyword, .dark .hljs-selector-tag { color: #c678dd; }
-.dark .hljs-string, .dark .hljs-attr { color: #e5c07b; }
-.dark .hljs-comment, .dark .hljs-quote { color: #828997; }
-.dark .hljs-title, .dark .hljs-title.function_ { color: #61afef; }
-.dark .hljs-number, .dark .hljs-literal { color: #d19a66; }
-.dark .hljs-built_in, .dark .hljs-type { color: #56b6c2; }
+/* highlight.js: quiet by default, colour only where it tells things apart. */
+.hljs-comment, .hljs-quote, .hljs-keyword, .hljs-selector-tag { color: var(--muted-foreground); }
+.hljs-string { color: var(--syntax-string); }
+.hljs-attr, .hljs-attribute, .hljs-property { color: var(--syntax-property); }
+.hljs-title, .hljs-title.function_ { color: var(--foreground); }
+.hljs-number, .hljs-literal { color: var(--syntax-number); }
+.hljs-built_in { color: var(--syntax-constant); }
+.hljs-type, .hljs-title.class_ { color: var(--syntax-type); }

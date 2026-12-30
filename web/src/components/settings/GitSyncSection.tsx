@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightIcon, ChevronRightIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react';
+import { ArrowRightIcon, ChevronRightIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from '@/lib/icons';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,7 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Row, Section } from '../SettingsDialog';
-import { Input, Switch } from '../ui/misc';
+import { Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 
 const newRepo = (isDefault: boolean): GitRepoConfig => ({
@@ -65,9 +65,9 @@ function RepoStatus({ repo, live, dirty }: { repo: GitRepoConfig; live?: GitSync
       label={(
         <>
           <div>{t('settings.mcp.git.lastRun')}</div>
-          <div className={cn('text-[13px] leading-snug text-muted-foreground', failed && 'text-destructive')}>{hint}</div>
+          <div className={cn('text-sm leading-snug text-muted-foreground', failed && 'text-destructive')}>{hint}</div>
           {skills && (
-            <div className={cn('text-[13px] leading-snug text-muted-foreground', !skills.ok && 'text-destructive')}>
+            <div className={cn('text-sm leading-snug text-muted-foreground', !skills.ok && 'text-destructive')}>
               {t('settings.mcp.git.skillsRun', {
                 date: new Date(skills.finished_at * 1000).toLocaleString(),
                 message: skills.message,
@@ -75,7 +75,7 @@ function RepoStatus({ repo, live, dirty }: { repo: GitRepoConfig; live?: GitSync
             </div>
           )}
           {repo.id && (
-            <div className="text-[13px] leading-snug text-muted-foreground">
+            <div className="text-sm leading-snug text-muted-foreground">
               {t('settings.mcp.git.repoId')} <code className="font-mono">{repo.id}</code>
             </div>
           )}
@@ -186,7 +186,7 @@ function FolderMappings({
       label={(
         <>
           <div>{t('settings.mcp.git.folders')}</div>
-          <div className={cn('text-[13px] leading-snug text-muted-foreground', probe.state === 'failed' && 'text-destructive')}>
+          <div className={cn('text-sm leading-snug text-muted-foreground', probe.state === 'failed' && 'text-destructive')}>
             {status}
           </div>
         </>
@@ -211,7 +211,7 @@ function FolderMappings({
               ) : (
                 <Input
                   aria-label={t('settings.mcp.git.folder')}
-                  className="w-44 font-mono text-[13px]"
+                  className="w-44 font-mono text-sm"
                   placeholder={t('settings.mcp.git.wholeRepo')}
                   value={mapping.folder}
                   onChange={(e) => setMapping({ folder: e.target.value })}
@@ -361,7 +361,7 @@ export function GitSyncSection({
           </Button>
         )}
       >
-        <p className="pb-2 text-[13px] leading-snug text-muted-foreground">{t('settings.mcp.git.hint')}</p>
+        <p className="pb-2 text-sm leading-snug text-muted-foreground">{t('settings.mcp.git.hint')}</p>
         {children}
         {repos.length === 0 && <Row label={t('settings.mcp.git.empty')} />}
       </Section>
@@ -378,7 +378,7 @@ export function GitSyncSection({
         >
           <Row label={t('settings.mcp.git.url')} hint={t('settings.mcp.git.urlHint')}>
             <Input
-              className="w-96 max-w-full font-mono text-[13px]"
+              className="w-96 max-w-full font-mono text-sm"
               placeholder="https://devops.example.com/Team/_git/repo"
               value={repo.url}
               onChange={(e) => patch(index, { url: e.target.value })}
@@ -387,7 +387,7 @@ export function GitSyncSection({
           </Row>
           <Row label={t('settings.mcp.git.branch')} hint={t('settings.mcp.git.branchHint')}>
             <Input
-              className="w-56 font-mono text-[13px]"
+              className="w-56 font-mono text-sm"
               value={repo.branch}
               onChange={(e) => patch(index, { branch: e.target.value })}
               onBlur={() => probes[index]?.run(repo)}
@@ -404,7 +404,7 @@ export function GitSyncSection({
             />
           </Row>
           <Row label={t('settings.mcp.git.default')} hint={t('settings.mcp.git.defaultHint')}>
-            <Switch checked={repo.default} onCheckedChange={(on) => { if (on) makeDefault(index); }} />
+            <OnOff checked={repo.default} onCheckedChange={(on) => { if (on) makeDefault(index); }} />
           </Row>
           <FolderMappings
             repo={repo}
@@ -427,7 +427,7 @@ export function GitSyncSection({
           <Row label={t('settings.mcp.git.exclude')} hint={t('settings.mcp.git.excludeHint')}>
             {/* Not trimmed while typing, or a comma would vanish as soon as it is typed. */}
             <Input
-              className="w-56 font-mono text-[13px]"
+              className="w-56 font-mono text-sm"
               value={repo.exclude.join(',')}
               onChange={(e) => patch(index, { exclude: e.target.value.split(',') })}
             />

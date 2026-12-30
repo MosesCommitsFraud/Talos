@@ -1,4 +1,4 @@
-import { ChevronRightIcon, FileIcon, FolderArchiveIcon, PaperclipIcon, XIcon } from 'lucide-react';
+import { ChevronRightIcon, FileIcon, FolderArchiveIcon, PaperclipIcon, XIcon } from '@/lib/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadArtifactsZip, uploadDownloadUrl } from '@/api/client';
@@ -105,7 +105,7 @@ export function SessionFilesPopover({ sessionId }: { sessionId: string }) {
         <div
           role="dialog"
           aria-label={t('outputs.title')}
-          className="dropdown-glass absolute right-0 top-full z-50 mt-2 max-h-[min(75vh,640px)] w-[360px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl p-4 shadow-lg"
+          className="surface-menu absolute right-0 top-full z-50 mt-2 max-h-[min(75vh,640px)] w-[360px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl p-4 shadow-lg"
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-semibold">{t('outputs.title')}</span>
@@ -134,7 +134,7 @@ export function SessionFilesPopover({ sessionId }: { sessionId: string }) {
                   <div className="h-40 overflow-hidden rounded-lg border bg-muted group-hover/poster:border-foreground/25">
                     <FilePoster sessionId={sessionId} file={f} />
                   </div>
-                  <div className="mt-2 truncate text-[15px] font-medium text-foreground">{displayName(f.name)}</div>
+                  <div className="mt-2 truncate text-lg font-medium text-foreground">{displayName(f.name)}</div>
                   <div className="truncate text-xs text-muted-foreground">{kindLabel(f)} · {fileTypeLabel(f.name, f.mime)}</div>
                 </button>
               ))}

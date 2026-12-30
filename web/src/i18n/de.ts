@@ -3,6 +3,9 @@ import type en from './en';
 /** German UI strings. Must mirror the shape of en.ts. */
 const de: typeof en = {
   common: {
+    on: 'An',
+    off: 'Aus',
+    ok: 'OK',
     loading: 'Wird geladen…',
     save: 'Speichern',
     saving: 'Wird gespeichert…',

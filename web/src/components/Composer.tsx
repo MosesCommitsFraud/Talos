@@ -9,7 +9,7 @@ import {
   PlayIcon,
   XIcon,
   ScanSearchIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +49,7 @@ const CONTROL_GAP = 8;
 
 /** Typography shared by the input and its measuring twin — they have to wrap
  *  identically or the animated height lands on the wrong line count. */
-const INPUT_TEXT = 'text-[15px] leading-[1.25rem]';
+const INPUT_TEXT = 'text-lg leading-[1.25rem]';
 
 type SlashCommand = {
   name: string;
@@ -600,7 +600,7 @@ export function Composer() {
         )}
       >
         {slashItems.length > 0 && (
-          <div ref={slashMenu} className="dropdown-glass absolute inset-x-0 bottom-full z-40 mb-1.5 max-h-64 overflow-y-auto rounded-lg p-1 text-popover-foreground">
+          <div ref={slashMenu} className="surface-menu absolute inset-x-0 bottom-full z-40 mb-1.5 max-h-64 overflow-y-auto rounded-lg p-1 text-popover-foreground">
             {slashItems.map((command, index) => (
               <button
                 key={command.name}
@@ -622,7 +622,7 @@ export function Composer() {
                 )}
               >
                 <span className="w-20 shrink-0 font-mono text-xs font-medium text-primary">/{command.name}</span>
-                <span className="min-w-0 truncate text-[11px] leading-none text-muted-foreground">{command.description}</span>
+                <span className="min-w-0 truncate text-2xs leading-none text-muted-foreground">{command.description}</span>
               </button>
             ))}
           </div>
@@ -829,7 +829,7 @@ export function Composer() {
         </div>
       </div>
       {dictation.error && !dictating && (
-        <p className="mt-1 text-center text-[11px] leading-tight text-red-500">
+        <p className="mt-1 text-center text-2xs leading-tight text-red-500">
           {dictation.error === 'mic-denied'
             ? t('composer.micDenied')
             : dictation.error === 'insecure-context'

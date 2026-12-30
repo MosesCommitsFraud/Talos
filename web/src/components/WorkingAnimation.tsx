@@ -1,21 +1,26 @@
 import { useEffect, useRef } from 'react';
-import lottie, { type AnimationItem } from 'lottie-web/build/player/lottie_light';
+import type { AnimationItem } from 'lottie-web/build/player/lottie_light';
 import { brand } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 import { TalosLogo } from './TalosLogo';
 import animationUrl from '@/assets/working-animation.json?url';
 
-/** The Lottie JSON is ~750 KB, so it is emitted as its own asset and fetched on
+/** The Lottie JSON is ~750 KB and its player 300 KB, so both are emitted as assets of their own and fetched on
  *  first use instead of riding along in the main bundle. One in-flight promise
  *  is shared by every mount: the indicator appears and disappears constantly
  *  during a turn, and each remount would otherwise re-request the file. */
-let dataPromise: Promise<unknown> | null = null;
-function loadAnimationData(): Promise<unknown> {
-  dataPromise ??= fetch(animationUrl).then((r) => {
-    if (!r.ok) throw new Error(`animation ${r.status}`);
-    return r.json();
-  });
-  return dataPromise;
+const load = () =>
+  Promise.all([
+    import('lottie-web/build/player/lottie_light'),
+    fetch(animationUrl).then((r) => {
+      if (!r.ok) throw new Error(`animation ${r.status}`);
+      return r.json() as Promise<unknown>;
+    }),
+  ]);
+let loading: ReturnType<typeof load> | null = null;
+function loadAnimation() {
+  loading ??= load();
+  return loading;
 }
 
 /** The looping Talos mark shown while the agent is working — the moving half of
@@ -60,8 +65,8 @@ function LottieWorkingAnimation({ className, playing = true, onFinished }: Worki
 
   useEffect(() => {
     let cancelled = false;
-    loadAnimationData()
-      .then((animationData) => {
+    loadAnimation()
+      .then(([{ default: lottie }, animationData]) => {
         if (cancelled || !host.current) return;
         const player = lottie.loadAnimation({
           container: host.current,

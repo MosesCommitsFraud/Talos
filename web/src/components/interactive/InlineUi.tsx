@@ -16,7 +16,7 @@ import {
   SparklesIcon,
   TableIcon,
   UserIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { builtinView } from '@/lib/builtinViews';
 import { toast } from '@/components/ui/toast';
@@ -455,7 +455,7 @@ export function SourceBar({ sources, map, inCard = false }: { sources: UiSource[
   const tiles = map && env?.maps.enabled ? env.maps : null;
   if (!sources.length && !tiles) return null;
   return (
-    <div className={`flex min-w-0 items-center gap-x-3 overflow-hidden text-[11px] leading-5 text-muted-foreground ${inCard ? 'border-t-[0.5px] border-foreground/15 px-4 py-1.5' : 'mt-2'}`}>
+    <div className={`flex min-w-0 items-center gap-x-3 overflow-hidden text-2xs leading-5 text-muted-foreground ${inCard ? 'border-t-[0.5px] border-foreground/15 px-4 py-1.5' : 'mt-2'}`}>
       {sources.length > 0 && <span className="shrink-0 font-medium">{t('interactive.sources')}</span>}
       {sources.map((s, i) => {
         const Icon = SOURCE_ICONS[s.kind] ?? SparklesIcon;
@@ -522,7 +522,7 @@ const CHIPS_FOLDED = 4;
 export function DataSourceChips({ sources }: { sources: UiSource[] }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
-  const chip = 'inline-flex h-6 max-w-[16rem] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 text-[11px] text-muted-foreground';
+  const chip = 'inline-flex h-6 max-w-[16rem] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 text-2xs text-muted-foreground';
   const folded = !all && sources.length > CHIPS_FOLDED + 1;
   const shown = folded ? sources.slice(0, CHIPS_FOLDED) : sources;
   return (
@@ -651,10 +651,10 @@ export function InlineUi({ data, onReady, fold }: WidgetProps & { onReady?: () =
             {!open && fold.meta && <span className="shrink-0 tabular-nums">{fold.meta}</span>}
           </button>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">{ui.title}</span>
+          <span className="min-w-0 flex-1 truncate text-lg font-medium text-foreground">{ui.title}</span>
         )}
         {errors.length > 0 && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-warning" title={errors.map((e) => `${e.phase}: ${e.message}`).join('\n')}>
+          <span className="inline-flex items-center gap-1 text-2xs text-warning" title={errors.map((e) => `${e.phase}: ${e.message}`).join('\n')}>
             <AlertTriangleIcon className="size-3.5" />{t('interactive.errors', { count: errors.length })}
           </span>
         )}
@@ -684,7 +684,7 @@ export function InlineUi({ data, onReady, fold }: WidgetProps & { onReady?: () =
         </div>
       </Collapse>
       {errors.length > 0 && !source && (
-        <details className="py-1 text-[11px] text-muted-foreground">
+        <details className="py-1 text-2xs text-muted-foreground">
           <summary className="cursor-pointer select-none">{t('interactive.errorDetails')}</summary>
           <ul className="mt-1 space-y-0.5 font-mono">
             {errors.map((e, i) => <li key={i}><span className="text-warning">{e.phase}</span> — {e.message}</li>)}

@@ -1,4 +1,4 @@
-import { Download, File, Folder, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { DownloadIcon, FileIcon, FolderIcon, PencilIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from '@/lib/icons';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -178,7 +178,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
               ))}
             </nav>
             <button className={icon} disabled={busy} title={t('admin.device.refresh')} onClick={() => load(path)}>
-              <RefreshCw size={16} className={busy ? 'animate-spin' : ''} />
+              <RefreshCwIcon size={16} className={busy ? 'animate-spin' : ''} />
             </button>
             <input ref={upload} hidden type="file" onChange={event => {
               const file = event.target.files?.[0];
@@ -187,7 +187,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
                 { method: 'PUT', body: file, headers: { 'Content-Type': 'application/octet-stream' } }));
             }} />
             <button disabled={busy || !listing} className={button} onClick={() => upload.current?.click()}>
-              <Upload size={16} />{t('admin.device.upload')}
+              <UploadIcon size={16} />{t('admin.device.upload')}
             </button>
           </div>
           {listing?.total && listing.free !== null ? <div className="space-y-1 text-xs text-muted-foreground">
@@ -210,7 +210,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
               const target = child(e.name);
               const query = '?path=' + encodeURIComponent(target);
               return <div key={e.name} className="flex items-center gap-2 px-3 py-2">
-                {e.kind === 'dir' ? <Folder size={17} className="shrink-0 text-primary" /> : <File size={17} className="shrink-0" />}
+                {e.kind === 'dir' ? <FolderIcon size={17} className="shrink-0 text-primary" /> : <FileIcon size={17} className="shrink-0" />}
                 <div className="min-w-0 flex-1 break-all">
                   {e.kind === 'dir' ? <button className="text-left hover:underline" disabled={busy}
                     onClick={() => load(target)}>{e.name}</button> : <bdi>{e.name}</bdi>}
@@ -225,19 +225,19 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
                       try { setEditor({ ...await api('/text' + query), path: target }); }
                       catch (e) { setError(e === 415 ? 'textOnly' : 'failed'); }
                       finally { setBusy(false); }
-                    }}><Pencil size={16} /></button>}
+                    }}><PencilIcon size={16} /></button>}
                   {token ? <form method="post" action={base + '/download' + query}>
                     <input type="hidden" name="session" value={token} />
-                    <button className={icon} title={t('admin.device.download')}><Download size={16} /></button>
+                    <button className={icon} title={t('admin.device.download')}><DownloadIcon size={16} /></button>
                   </form> : <a className={icon} title={t('admin.device.download')} href={base + '/download' + query} download>
-                    <Download size={16} />
+                    <DownloadIcon size={16} />
                   </a>}
                 </>}
                 {e.kind !== 'other' && <button className={icon + ' hover:text-destructive'} disabled={busy}
                   title={t('admin.device.remove')} onClick={() => {
                     if (window.confirm(t('admin.device.confirm', { path: target })))
                       void load(path, () => api('/files' + query, { method: 'DELETE' }));
-                  }}><Trash2 size={16} /></button>}
+                  }}><Trash2Icon size={16} /></button>}
               </div>;
             })}
           </div>

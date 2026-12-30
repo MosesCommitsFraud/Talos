@@ -1,4 +1,4 @@
-import { Maximize2Icon, Minimize2Icon, SplitIcon, ZoomOutIcon } from 'lucide-react';
+import { Maximize2Icon, Minimize2Icon, SplitIcon, ZoomOutIcon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -70,7 +70,7 @@ function MetricChart({
   return (
     <section className={cn('min-w-0', big && 'md:col-span-2')}>
       <div className="mb-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className="mr-auto text-[13px] font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
+        <h2 className="mr-auto text-sm font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
         {!focus && def.metrics.length > 1 && (
           <Select
             size="sm"
@@ -110,7 +110,7 @@ function MetricChart({
         onReset={onReset}
       />
       {focus && (
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 flex items-center gap-1 text-2xs text-muted-foreground">
           <SplitIcon className="size-3" />
           {t('monitoring.board.breakdownHint', { name: focus.name })}
         </p>
@@ -188,7 +188,7 @@ export function ChartBoard({
               {t('monitoring.board.resetZoom')}
             </Button>
           ) : (
-            <span className="text-[11px] text-muted-foreground">{t('monitoring.board.zoomHint')}</span>
+            <span className="text-2xs text-muted-foreground">{t('monitoring.board.zoomHint')}</span>
           )}
         </div>
       </div>

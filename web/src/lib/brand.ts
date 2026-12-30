@@ -11,10 +11,13 @@ export interface Brand {
   /** UI language before a reader picks one (brand.json "language"); null =
    *  the browser's language. */
   language: 'de' | 'en' | null;
+  /** The one hue of the interface (brand.json "accent"), or null for the
+   *  built-in blue. */
+  accent: string | null;
 }
 
 function readBrand(): Brand {
-  const fallback: Brand = { name: 'Talos', logoSmall: null, logoLarge: null, language: null };
+  const fallback: Brand = { name: 'Talos', logoSmall: null, logoLarge: null, language: null, accent: null };
   try {
     const raw = document.querySelector('meta[name="talos-brand"]')?.getAttribute('content');
     return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
@@ -24,3 +27,7 @@ function readBrand(): Brand {
 }
 
 export const brand: Brand = readBrand();
+
+if (brand.accent && CSS.supports('color', brand.accent)) {
+  document.documentElement.style.setProperty('--brand-accent', brand.accent);
+}

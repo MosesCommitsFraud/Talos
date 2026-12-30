@@ -17,7 +17,7 @@ import {
   TicketIcon,
   UsersIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchSessions, searchMessages } from '@/api/client';
@@ -232,7 +232,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
                 }}
                 placeholder={t('palette.searchPlaceholder')}
                 aria-label={t('palette.searchTitle')}
-                className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-strong outline-none placeholder:text-muted-foreground/70"
+                className="h-full min-w-0 flex-1 bg-transparent text-lg text-strong outline-none placeholder:text-muted-foreground/70"
               />
               {query ? (
                 <button
@@ -264,7 +264,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
                 const base = flat.findIndex((e) => e.id === group.items[0]?.id);
                 return (
                   <div key={group.key}>
-                    <div className="px-2 pt-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{group.label}</div>
+                    <div className="px-2 pt-3 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{group.label}</div>
                     {group.items.map((entry, i) => {
                       const index = base + i;
                       const active = index === clampedSelected;

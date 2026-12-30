@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRightIcon } from 'lucide-react';
+import { ChevronRightIcon } from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchUsageOverview, fetchUsers, type AppUser, type UsageOverview, type UsageUserRow } from '@/api/client';
@@ -47,7 +47,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
       onClick={onOpen}
       className={cn(
         COLS,
-        '-mx-4 w-[calc(100%+2rem)] border-t border-border/60 px-4 py-2.5 text-left text-[13px] transition-colors first:border-t-0 hover:bg-foreground/[0.03]',
+        '-mx-4 w-[calc(100%+2rem)] border-t border-border/60 px-4 py-2.5 text-left text-sm transition-colors first:border-t-0 hover:bg-foreground/[0.03]',
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
@@ -58,7 +58,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
             {row.is_admin && <Badge tone="primary">{t('settings.users.admin')}</Badge>}
             {row.orphaned && <Badge>{t('users.orphaned')}</Badge>}
           </span>
-          <span className="block truncate text-[11px] text-muted-foreground">
+          <span className="block truncate text-2xs text-muted-foreground">
             {row.display_name && <span className="@xl/settings:inline hidden">{row.username}</span>}
             <span className="@xl/settings:hidden">
               {idle ? t('users.list.idle') : `${t('users.list.turns', { count: row.turns })} · ${last}`}
@@ -273,14 +273,14 @@ export function UsersWorkspace() {
         <Overview overview={overview} days={range.days} onOpen={setSelected} />
       ) : isError ? (
         <Section title={t('users.section.activity')} padded>
-          <p className="text-[13px] text-destructive-foreground">{t('users.overviewFailed')}</p>
+          <p className="text-sm text-destructive-foreground">{t('users.overviewFailed')}</p>
           <p className="mt-1 text-xs break-words text-muted-foreground">{(error as Error)?.message}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
             {t('users.retry')}
           </Button>
         </Section>
       ) : (
-        <p className="text-[13px] text-muted-foreground">{t('common.loading')}</p>
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
       )}
       {manageDialog}
     </AdminPage>

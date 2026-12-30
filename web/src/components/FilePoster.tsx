@@ -55,13 +55,13 @@ function TextFace({ sessionId, file }: { sessionId: string; file: SessionFile })
   if (data === undefined) return <div className="size-full animate-pulse bg-muted" />;
   let body: React.ReactNode;
   if (kind === 'markdown') {
-    body = <div className="text-[15px] leading-relaxed text-strong"><Markdown text={data} /></div>;
+    body = <div className="text-lg leading-relaxed text-strong"><Markdown text={data} /></div>;
   } else if (kind === 'csv') {
     const sep = fileExt(file.name) === 'tsv' ? '\t' : ',';
     const rows = data.split('\n').slice(0, 14).map((line) => line.split(sep).slice(0, 6));
     body = <MiniGrid rows={rows} />;
   } else {
-    body = <pre className="whitespace-pre-wrap break-all font-mono text-[13px] leading-snug text-foreground/85">{data}</pre>;
+    body = <pre className="whitespace-pre-wrap break-all font-mono text-sm leading-snug text-foreground/85">{data}</pre>;
   }
   return (
     <div className="size-full overflow-hidden bg-card">
@@ -73,7 +73,7 @@ function TextFace({ sessionId, file }: { sessionId: string; file: SessionFile })
 
 function MiniGrid({ rows }: { rows: string[][] }) {
   return (
-    <table className="w-full border-collapse text-[14px] text-foreground/85">
+    <table className="w-full border-collapse text-base text-foreground/85">
       <tbody>
         {rows.map((row, r) => (
           <tr key={r} className={r === 0 ? 'bg-muted font-medium' : ''}>

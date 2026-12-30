@@ -9,7 +9,7 @@ import {
   SearchIcon,
   Trash2Icon,
   UploadCloudIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -351,7 +351,7 @@ export function RagContent({ baseId }: { baseId: string }) {
                     </button>
                     {d.content_sha256 && (
                       <code
-                        className="hidden shrink-0 font-mono text-[11px] text-muted-foreground/80 md:inline"
+                        className="hidden shrink-0 font-mono text-2xs text-muted-foreground/80 md:inline"
                         title={`SHA-256 ${d.content_sha256}`}
                       >
                         {d.content_sha256.slice(0, 8)}
@@ -439,7 +439,7 @@ export function RagContent({ baseId }: { baseId: string }) {
 
 function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
   return (
-    <span title={title} className={cn('shrink-0 rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground', className)}>
+    <span title={title} className={cn('shrink-0 rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground', className)}>
       {children}
     </span>
   );
@@ -450,7 +450,7 @@ function Notice({ children, action, title }: { children: React.ReactNode; action
   return (
     <div
       title={title}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-[13px] text-amber-700 dark:text-amber-400"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400"
     >
       <AlertTriangleIcon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 basis-56">{children}</span>

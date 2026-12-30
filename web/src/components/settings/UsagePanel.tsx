@@ -56,7 +56,7 @@ export function UsagePanel() {
     return (
       <Page>
         <Section title={t('settings.usage.title')} padded>
-          <p className="text-[13px] text-destructive-foreground">{t('settings.usage.loadFailed')}</p>
+          <p className="text-sm text-destructive-foreground">{t('settings.usage.loadFailed')}</p>
           <p className="mt-1 text-xs break-words text-muted-foreground">{(error as Error)?.message}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
             {t('users.retry')}
@@ -78,7 +78,7 @@ export function UsagePanel() {
         <Section title={t('settings.usage.messagesToday')} hint={t('settings.usage.resetsMidnight')} padded>
           <div className="flex items-center gap-3">
             <Meter pct={limitPct} />
-            <span className="shrink-0 text-[13px] font-medium text-strong tabular-nums">
+            <span className="shrink-0 text-sm font-medium text-strong tabular-nums">
               {t('settings.usage.used', { used: num(today), limit: num(limit.max_messages_per_day) })}
             </span>
           </div>

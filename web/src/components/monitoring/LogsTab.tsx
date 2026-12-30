@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { PauseIcon, PlayIcon, RotateCwIcon } from 'lucide-react';
+import { PauseIcon, PlayIcon, RotateCwIcon } from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchContainers, fetchLogs, type LogLine } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { Input, Switch } from '../ui/misc';
+import { Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Empty } from '../users/parts';
 
@@ -137,7 +137,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
           className="w-56"
         />
         <label className="flex items-center gap-2 text-xs">
-          <Switch checked={problemsOnly} onCheckedChange={setProblemsOnly} />
+          <OnOff checked={problemsOnly} onCheckedChange={setProblemsOnly} />
           {t('monitoring.logs.problemsOnly')}
         </label>
         <div className="ml-auto flex items-center gap-2">
@@ -159,7 +159,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="h-[min(70vh,720px)] overflow-auto rounded-lg border border-border bg-muted/30 py-1 font-mono text-[11.5px] leading-[1.45]"
+        className="h-[min(70vh,720px)] overflow-auto rounded-lg border border-border bg-muted/30 py-1 font-mono text-2xs leading-[1.45]"
       >
         {shown.length === 0 ? (
           <div className="p-3">
@@ -182,7 +182,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
           ))
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         {t('monitoring.logs.count', { shown: shown.length, total: lines.length, max: MAX_LINES })}
       </p>
     </div>

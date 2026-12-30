@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from 'lucide-react';
+import { ChevronRightIcon } from '@/lib/icons';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ToolCall } from '@/api/types';
@@ -84,7 +84,7 @@ export function ToolGroup({ entries, settled = false }: { entries: GroupEntry[];
         aria-expanded={open}
         aria-label={`${labelText} — ${open ? t('toolGroup.hide') : t('toolGroup.show')}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex max-w-full items-center gap-1.5 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex max-w-full items-center gap-1.5 text-lg font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         {/* The label sits in a box whose width is animated to the width of the
             incoming text. Everything after it — badge and chevron — is pushed

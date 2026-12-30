@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { FolderIcon, PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from 'lucide-react';
+import { FolderIcon, PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteProject, updateProject, type ProjectSummary } from '@/api/client';
@@ -83,10 +83,10 @@ function ProjectCard({ project, onOpen }: { project: ProjectSummary; onOpen: () 
           className="w-full rounded-lg border border-ring bg-transparent px-2 py-1 text-sm outline-none"
         />
       ) : (
-        <span className="truncate text-[15px] font-semibold text-strong">{project.name}</span>
+        <span className="truncate text-lg font-semibold text-strong">{project.name}</span>
       )}
       {project.description && (
-        <span className="mt-2 line-clamp-3 text-[13px] text-muted-foreground">{project.description}</span>
+        <span className="mt-2 line-clamp-3 text-sm text-muted-foreground">{project.description}</span>
       )}
       <span className="mt-auto flex items-center gap-1.5 pt-3 text-xs text-muted-foreground">
         <span>{t('projects.chatCount', { count: project.chat_count })}</span>

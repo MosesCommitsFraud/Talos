@@ -1,6 +1,9 @@
 /** English UI strings. German lives in de.ts with the same shape. */
 const en = {
   common: {
+    on: 'On',
+    off: 'Off',
+    ok: 'OK',
     loading: 'Loading…',
     save: 'Save',
     saving: 'Saving…',

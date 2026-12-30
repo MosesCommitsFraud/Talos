@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { XIcon } from 'lucide-react';
+import { XIcon } from '@/lib/icons';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -7,6 +7,9 @@ import { cn } from '@/lib/utils';
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
+
+/** The dimmed page behind a dialog. */
+export const scrimClass = 'scrim-in fixed inset-0 z-50 bg-scrim';
 
 export function DialogContent({
   className,
@@ -25,10 +28,10 @@ export function DialogContent({
   const { t } = useTranslation();
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in" />
+      <DialogPrimitive.Overlay className={scrimClass} />
       <DialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(560px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[0_24px_64px_rgb(0_0_0/0.4)]',
+          'dialog-in fixed top-1/2 left-1/2 z-50 flex max-h-[min(85dvh,55rem)] w-[min(35rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-layer-1 text-foreground shadow-overlay outline-none',
           className,
         )}
         {...props}
@@ -39,28 +42,37 @@ export function DialogContent({
             {description && <DialogPrimitive.Description className="sr-only">{description}</DialogPrimitive.Description>}
             {children}
           </>
-        ) : (<>
-        <div className="flex items-center justify-between border-b px-5 py-3.5">
-          <DialogPrimitive.Title className="text-[15px] font-semibold">{title}</DialogPrimitive.Title>
-          <DialogPrimitive.Close
-            aria-label={t('common.close')}
-            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <XIcon className="size-4" />
-          </DialogPrimitive.Close>
-        </div>
-        {description && (
-          <DialogPrimitive.Description className="px-5 pt-3 text-sm text-muted-foreground">
-            {description}
-          </DialogPrimitive.Description>
+        ) : (
+          <>
+            <div className="flex items-start justify-between gap-4 p-4">
+              <div className="min-w-0">
+                <DialogPrimitive.Title className="text-lg font-medium tracking-[-0.13px]">{title}</DialogPrimitive.Title>
+                {description && (
+                  <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">
+                    {description}
+                  </DialogPrimitive.Description>
+                )}
+              </div>
+              <DialogPrimitive.Close
+                aria-label={t('common.close')}
+                className="flex size-5 shrink-0 items-center justify-center rounded-sm text-icon-muted hover:bg-hover hover:text-icon pointer-coarse:size-8"
+              >
+                <XIcon />
+              </DialogPrimitive.Close>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          </>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-        </>)}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
 
 export function DialogSection({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('px-5 py-4', className)} {...props} />;
+  return <div className={cn('px-4 pt-1 pb-4', className)} {...props} />;
+}
+
+/** The buttons that end a dialog, right-aligned under its content. */
+export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('flex shrink-0 items-center justify-end gap-2 p-4', className)} {...props} />;
 }

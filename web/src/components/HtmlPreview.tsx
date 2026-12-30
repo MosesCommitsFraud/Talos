@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CodeIcon, DownloadIcon, ExternalLinkIcon, EyeIcon, MonitorIcon, PanelRightIcon } from 'lucide-react';
+import { CodeIcon, DownloadIcon, ExternalLinkIcon, EyeIcon, MonitorIcon, PanelRightIcon } from '@/lib/icons';
 import { htmlPreviewDocument, postPreviewTheme, requestHtmlPng, savePreviewBlob } from '@/lib/htmlExport';
 import { Markdown } from './Markdown';
 

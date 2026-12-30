@@ -27,7 +27,7 @@ import {
   ShieldIcon,
   SunIcon,
   SunMoonIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -672,7 +672,7 @@ function SectionHeader({
             <FoldCaret collapsed={collapsed} />
           </button>
           {collapsed && members.length > 0 && (
-            <span className="ms-1.5 shrink-0 text-[11px] tabular-nums text-muted-foreground">{members.length}</span>
+            <span className="ms-1.5 shrink-0 text-2xs tabular-nums text-muted-foreground">{members.length}</span>
           )}
           <div className="ms-auto -me-1.5 flex shrink-0 items-center">
             <ListOptionsMenu
@@ -702,7 +702,7 @@ function SectionHeader({
         {/* Deletes the section only — its chats move back to the flat list. */}
         <ContextMenuItem onSelect={() => void setSection(null)}>
           <FolderMinusIcon /> {t('sidebar.deleteSection')}
-          <span className="ms-auto ps-2 text-[11px] text-muted-foreground">{t('sidebar.deleteSectionHint')}</span>
+          <span className="ms-auto ps-2 text-2xs text-muted-foreground">{t('sidebar.deleteSectionHint')}</span>
         </ContextMenuItem>
       </ContextMenuPopup>
     </ContextMenu>
@@ -798,7 +798,7 @@ function ProjectRow({
           label={t(status === 'awaiting' ? 'sidebar.projectAwaiting' : 'sidebar.projectCompleted')}
         />
       )}
-      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{project.chat_count}</span>
+      <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{project.chat_count}</span>
     </button>
   );
   if (!project.is_creator) return row;
@@ -931,7 +931,7 @@ function AccountMenu({
         <div className="px-2 pt-1 pb-1.5">
           <div className="truncate text-xs font-semibold text-muted-foreground" title={username}>{username}</div>
           {displayName && displayName !== username && (
-            <div className="truncate text-[11px] leading-tight text-muted-foreground/80">
+            <div className="truncate text-2xs leading-tight text-muted-foreground/80">
               {displayName}
               {isAdmin && ` · ${t('settings.account.administrator')}`}
             </div>
@@ -1350,7 +1350,7 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, preview, onCo
                   <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
                     {initial}
                   </span>
-                  <span className="min-w-0 truncate text-[13px]">{accountLabel ?? t('sidebar.user')}</span>
+                  <span className="min-w-0 truncate text-sm">{accountLabel ?? t('sidebar.user')}</span>
                   <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
                 </button>
               }

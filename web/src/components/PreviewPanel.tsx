@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileTextIcon, MousePointer2Icon, RotateCcwIcon } from 'lucide-react';
+import { FileTextIcon, MousePointer2Icon, RotateCcwIcon } from '@/lib/icons';
 import type { ArtifactSelectionTarget } from '@/api/types';
 import { artifactRenderUrl, downloadPreviewFile, fetchArtifactBlob, fetchBlob, fetchArtifactPreviewBlob, fetchDocumentVersions, restoreDocumentVersion, updateDocument, type DocumentVersion } from '@/api/client';
 import { fileExt, previewKind, type PreviewKind } from '@/lib/files';
@@ -737,11 +737,11 @@ export function PreviewContent({ preview }: { preview: PreviewFile | null }) {
       {error && (
         <div className="px-4 py-6 text-center">
           <p className="text-xs text-destructive-foreground">{t('preview.error')}</p>
-          <p className="mt-1 text-[11px] break-words text-muted-foreground">{error}</p>
+          <p className="mt-1 text-2xs break-words text-muted-foreground">{error}</p>
         </div>
       )}
       {!loading && !error && editing && (
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="h-full min-h-96 w-full resize-none bg-background p-4 font-mono text-[13px] leading-relaxed outline-none" spellCheck={false} />
+        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="h-full min-h-96 w-full resize-none bg-background p-4 font-mono text-sm leading-relaxed outline-none" spellCheck={false} />
       )}
        {!loading && !error && !editing && loaded && <PreviewBody loaded={loaded} preview={preview} markMode={markMode} onBoxCandidate={chooseCandidate} committedTargets={artifactSelection && artifactSelection.sessionId === preview.sessionId && artifactSelection.path === preview.path ? artifactSelection.targets ?? [artifactSelection.target] : []} />}
       </div>
@@ -886,7 +886,7 @@ function WordDocument({ blob, markMode, onBoxCandidate, committedTargets }: { bl
       {error && <p className="px-4 py-6 text-center text-xs text-destructive-foreground">{t('preview.error')}</p>}
       <iframe ref={frameRef} title="Word document" className="block h-full w-full border-0" />
       {page.total > 0 && (
-        <div className="pointer-events-none absolute bottom-3 left-3 rounded-full border bg-background/90 px-2.5 py-1 text-[11px] font-medium tabular-nums text-muted-foreground shadow-sm backdrop-blur">
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-full border bg-background/90 px-2.5 py-1 text-2xs font-medium tabular-nums text-muted-foreground shadow-sm backdrop-blur">
           {t('preview.pageOf', { cur: page.cur, total: page.total, defaultValue: '{{cur}} / {{total}}' })}
         </div>
       )}
@@ -901,7 +901,7 @@ function PreviewBody({ loaded, preview, markMode, onBoxCandidate, committedTarge
     return <div className="p-4"><Markdown text={loaded.text} /></div>;
   }
   if (loaded.kind === 'text') {
-    return <pre className="whitespace-pre-wrap break-words p-4 font-mono text-[13px] leading-relaxed">{loaded.text}</pre>;
+    return <pre className="whitespace-pre-wrap break-words p-4 font-mono text-sm leading-relaxed">{loaded.text}</pre>;
   }
   if (loaded.kind === 'code') {
     return <div className="p-4"><Markdown text={'```' + loaded.lang + '\n' + loaded.text + '\n```'} /></div>;
@@ -935,7 +935,7 @@ function PreviewBody({ loaded, preview, markMode, onBoxCandidate, committedTarge
               </div>
               {slide.images.length > 0 && <div className="mt-5 grid grid-cols-2 gap-3">{slide.images.map((element) => <img key={element.id} src={element.src} alt={element.name} data-artifact-element={`slide-${index + 1}-shape-${element.id}`} className="max-h-64 w-full object-contain" />)}</div>}
             </section>
-            <figcaption className="mt-1.5 text-center text-[11px] font-medium text-muted-foreground">{index + 1} / {loaded.slides.length}</figcaption>
+            <figcaption className="mt-1.5 text-center text-2xs font-medium text-muted-foreground">{index + 1} / {loaded.slides.length}</figcaption>
           </figure>
         ))}
       </div>
@@ -1010,7 +1010,7 @@ function SpreadsheetGrid({ rows, sheet, startRow, startCol }: { rows: string[][]
   const colIdx = Array.from({ length: cols }, (_, i) => i);
   return (
     <div className="inline-block min-w-full overflow-hidden rounded-md border bg-card shadow-sm">
-      <table data-sheet={sheet} data-artifact-element={`table-${sheet}`} className="border-collapse text-[13px] tabular-nums">
+      <table data-sheet={sheet} data-artifact-element={`table-${sheet}`} className="border-collapse text-sm tabular-nums">
         <thead>
           <tr>
             <th className="sticky left-0 top-0 z-20 w-11 border border-border/70 bg-muted" />

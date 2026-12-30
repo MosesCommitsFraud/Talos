@@ -6,7 +6,7 @@ import {
   PencilIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,7 +23,7 @@ import { DEFAULT_RAG_BASE, useRagBase } from '@/state/ragBase';
 import { Row, Section } from '../SettingsDialog';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { Input, Switch, Textarea } from '../ui/misc';
+import { Input, OnOff, Textarea } from '../ui/misc';
 import { Select } from '../ui/select';
 
 /** Shared query for the knowledge-base catalogue. Counts come from Qdrant and
@@ -131,7 +131,7 @@ function AccessEditor({
     );
   return (
     <div className="space-y-2">
-      <span className="text-[13px] font-semibold">{t('rag.access.title')}</span>
+      <span className="text-sm font-semibold">{t('rag.access.title')}</span>
       <Select
         className="w-full text-sm"
         value={restricted ? 'restricted' : 'all'}
@@ -243,7 +243,7 @@ function BaseFormDialog({
       >
         <div className="space-y-4 px-5 py-4">
           <label className="block space-y-1.5">
-            <span className="text-[13px] font-semibold">{t('rag.bases.name')}</span>
+            <span className="text-sm font-semibold">{t('rag.bases.name')}</span>
             <Input
               autoFocus
               value={form.name}
@@ -256,7 +256,7 @@ function BaseFormDialog({
             )}
           </label>
           <label className="block space-y-1.5">
-            <span className="text-[13px] font-semibold">{t('rag.bases.description')}</span>
+            <span className="text-sm font-semibold">{t('rag.bases.description')}</span>
             <Textarea
               className="min-h-[72px] w-full"
               value={form.description}
@@ -269,7 +269,7 @@ function BaseFormDialog({
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5">
-              <span className="text-[13px] font-semibold">{t('rag.bases.language')}</span>
+              <span className="text-sm font-semibold">{t('rag.bases.language')}</span>
               {/* Drives keyword-search stemming and stopwords, so it is a
                   choice from the languages that stemmer supports. An older
                   free-text value stays selectable rather than being dropped. */}
@@ -293,7 +293,7 @@ function BaseFormDialog({
             </label>
             {!editing && (
               <label className="block space-y-1.5">
-                <span className="text-[13px] font-semibold">{t('rag.bases.id')}</span>
+                <span className="text-sm font-semibold">{t('rag.bases.id')}</span>
                 <Input
                   value={form.id}
                   placeholder={t('rag.bases.idPlaceholder')}
@@ -377,7 +377,7 @@ function DeleteDialog({
 
 function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
   return (
-    <span title={title} className={cn('inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground', className)}>
+    <span title={title} className={cn('inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground', className)}>
       {children}
     </span>
   );
@@ -386,7 +386,7 @@ function Chip({ children, className, title }: { children: React.ReactNode; class
 /** A notice above a list: amber, one line of text and its action. */
 function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-[13px] text-amber-700 dark:text-amber-400">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400">
       <AlertTriangleIcon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 basis-56">{children}</span>
       {action}
@@ -593,7 +593,7 @@ function BaseRow({
                 </>
               )}
               <span aria-hidden className="max-sm:hidden">·</span>
-              <code className="truncate font-mono text-[11px] max-sm:hidden">{base.id}</code>
+              <code className="truncate font-mono text-2xs max-sm:hidden">{base.id}</code>
             </span>
           </span>
         </button>
@@ -603,7 +603,7 @@ function BaseRow({
               <span className="text-xs text-muted-foreground max-sm:hidden">
                 {t('rag.bases.inChat', { defaultValue: 'In chat' })}
               </span>
-              <Switch
+              <OnOff
                 checked={base.chat_enabled ?? isDefault}
                 disabled={toggle.isPending}
                 onCheckedChange={(enabled) => toggle.mutate(enabled)}

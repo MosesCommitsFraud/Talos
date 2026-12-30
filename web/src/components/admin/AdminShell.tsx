@@ -20,7 +20,7 @@ import {
   TicketIcon,
   UsersIcon,
   WrenchIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -199,7 +199,7 @@ export function AdminPage({
                 )}
                 <span className="truncate">{title}</span>
               </h1>
-              {description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
+              {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
             </div>
             {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
           </div>

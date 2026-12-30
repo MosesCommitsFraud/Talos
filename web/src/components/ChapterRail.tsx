@@ -86,7 +86,7 @@ export function ChapterRail({
       {/* Opacity, not visibility: the list's buttons stay reachable by keyboard,
           and focus inside it opens it the same way hovering does. */}
       <div className="pointer-events-none absolute top-1/2 left-full -translate-y-1/2 ps-1 opacity-0 transition-opacity group-focus-within/rail:pointer-events-auto group-focus-within/rail:opacity-100 group-hover/rail:pointer-events-auto group-hover/rail:opacity-100">
-        <div className="dropdown-glass max-h-[60vh] w-max max-w-72 overflow-y-auto rounded-xl p-1.5">
+        <div className="surface-menu max-h-[60vh] w-max max-w-72 overflow-y-auto rounded-xl p-1.5">
           {entries.map((entry, index) => (
             <button
               key={entry.dbId ?? 'start'}

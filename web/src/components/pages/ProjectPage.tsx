@@ -16,7 +16,7 @@ import {
   UploadIcon,
   UsersIcon,
   XIcon,
-} from 'lucide-react';
+} from '@/lib/icons';
 import type * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -561,7 +561,7 @@ function MembersPanel({ project }: { project: ProjectSummary }) {
       {failure && <p role="alert" className="pb-1 text-xs text-destructive">{failure.message}</p>}
       {(members ?? []).map((member) => (
         <div key={member.username} className="group flex items-center gap-2.5 rounded-md py-1 pl-1">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-medium uppercase text-foreground">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-2xs font-medium uppercase text-foreground">
             {memberLabel(member).slice(0, 1)}
           </span>
           <span className="min-w-0 flex-1 truncate text-sm">{memberLabel(member)}</span>

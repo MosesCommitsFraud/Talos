@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCwIcon, UploadIcon } from 'lucide-react';
+import { RefreshCwIcon, UploadIcon } from '@/lib/icons';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -269,11 +269,11 @@ function ModelRow({
               ...manualLevels.map((l) => ({ value: l, label: `${t('settings.models.caps.defaultShort')}: ${effortName(t, l)}` })),
             ]}
           />
-          <p className="w-full text-[11px] text-muted-foreground">{t('settings.models.caps.levelsHint')}</p>
+          <p className="w-full text-2xs text-muted-foreground">{t('settings.models.caps.levelsHint')}</p>
         </div>
       )}
       {measured?.ambiguous_default && effortMode === 'auto' && (
-        <p className="text-[11px] text-muted-foreground">{t('settings.models.caps.ambiguous')}</p>
+        <p className="text-2xs text-muted-foreground">{t('settings.models.caps.ambiguous')}</p>
       )}
 
       {/* Icon */}

@@ -1,5 +1,5 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PencilIcon, PlusIcon, RefreshCwIcon, SearchIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { PencilIcon, PlusIcon, RefreshCwIcon, SearchIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from '@/lib/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,7 +27,7 @@ import { ModelIcon } from '../ModelIcon';
 import { Row, SaveBar, useSettingsDraft } from '../SettingsDialog';
 import { ModelCapabilitiesSection, type CapabilityMap } from '../settings/ModelCapabilitiesSection';
 import { Button } from '../ui/button';
-import { Input, Switch } from '../ui/misc';
+import { Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toastSaved, toastText } from '../ui/toast';
 
@@ -209,7 +209,7 @@ function StatusDot({ status }: { status: Status }) {
 }
 
 function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground">{children}</span>;
+  return <span className="rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground">{children}</span>;
 }
 
 function EndpointCard({
@@ -277,7 +277,7 @@ function EndpointCard({
             <RefreshCwIcon className={cn(checking && 'animate-spin')} />
             <span className="max-sm:hidden">{t('settings.models.page.check')}</span>
           </Button>
-          <Switch
+          <OnOff
             checked={!!e.is_enabled}
             onCheckedChange={onToggle}
             aria-label={e.is_enabled ? t('settings.models.enabled') : t('settings.models.disabled')}
@@ -302,7 +302,7 @@ function EndpointCard({
               <div key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
                 <ModelIcon icon={icons[m.id]} className="size-4 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-[13px]" title={m.id}>{m.id}</div>
+                  <div className="truncate font-mono text-sm" title={m.id}>{m.id}</div>
                   {(m.context_length || vision || efforts.length > 0) && (
                     <div className="mt-0.5 flex flex-wrap gap-1">
                       {m.context_length ? <Chip>{t('settings.models.found.context', { ctx: ctxLabel(m.context_length) })}</Chip> : null}
@@ -312,7 +312,7 @@ function EndpointCard({
                   )}
                 </div>
                 <Input
-                  className="h-7 w-full text-[13px] sm:w-52"
+                  className="h-7 w-full text-sm sm:w-52"
                   aria-label={t('settings.models.page.displayName')}
                   placeholder={t('settings.models.page.displayName')}
                   title={t('settings.models.page.displayNameHint')}
@@ -406,7 +406,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
                 <div key={base} className="flex items-start justify-between gap-3 rounded-lg border bg-background px-3 py-2">
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-mono text-[13px]">{base}</span>
+                      <span className="truncate font-mono text-sm">{base}</span>
                       {item.server && item.server !== 'unknown' && (
                         <Chip>{SERVER_LABEL[item.server] ?? item.server}{item.version ? ` ${item.version.split('+')[0]}` : ''}</Chip>
                       )}
@@ -433,7 +433,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
                       <PlusIcon /> {t('common.add')}
                     </Button>
                   ) : (
-                    <span className="shrink-0 pt-1 text-[11px] text-muted-foreground">{t('settings.models.found.noChatModels')}</span>
+                    <span className="shrink-0 pt-1 text-2xs text-muted-foreground">{t('settings.models.found.noChatModels')}</span>
                   )}
                 </div>
               );
@@ -445,7 +445,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
           <div className="text-xs text-muted-foreground">{t('settings.models.page.manual')}</div>
           <div className="flex flex-wrap gap-2">
             <Input
-              className="min-w-0 flex-[2_1_16rem] font-mono text-[13px]"
+              className="min-w-0 flex-[2_1_16rem] font-mono text-sm"
               placeholder={t('settings.models.baseUrlPlaceholder')}
               aria-label={t('settings.models.baseUrl')}
               value={url}
@@ -560,13 +560,13 @@ function EndpointEditor({ endpoint, onDone, onCancel }: { endpoint: AdminModelEn
       </Row>
       {endpoint.has_key && (
         <Row label={t('settings.models.removeKey')}>
-          <Switch checked={clearKey} onCheckedChange={setClearKey} />
+          <OnOff checked={clearKey} onCheckedChange={setClearKey} />
         </Row>
       )}
       {kind !== 'speech' && <div className="space-y-2 border-t border-border/60 pt-3">
         <div className="space-y-0.5">
           <div className="text-sm text-foreground">{t('settings.models.caps.title')}</div>
-          <p className="text-[13px] leading-snug text-muted-foreground">{t('settings.models.caps.hint')}</p>
+          <p className="text-sm leading-snug text-muted-foreground">{t('settings.models.caps.hint')}</p>
         </div>
         <ModelCapabilitiesSection
           endpointId={endpoint.id}

@@ -1,7 +1,5 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import en from './en';
-import de from './de';
 import { brand } from '@/lib/brand';
 
 export const LANGUAGES = [
@@ -47,18 +45,41 @@ function initialLang(): Lang {
   return DEFAULT_LANG;
 }
 
-void i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    de: { translation: de },
-  },
-  lng: initialLang(),
-  // Stays English on purpose: it only kicks in for a key missing from de.ts,
-  // where the English string beats the raw key name.
-  fallbackLng: 'en',
-  // {{brand}} is the product name — "Talos", or the deployment's TALOS_BRAND name.
-  interpolation: { escapeValue: false, defaultVariables: { brand: brand.name } },
-  returnNull: false,
-});
+/** Each language is a chunk of its own; only the one in use is fetched. */
+const BUNDLES: Record<Lang, () => Promise<{ default: object }>> = {
+  de: () => import('./de'),
+  en: () => import('./en'),
+};
+
+async function load(lang: Lang) {
+  if (!i18n.hasResourceBundle(lang, 'translation')) {
+    i18n.addResourceBundle(lang, 'translation', (await BUNDLES[lang]()).default);
+  }
+}
+
+/** Switch the interface over, fetching the language first if it is new. The
+ *  last call wins, whatever order the chunks arrive in. */
+let wanted: Lang | null = null;
+export async function setLanguage(lang: Lang) {
+  wanted = lang;
+  await load(lang);
+  if (wanted === lang && i18n.language !== lang) await i18n.changeLanguage(lang);
+}
+
+/** Resolves when there are words to render with (main.tsx waits for it). No
+ *  fallback language: de.ts is typed after en.ts, so neither can miss a key. */
+export const i18nReady = (async () => {
+  const lng = initialLang();
+  await i18n.use(initReactI18next).init({
+    resources: {},
+    lng,
+    fallbackLng: false,
+    // {{brand}} is the product name — "Talos", or the deployment's TALOS_BRAND name.
+    interpolation: { escapeValue: false, defaultVariables: { brand: brand.name } },
+    returnNull: false,
+    react: { bindI18nStore: 'added' },
+  });
+  await load(lng);
+})();
 
 export default i18n;

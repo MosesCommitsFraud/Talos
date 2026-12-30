@@ -159,7 +159,7 @@ export function ContextMeter() {
           className="z-50 w-72 max-w-[calc(100vw-24px)] rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-foreground">{t('contextMeter.title')}</span>
+            <span className="text-sm font-semibold text-foreground">{t('contextMeter.title')}</span>
             <span
               className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground"
               title={isExact ? t('contextMeter.exactHint') : t('contextMeter.estimatedHint')}
@@ -232,7 +232,7 @@ export function ContextMeter() {
             </dl>
           )}
 
-          <p className="mt-3 border-t border-border pt-2 text-[11px] leading-snug text-muted-foreground">
+          <p className="mt-3 border-t border-border pt-2 text-2xs leading-snug text-muted-foreground">
             {t('contextMeter.hint')}
           </p>
         </TooltipPrimitive.Content>

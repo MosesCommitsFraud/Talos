@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BracesIcon, DownloadIcon, FileDownIcon, FileTextIcon, PencilIcon, RotateCcwIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import { BracesIcon, DownloadIcon, FileDownIcon, FileTextIcon, PencilIcon, RotateCcwIcon, SearchIcon, Trash2Icon } from '@/lib/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -72,7 +72,7 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
         highlight && 'border-primary/60 ring-1 ring-primary/40',
       )}
     >
-      <div className="flex items-center gap-2 border-b px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-2 border-b px-3 py-1.5 text-2xs text-muted-foreground">
         <span className="font-mono tabular-nums">#{chunk.seq}</span>
         {badges.map((b) => (
           <span key={b} className="rounded bg-muted px-1.5 py-0.5 font-mono">{b}</span>
@@ -121,7 +121,7 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
       {/* Ingest enrichment that's embedded but never shown in citations — useful
           to see while debugging recall. */}
       {(chunk.context || chunk.aux_terms || chunk.context_error || chunk.aux_terms_error) && !editing && (
-        <div className="space-y-1 border-b bg-muted/30 px-3 py-1.5 text-[11px]">
+        <div className="space-y-1 border-b bg-muted/30 px-3 py-1.5 text-2xs">
           {chunk.context && (
             <div><span className="font-semibold text-muted-foreground">{t('rag.explorer.context')}: </span>{chunk.context}</div>
           )}
@@ -145,7 +145,7 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
             onChange={(e) => setDraft(e.target.value)}
             autoFocus
           />
-          <p className="text-[11px] text-muted-foreground">{t('rag.explorer.editHint')}</p>
+          <p className="text-2xs text-muted-foreground">{t('rag.explorer.editHint')}</p>
           <div className="flex items-center gap-2">
             <Button size="sm" disabled={save.isPending || !draft.trim() || draft === chunk.content} onClick={() => save.mutate()}>
               {save.isPending ? t('rag.explorer.saving') : t('rag.explorer.saveReembed')}
@@ -153,7 +153,7 @@ function ChunkCard({ source, chunk, highlight, ragId }: { source: string; chunk:
             <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => { setEditing(false); setDraft(chunk.content); }}>
               {t('common.cancel')}
             </Button>
-            {save.isError && <span className="text-[11px] text-destructive-foreground">{(save.error as Error).message}</span>}
+            {save.isError && <span className="text-2xs text-destructive-foreground">{(save.error as Error).message}</span>}
           </div>
         </div>
       ) : (
@@ -235,7 +235,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
         <div className="flex h-full min-h-0">
           {/* File list */}
           <div className="flex w-80 shrink-0 flex-col border-r">
-            <div className="border-b px-3 py-2 text-[11px] font-semibold tracking-[0.08em] text-foreground/50 uppercase">
+            <div className="border-b px-3 py-2 text-2xs font-semibold tracking-[0.08em] text-foreground/50 uppercase">
               {t('rag.explorer.files', { n: q ? filtered.length : docList.length })}
             </div>
             <div className="border-b p-1.5">
@@ -280,7 +280,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
                 so a keyword finds the chunk even when no filename mentions it. */}
             {debounced.length >= 2 && (
               <div className="flex max-h-[45%] min-h-0 flex-col border-t">
-                <div className="flex items-center gap-2 px-3 py-2 text-[11px] font-semibold tracking-[0.08em] text-foreground/50 uppercase">
+                <div className="flex items-center gap-2 px-3 py-2 text-2xs font-semibold tracking-[0.08em] text-foreground/50 uppercase">
                   {t('rag.explorer.matches', { n: hits.length })}
                   {search.isFetching && <RotateCcwIcon className="size-3 animate-spin" />}
                 </div>
@@ -300,12 +300,12 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
                           h.id === highlighted && 'bg-accent',
                         )}
                       >
-                        <div className="flex items-center gap-1.5 text-[11px] text-foreground/80">
+                        <div className="flex items-center gap-1.5 text-2xs text-foreground/80">
                           <FileTextIcon className="size-3 shrink-0" />
                           <span className="min-w-0 flex-1 truncate" title={h.source}>{h.filename}</span>
                           <span className="shrink-0 font-mono tabular-nums opacity-60">#{h.seq}</span>
                         </div>
-                        <p className="mt-0.5 line-clamp-3 text-[11px] leading-snug text-muted-foreground">{h.snippet}</p>
+                        <p className="mt-0.5 line-clamp-3 text-2xs leading-snug text-muted-foreground">{h.snippet}</p>
                       </button>
                     ))
                   )}
@@ -324,7 +324,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
               <>
                 <div className="flex items-center gap-2 border-b px-4 py-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium" title={selected}>{selectedDoc?.filename ?? selected}</span>
-                  <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                  <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                     {t('settings.rag.chunksN', { n: chunks.data?.chunks?.length ?? selectedDoc?.chunks ?? 0 })}
                   </span>
                   <a
