@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Sidebar } from './components/Sidebar';
-import { IncognitoToggle } from './components/IncognitoToggle';
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Sidebar, SidebarAwayButtons } from './components/sidebar/Sidebar';
+import { ChatHeader } from './components/ChatHeader';
 import { Messages } from './components/Messages';
-import { Welcome } from './components/Welcome';
+import { Welcome, WelcomeFoot } from './components/Welcome';
 import { Composer } from './components/Composer';
 import { OPEN_SETTINGS_EVENT } from './components/ComposerAddMenu';
 import { CommandPalette } from './components/CommandPalette';
@@ -20,6 +20,8 @@ import { applyDensity, applyLang, applyTheme, usePrefs } from './state/prefs';
 import { useChat } from './state/chat';
 import { isAdminView, useUi } from './state/ui';
 import { lazyNamed } from './lib/lazyNamed';
+import { useSidebarAway } from './lib/useNarrowWindow';
+import { cn } from './lib/utils';
 import { queryClient } from './lib/queryClient';
 
 const RagWorkspace = lazyNamed(() => import('./components/rag/RagWorkspace'), 'RagWorkspace');
@@ -94,6 +96,8 @@ export default function App() {
   const adminPanel = useUi((s) => s.adminPanel);
   // The admin area brings its own navigation and takes the sidebar's place.
   const inAdmin = isAdminView(view);
+  const sidebarAway = useSidebarAway();
+  const openPalette = useCallback(() => setPalette(true), []);
   const openProject = useUi((s) => s.openProject);
   const readOnlyChat = useChat((s) => (s.sessionId ? s.readOnlyChats[s.sessionId] : undefined));
   const theme = usePrefs((s) => s.theme);
@@ -131,12 +135,12 @@ export default function App() {
       <TooltipProvider>
         <AuthGate>
           <SessionRestore />
-          <div className="flex h-full">
+          <div className="flex h-full bg-deep">
             {inAdmin ? (
-              <Suspense fallback={<div className="w-60 shrink-0" />}><AdminNav /></Suspense>
+              <Suspense fallback={<div className="w-62 shrink-0 max-[860px]:w-14" />}><AdminNav /></Suspense>
             ) : (
               <Sidebar
-                onOpenPalette={() => setPalette(true)}
+                onOpenPalette={openPalette}
                 account={{
                   onOpenSettings: () => setSettings({}),
                   onOpenHelp: () => setHelpOpen(true),
@@ -145,75 +149,63 @@ export default function App() {
                 onOpenTicketDialog={() => setTicketOpen(true)}
               />
             )}
-            <Suspense fallback={<div className="flex-1" />}>
-            {view === 'admin' ? (
-              <AdminPanelPage panel={adminPanel} />
-            ) : view === 'models' ? (
-              <ModelsWorkspace />
-            ) : view === 'ai' ? (
-              <AiWorkspace />
-            ) : view === 'mcp' ? (
-              <McpWorkspace />
-            ) : view === 'rag' ? (
-              <RagWorkspace />
-            ) : view === 'users' ? (
-              <UsersWorkspace />
-            ) : view === 'tickets' ? (
-              <TicketsWorkspace />
-            ) : view === 'memories' ? (
-              <MemoriesWorkspace />
-            ) : view === 'projects' ? (
-              // With the dock, for the files a project's page opens beside it.
-              <div className="relative flex min-w-0 flex-1">
-                {openProject ? <ProjectPage key={openProject} projectId={openProject} /> : <ProjectsWorkspace />}
-                <RightDock />
-              </div>
-            ) : view === 'artifacts' ? (
-              <ArtifactsWorkspace />
-            ) : view === 'customize' ? (
-              <CustomizeWorkspace />
-            ) : view === 'modeltest' ? (
-              <ModelTestWorkspace />
-            ) : view === 'monitoring' ? (
-              <MonitoringWorkspace />
-            ) : (
-              // One positioning box for chat + panels, so a full-screen preview
-              // can cover exactly the chat column and leave the sidebar alone.
-              <div className="relative flex min-w-0 flex-1">
-                <main className="relative flex min-w-0 flex-1 flex-col">
-                  {/* Empty chat shows the home screen (greeting + usage stats)
-                      in the message area; the composer always sits at the
-                      bottom of the viewport. */}
-                  {hasActiveSession ? <Messages /> : <Welcome />}
-                  {/* After the message area on purpose: the header's fade is
-                      unlayered (no z-index) so it paints over the messages but
-                      still under the body film grain — with a z-index it would
-                      sit above the grain and read as a different colour than
-                      the chat background it is meant to match. */}
-                  <IncognitoToggle />
-                  <div className="relative shrink-0">
-                    {/* Mirror of the header fade, shorter: messages dissolve
-                        into the background instead of running into the
-                        composer. Unlayered for the same reason (see below).
-                        Reserves the scroller's gutter so the scrollbar stays
-                        visible beside it, whatever width the browser gives it. */}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-full h-6 overflow-hidden [scrollbar-gutter:stable]">
-                      <div
-                        className="h-full"
-                        style={{
-                          background:
-                            'linear-gradient(to top, var(--background) 35%, rgb(from var(--background) r g b / 0) 100%)',
-                        }}
-                      />
+            {/* The cards. A full-screen preview covers exactly this box and
+                leaves the sidebar alone. */}
+            <div className={cn('relative flex min-w-0 flex-1 gap-2 p-2 max-sm:p-0', !sidebarAway && 'ps-1')}>
+              {view === 'chat' ? (
+                <>
+                  <main className="app-card @container/chat flex min-w-0 flex-1 flex-col">
+                    <ChatHeader onOpenPalette={openPalette} />
+                    {/* A fresh chat holds the composer in the middle; the first
+                        message sends it to the foot of the card. */}
+                    {hasActiveSession ? <Messages /> : <Welcome />}
+                    <div className="relative shrink-0">
+                      <PendingQuestion />
+                      {readOnlyChat ? <Suspense><ReadOnlyChatNotice chat={readOnlyChat} /></Suspense> : <Composer />}
                     </div>
-                    <PendingQuestion />
-                    {readOnlyChat ? <ReadOnlyChatNotice chat={readOnlyChat} /> : <Composer />}
+                    {!hasActiveSession && <WelcomeFoot />}
+                  </main>
+                  <RightDock />
+                </>
+              ) : (
+                <>
+                  <div className="app-card flex min-w-0 flex-1">
+                    {sidebarAway && <div className="absolute start-2 top-2.5 z-20"><SidebarAwayButtons compact /></div>}
+                    <Suspense>
+                      {view === 'admin' ? (
+                        <AdminPanelPage panel={adminPanel} />
+                      ) : view === 'models' ? (
+                        <ModelsWorkspace />
+                      ) : view === 'ai' ? (
+                        <AiWorkspace />
+                      ) : view === 'mcp' ? (
+                        <McpWorkspace />
+                      ) : view === 'rag' ? (
+                        <RagWorkspace />
+                      ) : view === 'users' ? (
+                        <UsersWorkspace />
+                      ) : view === 'tickets' ? (
+                        <TicketsWorkspace />
+                      ) : view === 'memories' ? (
+                        <MemoriesWorkspace />
+                      ) : view === 'projects' ? (
+                        openProject ? <ProjectPage key={openProject} projectId={openProject} /> : <ProjectsWorkspace />
+                      ) : view === 'artifacts' ? (
+                        <ArtifactsWorkspace />
+                      ) : view === 'customize' ? (
+                        <CustomizeWorkspace />
+                      ) : view === 'modeltest' ? (
+                        <ModelTestWorkspace />
+                      ) : (
+                        <MonitoringWorkspace />
+                      )}
+                    </Suspense>
                   </div>
-                </main>
-                <RightDock />
-              </div>
-            )}
-            </Suspense>
+                  {/* For the files a project's page opens beside it. */}
+                  {view === 'projects' && <RightDock previewOnly />}
+                </>
+              )}
+            </div>
           </div>
           <CommandPalette
             open={palette}

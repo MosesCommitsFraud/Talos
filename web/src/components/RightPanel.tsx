@@ -1,263 +1,121 @@
-import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DownloadIcon, GaugeIcon, LayersIcon, Maximize2Icon, Minimize2Icon, XIcon } from '@/lib/icons';
+import { DownloadIcon, Maximize2Icon, Minimize2Icon, PanelRightIcon, XIcon } from '@/lib/icons';
 import { downloadPreviewFile } from '@/api/client';
-import { displayName, fileTypeLabel } from '@/lib/files';
+import { startDrag } from '@/lib/drag';
+import { displayName } from '@/lib/files';
 import { lazyNamed } from '@/lib/lazyNamed';
 import { useBgTasks } from '@/lib/useBgTasks';
-import { useChat } from '@/state/chat';
-import { type DockPane, type DockSizes, usePrefs } from '@/state/prefs';
-import { useUi } from '@/state/ui';
+import { useNarrowWindow } from '@/lib/useNarrowWindow';
+import { useSessionFiles } from '@/lib/useSessionFiles';
 import { cn } from '@/lib/utils';
+import { useChat } from '@/state/chat';
+import { usePrefs } from '@/state/prefs';
+import { useUi, type DockTab } from '@/state/ui';
 import { useAuth } from './auth/AuthGate';
 import { FileTypeIcon } from './FileTypeIcon';
-import { SessionFilesPopover } from './SessionFilesPopover';
+import { Button } from './ui/button';
 import { Tooltip } from './ui/misc';
 
+const ContextPane = lazyNamed(() => import('./ContextPane'), 'ContextPane');
+const FilesPane = lazyNamed(() => import('./FilesPane'), 'FilesPane');
 const MetricsPane = lazyNamed(() => import('./MetricsPanel'), 'MetricsPane');
 const PreviewContent = lazyNamed(() => import('./PreviewPanel'), 'PreviewContent');
 const TasksPane = lazyNamed(() => import('./TasksPanel'), 'TasksPane');
 
-const MIN_WIDTH = 320;
-/** Cap the dock at most of the viewport so the chat never fully disappears. */
-const maxWidth = () => Math.max(MIN_WIDTH, Math.round(window.innerWidth * 0.7));
-const clampWidth = (px: number) => Math.min(maxWidth(), Math.max(MIN_WIDTH, px));
+const MIN_WIDTH = 340;
+/** Cap the card at most of the window so the chat never fully disappears. */
+const clampWidth = (px: number) =>
+  Math.min(Math.max(MIN_WIDTH, Math.round(window.innerWidth * 0.7)), Math.max(MIN_WIDTH, px));
 
-/** Shared drag plumbing: cursor + no text selection for the whole drag,
- *  live callback on move, commit on release. */
-function startDrag(
-  e: React.PointerEvent,
-  cursor: string,
-  onMove: (ev: PointerEvent) => void,
-  onUp: (ev: PointerEvent) => void,
-) {
-  e.preventDefault();
-  const move = (ev: PointerEvent) => onMove(ev);
-  const up = (ev: PointerEvent) => {
-    onUp(ev);
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-    document.body.style.cursor = '';
-    document.body.style.userSelect = '';
-  };
-  document.body.style.cursor = cursor;
-  document.body.style.userSelect = 'none';
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-}
-
-const iconBtn = 'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
-const paneChrome = 'flex min-h-0 flex-col overflow-hidden rounded-md border bg-background shadow-lg';
-
-/** The file preview as a pane: header (name, download, full screen, close)
- *  over the content. Sizing is the dock's business. */
-function PreviewPane({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  const { t } = useTranslation();
-  const setOpen = useUi((s) => s.setArtifactsOpen);
-  const preview = useUi((s) => s.preview);
-  const fullscreen = useUi((s) => s.previewFullscreen);
-  const setFullscreen = useUi((s) => s.setPreviewFullscreen);
-  if (!preview) return null;
-  return (
-    <section className={cn(paneChrome, className)} style={style} aria-label={t('preview.panelLabel')}>
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b pl-3 pr-2">
-        <div className="flex min-w-0 items-center gap-2" title={preview.name}>
-          <FileTypeIcon path={preview.name} mime={preview.mime} className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate text-sm font-medium">{displayName(preview.name)}</span>
-          <span className="shrink-0 text-2xs font-medium tracking-wide text-muted-foreground">{fileTypeLabel(preview.name, preview.mime)}</span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {!preview.streaming && (
-            <Tooltip label={t('preview.download')}>
-              <button
-                type="button"
-                onClick={() => { void downloadPreviewFile(preview); }}
-                aria-label={t('preview.download')}
-                className={iconBtn}
-              >
-                <DownloadIcon className="size-4" />
-              </button>
-            </Tooltip>
-          )}
-          <Tooltip label={fullscreen ? t('preview.exitFullscreen') : t('preview.fullscreen')}>
-            <button
-              type="button"
-              onClick={() => setFullscreen(!fullscreen)}
-              aria-label={fullscreen ? t('preview.exitFullscreen') : t('preview.fullscreen')}
-              aria-pressed={fullscreen}
-              className={iconBtn}
-            >
-              {fullscreen ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
-            </button>
-          </Tooltip>
-          <button
-            type="button"
-            aria-label={t('preview.close')}
-            onClick={() => setOpen(false)}
-            className={iconBtn}
-          >
-            <XIcon className="size-4" />
-          </button>
-        </div>
-      </div>
-
-      <Suspense><PreviewContent preview={preview} /></Suspense>
-    </section>
-  );
-}
-
-/** A drag strip with a pill that shows on hover — the "grab here" line of
- *  the dock's left edge and of the split between its panes. */
-function Grip({
-  orientation,
-  label,
-  onPointerDown,
-  className,
-}: {
-  orientation: 'vertical' | 'horizontal';
+function Tab({ selected, onSelect, label, icon, count, onClose, closeLabel }: {
+  selected: boolean;
+  onSelect: () => void;
   label: string;
-  onPointerDown: (e: React.PointerEvent) => void;
-  className?: string;
+  icon?: React.ReactNode;
+  count?: number;
+  onClose?: () => void;
+  closeLabel?: string;
 }) {
-  const vertical = orientation === 'vertical';
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selected) el.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selected]);
   return (
     <div
-      role="separator"
-      aria-orientation={orientation}
-      aria-label={label}
-      onPointerDown={onPointerDown}
+      ref={el}
       className={cn(
-        'group/grip z-10 flex shrink-0 items-center justify-center',
-        vertical ? 'w-2 cursor-col-resize self-stretch' : 'h-2 cursor-row-resize',
-        className,
+        'group/tab relative flex h-7 shrink-0 items-center rounded-md text-sm pointer-coarse:h-9',
+        selected ? 'bg-layer-2 text-foreground' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
       )}
     >
-      <span
-        aria-hidden
+      <button
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        onClick={onSelect}
+        onAuxClick={(e) => { if (e.button === 1) onClose?.(); }}
+        title={label}
         className={cn(
-          'rounded-full bg-foreground/0 transition-colors group-hover/grip:bg-foreground/60 group-active/grip:bg-foreground/80',
-          vertical ? 'h-10 w-[3px]' : 'h-[3px] w-10',
+          'flex h-full min-w-0 items-center gap-1.5 rounded-md px-2.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+          onClose && 'pe-7',
         )}
-      />
+      >
+        {icon}
+        <span className={cn(onClose && 'fade-end max-w-44 font-medium')}>{label}</span>
+        {!!count && <span className="text-faint tabular-nums">{count}</span>}
+      </button>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="absolute end-1 flex size-5 items-center justify-center rounded-sm text-icon-muted outline-none hover:bg-hover hover:text-icon focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      )}
     </div>
   );
 }
 
-/** Switches for the task pane, shown once there is something to show, and —
- *  for admins only — the metrics pane. They sit in the dock's bar while the
- *  dock is open and in the chat header otherwise. */
-export function PaneToggles() {
-  const { t } = useTranslation();
-  const tasksOpen = useUi((s) => s.tasksPanelOpen);
-  const setTasksOpen = useUi((s) => s.setTasksPanelOpen);
-  const metricsOpen = useUi((s) => s.metricsPanelOpen);
-  const setMetricsOpen = useUi((s) => s.setMetricsPanelOpen);
-  const isAdmin = !!useAuth()?.is_admin;
-  const hasTasks = useBgTasks().length > 0;
-  const toggle = (on: boolean) => cn(iconBtn, on && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary');
-  return (
-    <>
-      {(hasTasks || tasksOpen) && (
-        <Tooltip label={tasksOpen ? t('tasks.closePanel') : t('tasks.show')}>
-          <button
-            type="button"
-            aria-pressed={tasksOpen}
-            aria-label={tasksOpen ? t('tasks.closePanel') : t('tasks.show')}
-            onClick={() => setTasksOpen(!tasksOpen)}
-            className={toggle(tasksOpen)}
-          >
-            <LayersIcon className="size-4" />
-          </button>
-        </Tooltip>
-      )}
-      {(isAdmin || metricsOpen) && (
-        <Tooltip label={metricsOpen ? t('metrics.closePanel') : t('metrics.show')}>
-          <button
-            type="button"
-            aria-pressed={metricsOpen}
-            aria-label={metricsOpen ? t('metrics.closePanel') : t('metrics.show')}
-            onClick={() => setMetricsOpen(!metricsOpen)}
-            className={toggle(metricsOpen)}
-          >
-            <GaugeIcon className="size-4" />
-          </button>
-        </Tooltip>
-      )}
-    </>
-  );
-}
-
-type PaneDef = { key: DockPane; node: (className: string) => React.ReactNode };
-
-/** The right-hand dock: file preview, task list and (admins) metrics, each its
- *  own pane.
- *  One open → it takes the whole height; several → they stack, preview on
- *  top, with a draggable divider between neighbours. A single grip on the
- *  left edge resizes the dock as one. Above the panes sits the dock's bar:
- *  the chat's files button (handed over from the chat header, so the title
- *  there gets the whole column) and the switches for its panes.
- *  Full-screen preview lifts out of the dock and covers the chat column (App
- *  gives it a positioned box that stops at the sidebar). */
-export function RightDock() {
+/** The card right of the chat: the open file, the chat's files, its background
+ *  tasks, for admins its metrics, and what fills the context window. One of
+ *  them at a time, picked in the card's head. Its left edge resizes it; spread
+ *  out, the open file covers the chat column. `previewOnly` is the card beside
+ *  a page that is not a chat. */
+export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
   const { t } = useTranslation();
   const sessionId = useChat((s) => s.sessionId);
-  const previewOpen = useUi((s) => s.artifactsOpen && !!s.preview);
-  const tasksOpen = useUi((s) => s.tasksPanelOpen);
-  const metricsOpen = useUi((s) => s.metricsPanelOpen);
-  const fullscreen = useUi((s) => s.previewFullscreen);
+  const dock = useUi((s) => s.dock);
+  const setDock = useUi((s) => s.setDock);
+  const preview = useUi((s) => s.preview);
+  const closePreview = useUi((s) => s.closePreview);
+  const wantsFullscreen = useUi((s) => s.previewFullscreen);
   const setFullscreen = useUi((s) => s.setPreviewFullscreen);
   const width = usePrefs((s) => s.previewWidth);
   const setWidth = usePrefs((s) => s.setPreviewWidth);
-  const sizes = usePrefs((s) => s.dockSizes);
-  const setSizes = usePrefs((s) => s.setDockSizes);
-  // Live values during a drag (avoids persisting on every mousemove).
   const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const [dragSizes, setDragSizes] = useState<DockSizes | null>(null);
-  const dock = useRef<HTMLElement>(null);
-  const paneEls = useRef<Partial<Record<DockPane, HTMLDivElement | null>>>({});
+  const card = useRef<HTMLElement>(null);
+  const isAdmin = !!useAuth()?.is_admin;
+  const narrow = useNarrowWindow();
+  const { outputs, inputs } = useSessionFiles(previewOnly ? null : sessionId);
+  const tasks = useBgTasks();
 
   const onWidthDrag = useCallback((e: React.PointerEvent) => {
     const startX = e.clientX;
-    // From what is on screen: the CSS cap may hold the dock below the stored
+    // From what is on screen: the CSS cap may hold the card below the stored
     // width, and a drag must move it from where the reader sees it.
-    const startWidth = dock.current?.getBoundingClientRect().width ?? width;
-    startDrag(
-      e,
-      'col-resize',
-      (ev) => setDragWidth(clampWidth(startWidth + (startX - ev.clientX))),
-      (ev) => {
-        setWidth(clampWidth(startWidth + (startX - ev.clientX)));
-        setDragWidth(null);
-      },
-    );
+    const startWidth = card.current?.getBoundingClientRect().width ?? width;
+    const at = (ev: PointerEvent) => clampWidth(startWidth + startX - ev.clientX);
+    startDrag(e, 'col-resize', (ev) => setDragWidth(at(ev)), (ev) => { setWidth(at(ev)); setDragWidth(null); });
   }, [width, setWidth]);
 
-  /** Move the divider between two neighbouring panes: their combined height
-   *  stays, it is only shared differently. Weights, not pixels, are stored,
-   *  so the layout keeps its proportions as the window resizes. */
-  const onSplitDrag = useCallback((e: React.PointerEvent, above: DockPane, below: DockPane) => {
-    const a = paneEls.current[above]?.getBoundingClientRect().height ?? 0;
-    const b = paneEls.current[below]?.getBoundingClientRect().height ?? 0;
-    if (a + b <= 0) return;
-    const startY = e.clientY;
-    const weight = sizes[above] + sizes[below];
-    const MIN = 72;
-    const next = (ev: PointerEvent): DockSizes => {
-      const h = Math.min(a + b - MIN, Math.max(MIN, a + (ev.clientY - startY)));
-      const wa = (weight * h) / (a + b);
-      return { ...sizes, [above]: wa, [below]: weight - wa };
-    };
-    startDrag(
-      e,
-      'row-resize',
-      (ev) => setDragSizes(next(ev)),
-      (ev) => {
-        setSizes(next(ev));
-        setDragSizes(null);
-      },
-    );
-  }, [sizes, setSizes]);
+  const tab: DockTab | null =
+    dock === 'preview' ? (preview ? 'preview' : null)
+    : previewOnly || !sessionId || (dock === 'metrics' && !isAdmin) ? null
+    : dock;
+  const fullscreen = tab === 'preview' && wantsFullscreen;
 
   // Escape steps out of full screen (before anything closes the panel).
   useEffect(() => {
@@ -269,55 +127,91 @@ export function RightDock() {
     return () => window.removeEventListener('keydown', onKey);
   }, [fullscreen, setFullscreen]);
 
-  const panes: PaneDef[] = [];
-  if (previewOpen && !fullscreen) panes.push({ key: 'preview', node: (c) => <PreviewPane className={c} /> });
-  if (tasksOpen) panes.push({ key: 'tasks', node: (c) => <Suspense><TasksPane className={cn(paneChrome, c)} /></Suspense> });
-  if (metricsOpen && sessionId) panes.push({ key: 'metrics', node: (c) => <Suspense><MetricsPane className={cn(paneChrome, c)} /></Suspense> });
-  const weights = dragSizes ?? sizes;
-
+  if (!tab) return null;
+  // Where there is no room beside the chat, the card lies over it.
+  const over = narrow || fullscreen;
   return (
-    <>
-      {previewOpen && fullscreen && (
-        // z-40 sits above everything the chat floats — header, scroll-to-bottom
-        // pill (z-30) — so none of it shows through.
-        <PreviewPane className="absolute inset-0 z-40 m-2" />
+    <aside
+      ref={card}
+      aria-label={t('dock.label')}
+      className={cn('app-card flex flex-col', over ? 'z-40 min-w-0 max-w-none! w-full! absolute! inset-0' : 'shrink-0 overflow-visible!')}
+      style={{ width: dragWidth ?? width, maxWidth: 'max(20rem, calc(100% - 23rem))' }}
+    >
+      {!over && (
+        // The gap between the two cards is the handle.
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('preview.resizeDock')}
+          onPointerDown={onWidthDrag}
+          className="absolute inset-y-0 -start-2 z-10 w-2 cursor-col-resize"
+        />
       )}
-      {panes.length > 0 && (
-        // The cap keeps the chat column usable on a narrow window, whatever
-        // width was stored on a wide one.
-        <aside
-          ref={dock}
-          className="flex shrink-0 py-2 pr-2"
-          style={{ width: dragWidth ?? width, maxWidth: 'max(18rem, calc(100% - 22rem))' }}
-        >
-          <Grip orientation="vertical" label={t('preview.resizeDock')} onPointerDown={onWidthDrag} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            {/* Same line as the chat header (top-2, h-7). */}
-            <div className="mb-2 flex h-7 shrink-0 items-center justify-end gap-1">
-              <PaneToggles />
-              {sessionId && <SessionFilesPopover sessionId={sessionId} />}
-            </div>
-            {panes.map((pane, i) => (
-              <Fragment key={pane.key}>
-                {i > 0 && (
-                  <Grip
-                    orientation="horizontal"
-                    label={t('preview.resizeSplit')}
-                    onPointerDown={(e) => onSplitDrag(e, panes[i - 1].key, pane.key)}
-                  />
-                )}
-                <div
-                  ref={(el) => { paneEls.current[pane.key] = el; }}
-                  className="flex min-h-0 flex-col"
-                  style={{ flex: panes.length > 1 ? `${weights[pane.key]} 1 0` : '1 1 0' }}
+      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-muted ps-2.5 pe-2">
+        <div role="tablist" className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {preview && (
+            <Tab
+              selected={tab === 'preview'}
+              onSelect={() => setDock('preview')}
+              label={displayName(preview.name)}
+              icon={<FileTypeIcon path={preview.name} mime={preview.mime} className="size-4 shrink-0" />}
+              onClose={closePreview}
+              closeLabel={t('preview.close')}
+            />
+          )}
+          {!previewOnly && (
+            <>
+              <Tab selected={tab === 'files'} onSelect={() => setDock('files')} label={t('dock.files')} count={outputs.length + inputs.length} />
+              {(tasks.length > 0 || tab === 'tasks') && (
+                <Tab selected={tab === 'tasks'} onSelect={() => setDock('tasks')} label={t('dock.tasks')} count={tasks.length} />
+              )}
+              <Tab selected={tab === 'context'} onSelect={() => setDock('context')} label={t('dock.context')} />
+              {isAdmin && <Tab selected={tab === 'metrics'} onSelect={() => setDock('metrics')} label={t('dock.metrics')} />}
+            </>
+          )}
+        </div>
+        {tab === 'preview' && preview && (
+          <>
+            {!preview.streaming && (
+              <Tooltip label={t('preview.download')}>
+                <Button size="icon" variant="ghost-muted" aria-label={t('preview.download')} onClick={() => { void downloadPreviewFile(preview); }}>
+                  <DownloadIcon />
+                </Button>
+              </Tooltip>
+            )}
+            {!narrow && (
+              <Tooltip label={t(fullscreen ? 'preview.exitFullscreen' : 'preview.fullscreen')}>
+                <Button
+                  size="icon"
+                  variant="ghost-muted"
+                  aria-label={t(fullscreen ? 'preview.exitFullscreen' : 'preview.fullscreen')}
+                  aria-pressed={fullscreen}
+                  onClick={() => setFullscreen(!fullscreen)}
                 >
-                  {pane.node('flex-1')}
-                </div>
-              </Fragment>
-            ))}
+                  {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
+                </Button>
+              </Tooltip>
+            )}
+          </>
+        )}
+        <Tooltip label={t('dock.close')}>
+          <Button size="icon" variant="ghost-muted" aria-label={t('dock.close')} onClick={() => setDock(null)}>
+            {narrow ? <XIcon /> : <PanelRightIcon />}
+          </Button>
+        </Tooltip>
+      </div>
+      <Suspense>
+        {tab === 'preview' && preview ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl"><PreviewContent preview={preview} /></div>
+        ) : (
+          <div key={tab} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+            {tab === 'files' && <FilesPane sessionId={sessionId!} />}
+            {tab === 'tasks' && <TasksPane />}
+            {tab === 'context' && <ContextPane />}
+            {tab === 'metrics' && <MetricsPane />}
           </div>
-        </aside>
-      )}
-    </>
+        )}
+      </Suspense>
+    </aside>
   );
 }

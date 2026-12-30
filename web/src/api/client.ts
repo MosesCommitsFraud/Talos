@@ -1084,7 +1084,7 @@ export interface RagConfig {
 }
 /** Which knowledge sources are configured — drives the composer's mode control. */
 export const fetchCapabilities = () =>
-  getJSON<{ rag: boolean; sql: boolean; sql_databases?: string[]; voice: boolean; voice_streaming: boolean }>(
+  getJSON<{ rag: boolean; sql: boolean; sql_databases?: string[]; compact_threshold?: number; voice: boolean; voice_streaming: boolean }>(
     '/api/capabilities',
   );
 

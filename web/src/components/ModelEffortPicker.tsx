@@ -1,6 +1,6 @@
 import { answersChats } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
-import { CheckIcon, ChevronDownIcon } from '@/lib/icons';
+import { ChevronDownIcon } from '@/lib/icons';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAppSettings, fetchModels } from '@/api/client';
@@ -10,10 +10,6 @@ import { cn } from '@/lib/utils';
 import { Menu, MenuItem, MenuLabel, MenuPopup, MenuSeparator, MenuCheck, MenuTrigger } from './ui/menu';
 import { ModelIcon, iconOf } from './ModelIcon';
 import { activeEffort, effortName, useReasoningEfforts } from './EffortPicker';
-
-function Tick({ on }: { on: boolean }) {
-  return <CheckIcon aria-hidden className={cn('ms-auto size-3.5 shrink-0 text-primary', on ? 'opacity-100' : 'opacity-0')} />;
-}
 
 /** Model + reasoning in one control, Claude-style: the trigger reads
  *  "<model> <effort>" and its menu has two headed parts in the same chrome as
@@ -85,21 +81,17 @@ export function ModelEffortPicker({
         <button
           type="button"
           aria-label={t('modelPicker.switchModel')}
-          // Full text colour for the model, so it stands clearly above the muted
-          // effort beside it in both themes.
-          className="group/model flex h-6 min-w-0 shrink items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus:outline-none focus-visible:outline-none data-[state=open]:bg-accent"
+          className="group/model flex h-7 min-w-0 shrink items-center gap-1.5 rounded-md px-2 text-sm whitespace-nowrap text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-pressed data-[state=open]:text-foreground pointer-coarse:h-9"
         >
-          <ModelIcon icon={currentIcon} className="size-3.5" />
+          <ModelIcon icon={currentIcon} className="size-4" />
           <span className="min-w-0 max-w-32 truncate text-left md:max-w-56">{modelLabel}</span>
           {/* The effort reads as a qualifier of the model, not a second control. */}
-          <span className={cn('shrink-0 font-normal', reasoning ? 'text-muted-foreground' : 'text-muted-foreground/70')}>
-            {effortLabel}
-          </span>
-          <ChevronDownIcon className="-ms-0.5 size-3 shrink-0 text-muted-foreground/70 transition-transform group-data-[state=open]/model:rotate-180" />
+          <span className="shrink-0 text-faint">{effortLabel}</span>
+          <ChevronDownIcon className="size-4 shrink-0 text-icon-muted @max-xs/composer:hidden" />
         </button>
       </MenuTrigger>
 
-      <MenuPopup align="end" side="top" className={'w-64 max-w-[calc(100vw-1.5rem)]'}>
+      <MenuPopup align="start" side="top" className={'w-64 max-w-[calc(100vw-1.5rem)]'}>
         <MenuLabel>{t('modelPicker.model')}</MenuLabel>
         {options.length === 0 && (
           <div className="px-2 pb-1.5 text-xs text-muted-foreground">{t('modelPicker.noEndpoints')}</div>
@@ -117,9 +109,9 @@ export function ModelEffortPicker({
                 icon={iconOf(endpoints, o.endpointId, o.model)}
                 className={cn('size-4', selected ? 'text-foreground' : 'text-muted-foreground')}
               />
-              <span className={cn('min-w-0 truncate', selected && 'font-medium text-strong')}>{displayName(o.model)}</span>
-              <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{o.endpointName}</span>
-              <Tick on={selected} />
+              <span className={cn('min-w-0 truncate', selected && 'font-medium')}>{displayName(o.model)}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-faint">{o.endpointName}</span>
+              <MenuCheck on={selected} />
             </MenuItem>
           );
         })}
@@ -144,11 +136,11 @@ export function ModelEffortPicker({
                 <span className="min-w-0 truncate">{effortName(t, level)}</span>
                 {/* The two ends say which way the scale runs. */}
                 {(i === 0 || i === levels.length - 1) && (
-                  <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
+                  <span className="min-w-0 flex-1 truncate text-xs text-faint">
                     {t(i === 0 ? 'composer.effort.faster' : 'composer.effort.smarter')}
                   </span>
                 )}
-                <Tick on={reasoning && effort === level} />
+                <MenuCheck on={reasoning && effort === level} />
               </MenuItem>
             ))}
             <MenuItem
@@ -158,7 +150,7 @@ export function ModelEffortPicker({
               onSelect={() => { if (reasoning) toggle('reasoning'); }}
             >
               <span className="min-w-0 flex-1 truncate">{t('composer.reasoning.off')}</span>
-              <Tick on={!reasoning} />
+              <MenuCheck on={!reasoning} />
             </MenuItem>
           </>
         ) : (

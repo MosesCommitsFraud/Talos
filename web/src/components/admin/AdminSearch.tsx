@@ -26,6 +26,7 @@ import {
 } from '@/api/client';
 import { matchesBinding, useKeybinds } from '@/lib/keybinds';
 import { useNarrowWindow } from '@/lib/useNarrowWindow';
+import { ROW, ROW_ACTIVE } from '../sidebar/parts';
 import { cn } from '@/lib/utils';
 import { openRagBase, useUi, type AdminPage } from '@/state/ui';
 import { Kbd, KeybindingPill } from '../ui/kbd';
@@ -667,8 +668,9 @@ export function AdminSearch({ pages, icons }: { pages: AdminPage[]; icons: Recor
           aria-label={t('admin.search')}
           aria-expanded={open}
           className={cn(
-            'my-px flex h-[30px] w-full items-center justify-center rounded-lg transition-colors [&_svg]:size-[18px]',
-            open ? 'bg-sidebar-active' : 'hover:bg-sidebar-accent',
+            ROW,
+            'h-9 justify-center [&_svg]:size-4',
+            open && ROW_ACTIVE,
           )}
         >
           <SearchIcon />

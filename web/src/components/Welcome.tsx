@@ -2,16 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchUsageStats, type UsageStats } from '@/api/client';
+import { ChevronDownIcon } from '@/lib/icons';
 import { usePrefs } from '@/state/prefs';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth/AuthGate';
 import { TalosLogo } from './TalosLogo';
+import { Button } from './ui/button';
 import { Segmented } from './ui/segmented';
 import { Section } from './users/parts';
-
-function Logo() {
-  return <TalosLogo className="size-10 shrink-0 text-primary" />;
-}
 
 const GREETING_COUNT = 6;
 
@@ -253,9 +251,8 @@ function StatsPanel() {
   );
 }
 
-/** Empty-chat home screen: logo, a rotating "welcome back" greeting, and a
- *  fun usage-stats panel. Fills the message area; the composer stays at the
- *  bottom of the viewport. */
+/** A fresh chat, above the composer: the mark and a greeting. The composer
+ *  follows in the middle of the card, the activity under it. */
 export function Welcome() {
   const { t } = useTranslation();
   const show = usePrefs((s) => s.visibility.welcomeText);
@@ -267,16 +264,32 @@ export function Welcome() {
   const greeting = firstName ? t(`home.greeting${variant}`, { name: firstName }) : t('messages.welcome');
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      {/* Same 800px column as the composer/messages, content left-aligned. */}
-      <div className="@container/home mx-auto flex w-full max-w-[800px] flex-col items-start gap-6 px-4 py-10">
-        {show && (
-          <div className="flex select-none items-center gap-3">
-            <Logo />
-            <h1 className="text-2xl font-semibold tracking-tight">{greeting}</h1>
-          </div>
-        )}
-        <StatsPanel />
+    <div className="flex min-h-32 flex-[1_1_0] flex-col items-center justify-end overflow-hidden px-6 pb-8">
+      {show && (
+        <>
+          <TalosLogo className="size-9 shrink-0 text-icon" />
+          <h1 className="mt-4 text-center text-2xl font-medium tracking-tight">{greeting}</h1>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Under the composer of a fresh chat: the user's activity, folded into one
+ *  line until it is asked for. Takes as much room as what stands above, which
+ *  keeps the composer in the middle. */
+export function WelcomeFoot() {
+  const { t } = useTranslation();
+  const open = usePrefs((s) => s.homeActivity);
+  const toggle = usePrefs((s) => s.toggleHomeActivity);
+  return (
+    <div className="scroll-fade min-h-0 flex-[1.25_1_0] overflow-y-auto">
+      <div className="@container/home mx-auto w-full max-w-[744px] px-4 pt-1 pb-8">
+        <Button variant="ghost-muted" aria-expanded={open} onClick={toggle} className="aria-expanded:bg-transparent">
+          {t('home.activity')}
+          <ChevronDownIcon className={cn(!open && '-rotate-90')} />
+        </Button>
+        {open && <StatsPanel />}
       </div>
     </div>
   );

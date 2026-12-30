@@ -39,15 +39,8 @@ const PARTS = {
   },
 };
 
-export const POPUP_CLASS = 'w-56 rounded-xl p-1.5';
-/** A submenu's offset counts from its row, which sits inside the parent's padding
- *  and border (about 7 px), not from the parent's edge. 11 leaves a 4 px gap. */
-export const SUB_POPUP_OFFSET = 11;
-export const SUB_POPUP_CLASS = 'max-h-60 w-max min-w-32 max-w-56 overflow-y-auto rounded-lg p-1';
-export const ITEM_CLASS = 'min-h-[30px] rounded-lg px-2.5 text-sm sm:min-h-[30px]';
-export const SUB_ITEM_CLASS = 'min-h-[26px] gap-3 rounded-md px-2 text-sm sm:min-h-[26px] sm:text-sm';
-export const SEPARATOR_CLASS = 'my-1.5';
-const SUB_SEPARATOR_CLASS = 'my-1';
+export const POPUP_CLASS = 'w-56';
+export const SUB_POPUP_CLASS = 'max-h-72 w-max min-w-40 max-w-60 overflow-y-auto';
 
 /** Pressing an item's key while its menu is open runs that item. Radix closes
  *  the menu on a click, which a plain state change could not do for a context
@@ -120,23 +113,23 @@ function LabelSubmenu({
   // Only nine digits to hand out; rows past that are simply mouse-only.
   const keyAt = (index: number) => (index < 9 ? String(index + 1) : undefined);
   const row = (key: string | undefined, text: string, onSelect: () => void, checked = false) => (
-    <Item key={text} className={SUB_ITEM_CLASS} data-menu-key={key} onSelect={onSelect}>
+    <Item key={text} data-menu-key={key} onSelect={onSelect}>
       <span className="min-w-0 flex-1 truncate">{text}</span>
-      {checked ? <CheckIcon className="size-3.5" /> : key && <MenuShortcut>{key}</MenuShortcut>}
+      {checked ? <CheckIcon /> : key && <MenuShortcut>{key}</MenuShortcut>}
     </Item>
   );
   const offset = current ? 1 : 0;
   return (
     <Sub>
-      <SubTrigger className={ITEM_CLASS}>
+      <SubTrigger>
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </SubTrigger>
-      <SubPopup className={SUB_POPUP_CLASS} sideOffset={SUB_POPUP_OFFSET} onKeyDown={pressShortcut}>
+      <SubPopup className={SUB_POPUP_CLASS} onKeyDown={pressShortcut}>
         {current && row(keyAt(0), noneLabel, () => onPick(null))}
         {options.map(({ value, label: text }, index) =>
           row(keyAt(index + offset), text, () => onPick(value), value === current),
         )}
-        {options.length + offset > 0 && <Separator className={SUB_SEPARATOR_CLASS} />}
+        {options.length + offset > 0 && <Separator />}
         {row(keyAt(options.length + offset), newLabel, onNew)}
       </SubPopup>
     </Sub>
@@ -170,7 +163,7 @@ export function SessionMenuPopup({
     onSelect: () => void,
     extra?: { variant?: 'destructive'; disabled?: boolean },
   ) => (
-    <Item className={ITEM_CLASS} data-menu-key={key} onSelect={onSelect} {...extra}>
+    <Item data-menu-key={key} onSelect={onSelect} {...extra}>
       <span className="min-w-0 flex-1 truncate">{text}</span>
       <MenuShortcut>{key.toUpperCase()}</MenuShortcut>
     </Item>
@@ -181,7 +174,7 @@ export function SessionMenuPopup({
       {row('u', t(unread ? 'sidebar.markRead' : 'sidebar.markUnread'), actions.toggleUnread)}
       {row('r', t('sidebar.rename'), actions.rename)}
       {row('f', t('sidebar.fork'), actions.fork)}
-      <Separator className={SEPARATOR_CLASS} />
+      <Separator />
       <LabelSubmenu
         kind={kind}
         label={t('sidebar.moveToSection')}
@@ -202,7 +195,7 @@ export function SessionMenuPopup({
         onPick={actions.moveToProject}
         onNew={actions.newProject}
       />
-      <Separator className={SEPARATOR_CLASS} />
+      <Separator />
       {row('a', t('sidebar.archive'), actions.archive)}
       {/* The server refuses to delete a pinned chat, so unpinning comes first. */}
       {row('d', t('common.delete'), actions.remove, { variant: 'destructive', disabled: pinned })}

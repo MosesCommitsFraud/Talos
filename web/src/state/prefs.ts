@@ -150,11 +150,15 @@ interface PrefsState {
   showForks: boolean;
   showEmptySections: boolean;
   unreadOnly: boolean;
-  /** Width (px) of the right-hand dock (file preview and/or task list). */
+  /** Width (px) of the card right of the chat. */
   previewWidth: number;
-  /** Relative heights of the dock's panes when several are open (flex-grow
-   *  weights; only the ratio between open panes matters). */
-  dockSizes: DockSizes;
+  /** Width (px) of the sidebar. */
+  sidebarWidth: number;
+  /** The activity figures under a fresh chat's composer. */
+  homeActivity: boolean;
+  toggleHomeActivity: () => void;
+  /** Projects whose chats are unfolded in the sidebar. */
+  expandedProjects: string[];
   /** Artifacts page layout: rows with dates, or preview tiles. */
   artifactsView: 'list' | 'grid';
   setTheme: (t: Theme) => void;
@@ -185,16 +189,14 @@ interface PrefsState {
   /** Unfold and unfilter so that every chat is on screen. Sort orders stay. */
   revealAllChats: () => void;
   setPreviewWidth: (px: number) => void;
-  setDockSizes: (sizes: DockSizes) => void;
+  setSidebarWidth: (px: number) => void;
+  toggleProjectExpanded: (id: string, expanded?: boolean) => void;
   setArtifactsView: (v: 'list' | 'grid') => void;
 }
 
 export type ListGroup = 'section' | 'none';
 
-export type DockPane = 'preview' | 'tasks' | 'metrics';
-export type DockSizes = Record<DockPane, number>;
-/** Preview and metrics get the most room. */
-export const DEFAULT_DOCK_SIZES: DockSizes = { preview: 3, tasks: 2, metrics: 3 };
+export const SIDEBAR_WIDTH = { default: 248, min: 200, max: 400 };
 
 export const usePrefs = create<PrefsState>()(
   persist(
@@ -226,7 +228,10 @@ export const usePrefs = create<PrefsState>()(
       showEmptySections: true,
       unreadOnly: false,
       previewWidth: 480,
-      dockSizes: DEFAULT_DOCK_SIZES,
+      sidebarWidth: SIDEBAR_WIDTH.default,
+      expandedProjects: [],
+      homeActivity: false,
+      toggleHomeActivity: () => set((s) => ({ homeActivity: !s.homeActivity })),
       artifactsView: 'list',
       setTheme: (theme) => set({ theme }),
       setDensity: (density) => set({ density }),
@@ -299,7 +304,12 @@ export const usePrefs = create<PrefsState>()(
       }),
       revealAllChats: () => set({ collapsedSections: [], collapsedForks: [], showForks: true, unreadOnly: false }),
       setPreviewWidth: (previewWidth) => set({ previewWidth }),
-      setDockSizes: (dockSizes) => set({ dockSizes }),
+      setSidebarWidth: (sidebarWidth) => set({ sidebarWidth }),
+      toggleProjectExpanded: (id, expanded) => set((s) => {
+        const open = s.expandedProjects.includes(id);
+        if (expanded === open) return {};
+        return { expandedProjects: open ? s.expandedProjects.filter((p) => p !== id) : [...s.expandedProjects, id] };
+      }),
       setArtifactsView: (artifactsView) => set({ artifactsView }),
     }),
     {
@@ -312,7 +322,6 @@ export const usePrefs = create<PrefsState>()(
           ...p,
           visibility: withThinkingDefault({ ...DEFAULT_VISIBILITY, ...(p.visibility ?? {}) }),
           useWeb: webChosen() ? (p.useWeb ?? true) : true,
-          dockSizes: { ...DEFAULT_DOCK_SIZES, ...(p.dockSizes ?? {}) },
           deepResearch: false,
           lang: pickLang(p.lang, p.langChosen),
           // Projects were bare names before they gained a description.

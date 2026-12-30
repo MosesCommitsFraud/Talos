@@ -845,8 +845,8 @@ export function ReadOnlyChatNotice({
   });
   const owner = members?.find((m) => m.username === chat.owner);
   return (
-    <div className="mx-auto w-full max-w-[800px] px-4 pb-3">
-      <div className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+    <div className="mx-auto w-full max-w-[744px] px-3 pb-3">
+      <div className="flex items-center gap-3 rounded-xl bg-(--composer) px-4 py-3 text-sm shadow-raised text-muted-foreground">
         <EyeIcon className="size-4 shrink-0" />
         <span className="min-w-0 flex-1">
           {t('projects.readOnlyChat', { owner: owner ? memberLabel(owner) : (chat.owner ?? '') })}

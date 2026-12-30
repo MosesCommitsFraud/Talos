@@ -12,7 +12,7 @@ export function PendingQuestion() {
   const question = useChat(selectPendingQuestion);
   if (!question) return null;
   return (
-    <div className="mx-auto mb-3 w-full max-w-[800px] px-4">
+    <div className="mx-auto mb-2 w-full max-w-[744px] px-3">
       {/* Keyed by message so a new question starts with a fresh draft. */}
       <AskUser key={question.id} msg={question} />
     </div>

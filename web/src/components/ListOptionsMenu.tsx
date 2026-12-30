@@ -1,19 +1,14 @@
-import { CheckIcon, ListFilterIcon } from '@/lib/icons';
+import { ListFilterIcon } from '@/lib/icons';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { usePrefs, type ListGroup, type SortMode } from '@/state/prefs';
-import {
-  ITEM_CLASS,
-  POPUP_CLASS,
-  SEPARATOR_CLASS,
-  SUB_ITEM_CLASS,
-  SUB_POPUP_CLASS,
-  SUB_POPUP_OFFSET,
-} from './SessionMenu';
+import { POPUP_CLASS, SUB_POPUP_CLASS } from './SessionMenu';
+import { END_BUTTON } from './sidebar/parts';
 import { Tooltip } from './ui/misc';
 import {
   Menu,
+  MenuCheck,
   MenuItem,
   MenuPopup,
   MenuSeparator,
@@ -49,14 +44,13 @@ function Choice({
 }) {
   return (
     <MenuItem
-      className={SUB_ITEM_CLASS}
       onSelect={(event) => {
         if (keepOpen) event.preventDefault();
         onPick();
       }}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <CheckIcon className={cn('size-3.5', !checked && 'invisible')} />
+      <MenuCheck on={checked} />
     </MenuItem>
   );
 }
@@ -65,11 +59,11 @@ function Choice({
 function SubRow({ label, value, children }: { label: string; value?: string; children: React.ReactNode }) {
   return (
     <MenuSub>
-      <MenuSubTrigger className={ITEM_CLASS}>
+      <MenuSubTrigger>
         <span className="flex-1 whitespace-nowrap pe-4">{label}</span>
-        {value && <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{value}</span>}
+        {value && <span className="shrink-0 whitespace-nowrap text-xs text-faint">{value}</span>}
       </MenuSubTrigger>
-      <MenuSubPopup className={SUB_POPUP_CLASS} sideOffset={SUB_POPUP_OFFSET}>
+      <MenuSubPopup className={SUB_POPUP_CLASS}>
         {children}
       </MenuSubPopup>
     </MenuSub>
@@ -127,14 +121,11 @@ export function ListOptionsMenu({
           <button
             type="button"
             aria-label={t('sidebar.listOptions')}
-            className={cn(
-              // aria-expanded, not data-state: the tooltip wrapped around this
-              // button writes its own open/closed state into that attribute.
-              'flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground aria-expanded:bg-foreground/10 aria-expanded:text-foreground',
-              className,
-            )}
+            // aria-expanded, not data-state: the tooltip wrapped around this
+            // button writes its own open/closed state into that attribute.
+            className={cn(END_BUTTON, className)}
           >
-            <ListFilterIcon className="size-3.5" />
+            <ListFilterIcon />
           </button>
         </MenuTrigger>
       </Tooltip>
@@ -188,26 +179,26 @@ export function ListOptionsMenu({
             onPick={() => setListOptions({ unreadOnly: !unreadOnly })}
           />
         </SubRow>
-        <MenuSeparator className={SEPARATOR_CLASS} />
-        <MenuItem className={ITEM_CLASS} disabled={unreadCount === 0} onSelect={onMarkAllRead}>
+        <MenuSeparator />
+        <MenuItem disabled={unreadCount === 0} onSelect={onMarkAllRead}>
           <span className="flex-1 whitespace-nowrap pe-4">{t('sidebar.markAllRead')}</span>
           {unreadCount > 0 && (
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{unreadCount}</span>
+            <span className="shrink-0 text-xs tabular-nums text-faint">{unreadCount}</span>
           )}
         </MenuItem>
         <MenuItem
-          className={ITEM_CLASS}
+         
           onSelect={() => {
             newSectionPending.current = true;
           }}
         >
           {t('sidebar.newSection')}
         </MenuItem>
-        <MenuSeparator className={SEPARATOR_CLASS} />
-        <MenuItem className={ITEM_CLASS} disabled={isDefault} onSelect={resetListOptions}>
+        <MenuSeparator />
+        <MenuItem disabled={isDefault} onSelect={resetListOptions}>
           {t('sidebar.resetDefaults')}
         </MenuItem>
-        <MenuItem className={ITEM_CLASS} disabled={!canViewAll} onSelect={onViewAll}>
+        <MenuItem disabled={!canViewAll} onSelect={onViewAll}>
           {t('sidebar.viewAll')}
         </MenuItem>
       </MenuPopup>

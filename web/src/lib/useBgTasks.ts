@@ -28,7 +28,7 @@ export function useBgTasks(): BgTask[] {
   const delegating = useChat((s) =>
     s.streaming && s.messages.some((m) => (m.tools ?? []).some((c) => c.tool === 'delegate' && c.status === 'running')),
   );
-  const paneOpen = useUi((s) => s.tasksPanelOpen);
+  const paneOpen = useUi((s) => s.dock === 'tasks');
   const { data, refetch } = useQuery({
     queryKey: ['bg-tasks', sessionId],
     queryFn: () => fetchBgTasks(sessionId as string),

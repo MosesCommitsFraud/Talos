@@ -20,15 +20,13 @@ export function useNarrowWindow(): boolean {
 }
 
 /** True while the sidebar is not taking a column: collapsed by the user, or
- *  collapsed because the window is narrow and it has not been opened there.
- *  Its expand button then floats over the top-left corner of the page, so
- *  whatever a page puts there (a title, a back button) has to leave it room. */
+ *  because the window is narrow, where it opens as a drawer. The buttons that
+ *  bring it back then stand at the top left of the page, so whatever a page
+ *  puts there (a title, a back button) has to leave them room. */
 export function useSidebarAway(): boolean {
   const collapsed = usePrefs((s) => s.sidebarCollapsed);
-  const narrowOpen = useUi((s) => s.sidebarNarrowOpen);
   const narrow = useNarrowWindow();
   // The admin area has a navigation of its own that always takes its column.
   const inAdmin = useUi((s) => isAdminView(s.view));
-  if (inAdmin) return false;
-  return narrow ? !narrowOpen : collapsed;
+  return !inAdmin && (narrow || collapsed);
 }

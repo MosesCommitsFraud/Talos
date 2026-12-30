@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpIcon,
   CirclePauseIcon,
   CircleStopIcon,
-  CornerDownLeftIcon,
   Loader2Icon,
   MicIcon,
   PaperclipIcon,
@@ -20,36 +20,21 @@ import { useUi } from '@/state/ui';
 import { cn } from '@/lib/utils';
 import { useDictation } from '@/lib/useDictation';
 import { artifactSelectionLocator } from '@/lib/artifactSelection';
-import { ContextMeter } from './ContextMeter';
 import { ComposerAddMenu, DeepResearchChip } from './ComposerAddMenu';
 import { ComposerAttachments } from './ComposerAttachments';
 import { ComposerMentionMenu, mentionQuery, mentionRuns, mentionStartBefore, useMentionItems, type MentionItem } from './ComposerMentionMenu';
 import { useSessionFiles } from '@/lib/useSessionFiles';
 import { QueuedMessages } from './QueuedMessages';
 import { ModelEffortPicker } from './ModelEffortPicker';
+import { Button, buttonVariants } from './ui/button';
 import { Tooltip } from './ui/misc';
 
 /** How tall the input may grow before it starts scrolling. */
 const MAX_INPUT_HEIGHT = 220;
 
-/** Plate size for the controls pinned inside the input box. The row's padding
- *  makes up the difference to the shorter text line, so a plate and the last
- *  line of text share one centre. The small radius keeps the hover plate a
- *  square: at this size `rounded-lg` reads as a circle. */
-const INLINE_CONTROL = 'size-[1.625rem] rounded-full';
-
-/** Icons in the box stand at the ends of the scale, a step past the text colour. */
-const CONTROL_COLOR = 'text-neutral-700 dark:text-white';
-
-/** One icon control inside the box: plate only on hover. */
-const CONTROL = `flex shrink-0 cursor-pointer items-center justify-center transition-colors active:scale-95 [&_svg]:size-[18px] [&_svg]:stroke-[2.25] ${INLINE_CONTROL}`;
-
-/** Gap the text keeps from the controls pinned inside the box. */
-const CONTROL_GAP = 8;
-
-/** Typography shared by the input and its measuring twin — they have to wrap
- *  identically or the animated height lands on the wrong line count. */
-const INPUT_TEXT = 'text-lg leading-[1.25rem]';
+/** Typography and padding shared by the input, its measuring twin and the plates
+ *  behind references: they have to wrap identically. */
+const INPUT_TEXT = 'px-4 pt-3.5 pb-2 text-base leading-[1.3125rem]';
 
 type SlashCommand = {
   name: string;
@@ -95,10 +80,8 @@ function MicButton({
         disabled={status === 'finalizing'}
         aria-label={label}
         className={cn(
-          CONTROL,
-          status === 'recording'
-            ? 'animate-pulse bg-red-500/10 text-red-500 hover:bg-red-500/20'
-            : `${CONTROL_COLOR} hover:bg-accent disabled:opacity-50`,
+          buttonVariants({ size: 'icon', variant: 'ghost-muted' }),
+          status === 'recording' && 'animate-pulse bg-destructive-soft text-destructive hover:bg-destructive-soft hover:text-destructive [&_svg]:text-current hover:[&_svg]:text-current',
         )}
       >
         {status === 'finalizing' ? <Loader2Icon className="animate-spin" /> : <MicIcon />}
@@ -107,9 +90,8 @@ function MicButton({
   );
 }
 
-/** The control left of the mic. While a turn runs on an empty box it is the
- *  filled rounded square that stops it; once there is something to send it is
- *  Enter; on an idle, empty box there is nothing to act on, so it isn't there. */
+/** The button at the box's end. Enter while there is something to send, a stop
+ *  square while a turn runs on an empty box; otherwise it waits, dimmed. */
 function PrimaryAction({
   kind,
   onStop,
@@ -120,30 +102,23 @@ function PrimaryAction({
   onSend: () => void;
 }) {
   const { t } = useTranslation();
-  if (!kind) return null;
   const label = kind === 'stop' ? t('composer.stop') : t('composer.send');
   return (
     <Tooltip label={label} side="top">
-      <button
-        // Keyed, so each swap plays the small entrance instead of morphing.
-        key={kind}
-        type="button"
+      <Button
+        size="icon"
         onClick={kind === 'stop' ? onStop : onSend}
+        disabled={!kind}
         aria-label={label}
-        className={cn(
-          CONTROL,
-          'composer-control-in hover:bg-accent',
-          CONTROL_COLOR,
-        )}
       >
         {kind === 'stop' ? (
-          <svg viewBox="0 0 12 12" aria-hidden="true" className="!size-3">
-            <rect width="12" height="12" rx="3" fill="currentColor" />
+          <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4">
+            <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
           </svg>
         ) : (
-          <CornerDownLeftIcon aria-hidden="true" />
+          <ArrowUpIcon />
         )}
-      </button>
+      </Button>
     </Tooltip>
   );
 }
@@ -180,10 +155,6 @@ export function Composer() {
   const dragDepth = useRef(0);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
-  const inputRow = useRef<HTMLDivElement>(null);
-  const inputBox = useRef<HTMLDivElement>(null);
-  const inputLead = useRef<HTMLDivElement>(null);
-  const inputTrail = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const slashMenu = useRef<HTMLDivElement>(null);
   const previousSlashIndex = useRef(0);
@@ -369,44 +340,32 @@ export function Composer() {
   const autoresize = () => {
     const el = textarea.current;
     const twin = mirror.current;
-    const row = inputRow.current;
-    const box = inputBox.current;
     if (!el) return;
-    if (!twin || !row || !box) {
+    if (!twin) {
       el.style.height = 'auto';
       el.style.height = `${Math.min(el.scrollHeight, MAX_INPUT_HEIGHT)}px`;
       return;
     }
     // The trailing newline keeps a just-opened line from collapsing away.
     twin.textContent = `${el.value}\n`;
-    const pad = getComputedStyle(row);
-    const inner = row.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
-    const lead = inputLead.current?.offsetWidth ?? 0;
-    const trail = inputTrail.current?.offsetWidth ?? 0;
-    // The text keeps to the lane between the pinned controls, also once it
-    // wraps, so the box grows by exactly the lines it needs.
-    const lanePad = (lead ? lead + CONTROL_GAP : 0) + (trail ? trail + CONTROL_GAP : 0);
-    twin.style.width = `${Math.max(1, inner - lanePad)}px`;
-    const height = Math.min(twin.scrollHeight, MAX_INPUT_HEIGHT);
-    // Margins, not a re-render: this runs on every keystroke, and the controls
-    // appearing or leaving moves the text by CSS transition for free.
-    box.style.marginInlineStart = lead ? `${lead + CONTROL_GAP}px` : '0px';
-    box.style.marginInlineEnd = trail ? `${trail + CONTROL_GAP}px` : '0px';
+    const height = Math.min(twin.offsetHeight, MAX_INPUT_HEIGHT);
     el.style.height = `${height}px`;
     // A scrollbar while the box is still growing is just the animation lagging
     // the content; only a genuinely capped input scrolls.
     el.style.overflowY = height >= MAX_INPUT_HEIGHT ? 'auto' : 'hidden';
   };
 
-  // Widths change without the text changing: mount, viewport resize, and the
-  // control set itself (mic appearing once capabilities load, Enter ↔ stop ↔ none).
+  // The width changes without the text changing: mount, a resized window, the
+  // card beside the chat opening.
   useEffect(() => {
     autoresize();
-    const onResize = () => autoresize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const twin = mirror.current?.parentElement;
+    if (!twin) return;
+    const observer = new ResizeObserver(() => autoresize());
+    observer.observe(twin);
+    return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [caps?.voice, primaryAction, dictating, prefs.visibility.composerAttach, prefs.deepResearch]);
+  }, [dictating]);
 
   const attach = async (files: FileList | File[]) => {
     const list = Array.from(files);
@@ -550,40 +509,16 @@ export function Composer() {
     void queryClient.refetchQueries({ queryKey: ['sessions'], type: 'active' });
   };
 
-  // Enter, stop and mic: the same controls in the same order in both layouts.
-  const trailingControls = (
-    <div className="flex items-center gap-2.5">
-      <PrimaryAction
-        kind={primaryAction}
-        onStop={stop}
-        onSend={() => {
-          // Mirrors the Enter key: confirm a running dictation, send otherwise.
-          if (dictation.status === 'recording') dictation.confirm();
-          else void submit();
-        }}
-      />
-      {caps?.voice && (
-        <MicButton
-          status={dictation.status}
-          onClick={() => {
-            if (dictation.status === 'recording') dictation.confirm();
-            else if (dictation.status === 'idle') void dictation.start();
-          }}
-        />
-      )}
-    </div>
-  );
-
   return (
-    <div className="mx-auto w-full max-w-[800px] px-4 pb-2">
+    <div className="mx-auto w-full max-w-[744px] px-3 pb-3">
       {/* Drop overlay — covers only the chat area (portaled into <main>, which is
           position:relative), so the sidebar and side panels stay clear. Shown
           while dragging files anywhere over the chat column. */}
       {dragging && dropZone && createPortal(
-        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-[2px]">
-          <div className="flex flex-col items-center gap-3 rounded-md border-2 border-dashed border-primary/50 bg-card/90 px-12 py-9 shadow-lg">
-            <PaperclipIcon className="size-7 text-primary" />
-            <span className="text-base font-medium text-foreground">{t('composer.dropFiles')}</span>
+        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/80">
+          <div className="flex flex-col items-center gap-3 rounded-xl bg-layer-1 px-12 py-9 shadow-overlay">
+            <PaperclipIcon className="size-6 text-icon" />
+            <span className="text-sm font-medium text-foreground">{t('composer.dropFiles')}</span>
           </div>
         </div>,
         dropZone,
@@ -591,16 +526,13 @@ export function Composer() {
       <QueuedMessages />
       <div
         className={cn(
-          // Dark mode: a panel clearly lighter than the page, which is all that
-          // sets it apart, so the frame is barely there. Light mode shares the page
-          // background, so a faint frame and a whisper of shadow do that job. Focus
-          // changes nothing: the caret says it all.
-          '@container/composer relative rounded-xl border border-foreground/[0.08] bg-background shadow-[0_1px_2px_rgba(0,0,0,0.03),0_6px_16px_-8px_rgba(0,0,0,0.07)] transition-colors duration-200 dark:border-foreground/[0.05] dark:bg-[color-mix(in_srgb,var(--background)_90%,white)] dark:shadow-none',
-          dragging && 'border-primary/60 ring-2 ring-primary/30',
+          // Raised off the card. Focus changes nothing: the caret says it all.
+          '@container/composer relative rounded-xl bg-(--composer) shadow-raised',
+          dragging && 'outline-2 outline-ring',
         )}
       >
         {slashItems.length > 0 && (
-          <div ref={slashMenu} className="surface-menu absolute inset-x-0 bottom-full z-40 mb-1.5 max-h-64 overflow-y-auto rounded-lg p-1 text-popover-foreground">
+          <div ref={slashMenu} className="surface-menu popup-in absolute inset-x-0 bottom-full z-40 mb-2 max-h-72 overflow-y-auto rounded-lg p-1">
             {slashItems.map((command, index) => (
               <button
                 key={command.name}
@@ -617,12 +549,12 @@ export function Composer() {
                 }}
                 onMouseEnter={() => setSlashIndex(index)}
                 className={cn(
-                  'flex min-h-8 w-full cursor-default items-center gap-2 rounded-sm px-2 text-left sm:min-h-7',
-                  index === slashIndex && 'bg-accent text-accent-foreground',
+                  'flex min-h-8 w-full items-center gap-3 rounded-md px-2.5 text-left text-sm pointer-coarse:min-h-10',
+                  index === slashIndex && 'bg-hover',
                 )}
               >
-                <span className="w-20 shrink-0 font-mono text-xs font-medium text-primary">/{command.name}</span>
-                <span className="min-w-0 truncate text-2xs leading-none text-muted-foreground">{command.description}</span>
+                <span className="w-20 shrink-0 font-medium">/{command.name}</span>
+                <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
               </button>
             ))}
           </div>
@@ -637,19 +569,15 @@ export function Composer() {
         />
         {artifactSelection && (
           <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-2 py-1 text-xs">
-              <ScanSearchIcon className="size-3.5 text-primary" />
+            <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-layer-2 px-2 text-xs shadow-hairline">
+              <ScanSearchIcon className="size-3.5 text-icon-muted" />
               <span className="max-w-64 truncate">{t('composer.selectionChip', { locator: artifactSelectionLocator(artifactSelection) ? ` ${artifactSelectionLocator(artifactSelection)}` : '' })}</span>
               <button type="button" aria-label={t('composer.removeArtifactSelection')} onClick={() => setArtifactSelection(null)} className="text-muted-foreground hover:text-foreground"><XIcon className="size-3" /></button>
             </span>
           </div>
         )}
 
-        <div ref={inputRow} className="relative px-2.5 py-[0.5625rem]">
-          {/* Text block, inset between the pinned controls below (see autoresize).
-              DM Sans sits high in its line box, so the 1px puts the capitals on
-              the centre line the icons share. Offset only: layout stays put. */}
-          <div ref={inputBox} className="relative top-px min-w-0 transition-[margin] duration-150 ease-out">
+        <div className="relative">
           {dictating && (
             <div
               aria-live="polite"
@@ -671,7 +599,7 @@ export function Composer() {
             ref={mirror}
             aria-hidden="true"
             className={cn(
-              'pointer-events-none invisible absolute left-0 top-0 break-words whitespace-pre-wrap',
+              'pointer-events-none invisible absolute inset-x-0 top-0 min-h-16 break-words whitespace-pre-wrap',
               INPUT_TEXT,
             )}
           />
@@ -690,7 +618,7 @@ export function Composer() {
               {runs.map((run, i) =>
                 run.mention ? (
                   // The shadow widens the plate without moving a single glyph.
-                  <mark key={i} className="rounded-[5px] bg-primary/20 text-transparent shadow-[0_0_0_2px_color-mix(in_srgb,var(--primary)_20%,transparent)]">
+                  <mark key={i} className="rounded-sm bg-primary/20 text-transparent shadow-[0_0_0_2px_color-mix(in_srgb,var(--primary)_20%,transparent)]">
                     {run.text}
                   </mark>
                 ) : (
@@ -761,44 +689,71 @@ export function Composer() {
               if (files.length) { e.preventDefault(); void attach(files); }
             }}
             className={cn(
-              'relative block w-full resize-none bg-transparent text-strong outline-none transition-[height] duration-150 ease-out placeholder:text-muted-foreground/65 dark:placeholder:text-muted-foreground',
+              'relative block w-full resize-none bg-transparent text-foreground outline-none transition-[height] duration-120 ease-out placeholder:text-faint',
               INPUT_TEXT,
             )}
             style={{ maxHeight: MAX_INPUT_HEIGHT }}
           />
-          </div>
-          {/* The controls are pinned to the bottom of the box: add on the left,
-              Enter/stop and mic on the right, on the last line of the text. */}
+        </div>
+        {/* The controls on a row of their own under the text. */}
+        <div className="flex h-10 items-center gap-0.5 px-2 pb-2 pointer-coarse:h-12">
           {prefs.visibility.composerAttach && (
-            <div ref={inputLead} className="absolute bottom-1.5 start-2.5 flex items-center gap-1">
-              <ComposerAddMenu
-                onAttach={() => fileInput.current?.click()}
-                // A lone slash is what opens the command list, as if typed.
-                onSlash={() => {
-                  setText('/');
-                  requestAnimationFrame(() => {
-                    const el = textarea.current;
-                    if (!el) return;
-                    el.focus();
-                    el.setSelectionRange(1, 1);
-                  });
-                }}
-                uploading={uploading}
-                showMic={!!caps?.voice}
-                className={INLINE_CONTROL}
-              />
-              <DeepResearchChip />
-            </div>
+            <ComposerAddMenu
+              onAttach={() => fileInput.current?.click()}
+              // A lone slash is what opens the command list, as if typed.
+              onSlash={() => {
+                setText('/');
+                requestAnimationFrame(() => {
+                  const el = textarea.current;
+                  if (!el) return;
+                  el.focus();
+                  el.setSelectionRange(1, 1);
+                });
+              }}
+              uploading={uploading}
+              showMic={!!caps?.voice}
+            />
           )}
-          <div ref={inputTrail} className="absolute bottom-1.5 end-2.5 flex items-center gap-1">
-            {trailingControls}
+          <DeepResearchChip />
+          <div className="ms-auto flex shrink-0 items-center gap-1.5">
+            {caps?.voice && (
+              <MicButton
+                status={dictation.status}
+                onClick={() => {
+                  if (dictation.status === 'recording') dictation.confirm();
+                  else if (dictation.status === 'idle') void dictation.start();
+                }}
+              />
+            )}
+            <PrimaryAction
+              kind={dictation.status === 'recording' ? 'send' : primaryAction}
+              onStop={stop}
+              onSend={() => {
+                // Mirrors the Enter key: confirm a running dictation, send otherwise.
+                if (dictation.status === 'recording') dictation.confirm();
+                else void submit();
+              }}
+            />
           </div>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ''; }}
+          />
         </div>
       </div>
 
+      {/* The model stands under the box, not in it: the box holds the message
+          and nothing to choose from. */}
+      <div className="mt-1.5 flex min-w-0 items-center px-1">
+        <ModelEffortPicker visible={prefs.visibility.composerModelPicker} />
+      </div>
+
       {goal && !['completed', 'cancelled'].includes(goal.status) && (
-        <div className="mt-2 flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
-          <span className={cn('size-2 shrink-0 rounded-full', goal.status === 'running' ? 'animate-pulse bg-emerald-500' : goal.status === 'blocked' ? 'bg-destructive' : 'bg-amber-500')} />
+        <div className="mt-2 flex h-8 items-center gap-2 rounded-lg bg-layer-1 px-3 text-xs">
+          <span className={cn('size-2 shrink-0 rounded-full', goal.status === 'running' ? 'bg-success' : goal.status === 'blocked' ? 'bg-destructive' : 'bg-warning')} />
           <span className="min-w-0 flex-1 truncate" title={goal.status === 'blocked' && goal.reason ? goal.reason : goal.objective} data-goal-status={goal.status}>
             {t('composer.goal.label')} · {t(`composer.goal.${goal.status}`)} · {t('composer.goal.round', { round: goal.maxRounds ? `${goal.iteration}/${goal.maxRounds}` : String(goal.iteration) })} · {goal.status === 'blocked' && goal.reason ? goal.reason : goal.objective}
           </span>
@@ -812,24 +767,8 @@ export function Composer() {
       )}
       {commandError && <p className="mt-1 text-center text-xs text-destructive">{commandError}</p>}
 
-      {/* Control row under the box: the model+effort picker with the context meter. */}
-      <div className="mt-2 flex min-w-0 flex-nowrap items-center justify-end gap-3">
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ''; }}
-        />
-
-        <div className="me-2 flex shrink-0 flex-nowrap items-center justify-end gap-1">
-          <ModelEffortPicker visible={prefs.visibility.composerModelPicker} />
-
-          {sessionId && prefs.visibility.contextMeter && <ContextMeter />}
-        </div>
-      </div>
       {dictation.error && !dictating && (
-        <p className="mt-1 text-center text-2xs leading-tight text-red-500">
+        <p className="mt-1 text-center text-xs text-destructive">
           {dictation.error === 'mic-denied'
             ? t('composer.micDenied')
             : dictation.error === 'insecure-context'

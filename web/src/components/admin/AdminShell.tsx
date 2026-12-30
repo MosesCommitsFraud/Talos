@@ -16,7 +16,6 @@ import {
   PlugZapIcon,
   ServerIcon,
   SettingsIcon,
-  ShieldIcon,
   TicketIcon,
   UsersIcon,
   WrenchIcon,
@@ -38,6 +37,7 @@ import { McpServersPanel } from '../settings/McpServersPanel';
 import { PluginsPanel } from '../settings/PluginsPanel';
 import { SandboxesPanel } from '../settings/SandboxesPanel';
 import { SkillsAdminPage } from '../pages/CustomizeWorkspace';
+import { GROUP, HEADER, ROW, ROW_ACTIVE } from '../sidebar/parts';
 import { Segmented } from '../ui/segmented';
 import { DevicePanel } from './DevicePanel';
 import { AdminSearch } from './AdminSearch';
@@ -92,28 +92,22 @@ export function AdminNav() {
   const setView = useUi((s) => s.setView);
   const label = (p: AdminPageId) => t(`admin.nav.${p}`);
 
-  // Same measures as the chat sidebar (w-64, 48 px header, 30 px rows, 18 px
-  // icons), so switching between the two moves nothing. Below 860 px — where
-  // the chat sidebar collapses — it keeps its icons only.
-  const row = 'my-px flex h-[30px] w-full items-center gap-2.5 rounded-lg px-2 text-sm transition-colors [&_svg]:size-[18px] [&_svg]:shrink-0 max-[860px]:justify-center';
+  // The chat sidebar's rows, so switching between the two moves nothing. Below
+  // 860 px, where that one becomes a drawer, this keeps its icons only.
+  const row = cn(ROW, 'gap-2 px-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:shrink-0 max-[860px]:h-9 max-[860px]:justify-center');
   return (
-    <nav aria-label={t('admin.title')} className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar text-strong max-[860px]:w-14">
-      <div className="flex h-12 shrink-0 items-center px-3 max-[860px]:justify-center max-[860px]:px-2">
-        <span className="truncate text-xl font-semibold tracking-tight text-primary max-[860px]:hidden">{t('admin.title')}</span>
-        <ShieldIcon className="hidden size-5 text-primary max-[860px]:block" />
-      </div>
-      <div className="px-2">
-        <AdminSearch pages={pages} icons={ICONS} />
-        <button type="button" onClick={() => setView('chat')} title={t('admin.back')} className={cn(row, 'bg-sidebar-active')}>
-          <span className="flex size-5 shrink-0 items-center justify-center"><ArrowLeftIcon /></span>
+    <nav aria-label={t('admin.title')} className="flex w-62 shrink-0 flex-col bg-deep max-[860px]:w-14">
+      <div className="flex shrink-0 flex-col gap-0.5 px-2 pt-2.5 pb-3">
+        <button type="button" onClick={() => setView('chat')} title={t('admin.back')} className={cn(row, 'mb-3')}>
+          <ArrowLeftIcon className="text-icon-muted" />
           <span className="min-w-0 flex-1 truncate text-left max-[860px]:hidden">{t('admin.back')}</span>
         </button>
+        <AdminSearch pages={pages} icons={ICONS} />
       </div>
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div className="scroll-fade min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4">
         {GROUPS.map((g) => (
-          <div key={g.id} className="mt-3 first:mt-1">
-            <div className="px-2 pb-1 text-xs font-medium text-muted-foreground max-[860px]:hidden">{t(`admin.groups.${g.id}`)}</div>
-            <div className="mx-1 mb-1 hidden h-px bg-border max-[860px]:block" />
+          <div key={g.id} className={GROUP}>
+            <div className={cn(HEADER, 'max-[860px]:hidden')}>{t(`admin.groups.${g.id}`)}</div>
             {g.pages.filter(p => pages.includes(p)).map((p) => (
               <button
                 key={p}
@@ -121,9 +115,9 @@ export function AdminNav() {
                 onClick={() => openAdmin(p)}
                 title={label(p)}
                 aria-current={page === p ? 'page' : undefined}
-                className={cn(row, page === p ? 'bg-sidebar-active' : 'hover:bg-sidebar-accent')}
+                className={cn(row, page === p && ROW_ACTIVE)}
               >
-                <span className="flex size-5 shrink-0 items-center justify-center">{ICONS[p]}</span>
+                <span className={cn('flex', page === p ? 'text-icon' : 'text-icon-muted')}>{ICONS[p]}</span>
                 <span className="min-w-0 flex-1 truncate text-left max-[860px]:hidden">{label(p)}</span>
               </button>
             ))}

@@ -29,6 +29,9 @@ export const isAdminView = (view: AppView) => ADMIN_VIEWS.includes(view);
 /** Every page of the admin area: a view of its own, or one of the panels. */
 export type AdminPage = Exclude<AppView, 'chat' | 'projects' | 'artifacts' | 'customize' | 'admin'> | AdminPanel;
 
+/** The tabs of the card right of the chat. */
+export type DockTab = 'preview' | 'files' | 'tasks' | 'metrics' | 'context';
+
 export interface PreviewFile {
   sessionId: string;
   path: string;
@@ -90,25 +93,18 @@ interface UiState {
    *  calls `proceed` once the user has decided; if they stay, it never does. */
   leaveGuard: ((proceed: () => void) => void) | null;
   setLeaveGuard: (guard: ((proceed: () => void) => void) | null) => void;
-  /** Right-side preview panel. The session's file list lives in the chat
-   *  header's file menu; the panel only ever shows `preview`. */
-  artifactsOpen: boolean;
-  setArtifactsOpen: (open: boolean) => void;
+  /** What the card right of the chat shows; null while it is closed. One thing
+   *  at a time, picked from the tabs in its head. */
+  dock: DockTab | null;
+  setDock: (tab: DockTab | null) => void;
+  /** Opens the card on what it showed last, or closes it. */
+  toggleDock: () => void;
+  /** The tab the card was on when it was last open. */
+  lastDock: DockTab;
   /** Preview spread over the chat column (the sidebar stays). Dropped whenever
-   *  the panel closes, so the next file opens beside the chat again. */
+   *  the preview leaves the screen, so the next file opens beside the chat. */
   previewFullscreen: boolean;
   setPreviewFullscreen: (fullscreen: boolean) => void;
-  /** Right-side drawer listing the session's background jobs and their live
-   *  output. Opened from the task chip in the working row; never auto-opens —
-   *  a job runs precisely so the reader can carry on with something else. */
-  tasksPanelOpen: boolean;
-  setTasksPanelOpen: (open: boolean) => void;
-  /** The turn's `update_plan` checklist as its own pane of the right dock.
-   *  Opens with the first plan of a turn (see the stream handler). */
-  /** Admin-only pane charting the open chat's turn metrics (tokens split
-   *  into thinking/answer/tool calls, timing, speed, context, tools). */
-  metricsPanelOpen: boolean;
-  setMetricsPanelOpen: (open: boolean) => void;
   /** Full-screen image viewer. Set to open a zoomable/downloadable lightbox over
    *  any image (tool output, generated image, artifact); null when closed. */
   lightbox: { src: string; label?: string } | null;
@@ -134,6 +130,8 @@ interface UiState {
    *  preference; this is the user having opened it there, for this visit. */
   sidebarNarrowOpen: boolean;
   setSidebarNarrowOpen: (open: boolean) => void;
+  /** The collapsed sidebar shown for as long as the pointer is on it. */
+  sidebarPeek: boolean;
 }
 
 export const useUi = create<UiState>((set, get) => ({
@@ -171,24 +169,30 @@ export const useUi = create<UiState>((set, get) => ({
   },
   leaveGuard: null,
   setLeaveGuard: (leaveGuard) => set({ leaveGuard }),
-  artifactsOpen: false,
-  setArtifactsOpen: (artifactsOpen) => set(artifactsOpen ? { artifactsOpen } : { artifactsOpen, previewFullscreen: false }),
+  dock: null,
+  setDock: (dock) => set(dock === 'preview' ? { dock } : { dock, previewFullscreen: false }),
+  toggleDock: () => {
+    const { dock, lastDock, preview, setDock } = get();
+    if (dock) setDock(null);
+    else setDock(lastDock === 'preview' && !preview ? 'files' : lastDock);
+  },
+  lastDock: 'files',
   previewFullscreen: false,
   setPreviewFullscreen: (previewFullscreen) => set({ previewFullscreen }),
-  tasksPanelOpen: false,
-  setTasksPanelOpen: (tasksPanelOpen) => set({ tasksPanelOpen }),
-  metricsPanelOpen: false,
-  setMetricsPanelOpen: (metricsPanelOpen) => set({ metricsPanelOpen }),
   lightbox: null,
   openLightbox: (lightbox) => set({ lightbox }),
   closeLightbox: () => set({ lightbox: null }),
   preview: null,
   // Selecting a file opens the panel on it.
-  openPreview: (preview) => set({ preview, artifactsOpen: true }),
+  openPreview: (preview) => set({ preview, dock: 'preview' }),
   updatePreview: (patch) => set((state) => ({
     preview: state.preview ? { ...state.preview, ...patch } : null,
   })),
-  closePreview: () => set({ preview: null, artifactsOpen: false, previewFullscreen: false }),
+  closePreview: () => set((s) => ({
+    preview: null,
+    previewFullscreen: false,
+    dock: s.dock === 'preview' ? null : s.dock,
+  })),
   artifactSelection: null,
   setArtifactSelection: (artifactSelection) => set({ artifactSelection }),
   openProject: projectFromHash(),
@@ -202,6 +206,7 @@ export const useUi = create<UiState>((set, get) => ({
   setCreateProjectOpen: (createProjectOpen) => set({ createProjectOpen }),
   sidebarNarrowOpen: false,
   setSidebarNarrowOpen: (sidebarNarrowOpen) => set({ sidebarNarrowOpen }),
+  sidebarPeek: false,
 }));
 
 /* ── Per-chat dock layout ──
@@ -212,11 +217,20 @@ export const useUi = create<UiState>((set, get) => ({
    reload. */
 
 interface DockSnapshot {
-  tasks?: boolean;
-  metrics?: boolean;
+  dock?: DockTab;
   fullscreen?: boolean;
   preview?: PreviewFile;
+  /** How the open panes were stored while several could be open at once. */
+  tasks?: boolean;
+  metrics?: boolean;
 }
+
+/** The tab a stored layout opens on. */
+const dockOf = (snapshot: DockSnapshot): DockTab | null => {
+  const dock = snapshot.dock
+    ?? (snapshot.preview ? 'preview' : snapshot.tasks ? 'tasks' : snapshot.metrics ? 'metrics' : null);
+  return dock === 'preview' && !snapshot.preview ? null : dock;
+};
 
 /** This page's layouts, complete. The stored copy below is the same minus what
  *  cannot be fetched again after a reload. */
@@ -249,6 +263,7 @@ function writeDockLayout(id: string, snapshot: DockSnapshot | null) {
       if (stored.preview && /^(streaming-)?document:/.test(stored.preview.path)) {
         delete stored.preview;
         delete stored.fullscreen;
+        if (stored.dock === 'preview') delete stored.dock;
       } else if (stored.preview) {
         const { sessionId, path, url, name, mime, version } = stored.preview;
         stored.preview = { sessionId, path, url, name, mime, version };
@@ -269,24 +284,19 @@ function writeDockLayout(id: string, snapshot: DockSnapshot | null) {
 export function switchDockLayout(from: string | null, to: string | null, adopt = false) {
   const s = useUi.getState();
   if (from) {
-    const previewOpen = s.artifactsOpen && !!s.preview && !s.preview.streaming;
     const snapshot: DockSnapshot = {};
-    if (s.tasksPanelOpen) snapshot.tasks = true;
-    if (s.metricsPanelOpen) snapshot.metrics = true;
-    if (previewOpen && s.preview) {
-      snapshot.preview = s.preview;
-      if (s.previewFullscreen) snapshot.fullscreen = true;
-    }
+    if (s.preview && !s.preview.streaming) snapshot.preview = s.preview;
+    if (s.dock && (s.dock !== 'preview' || snapshot.preview)) snapshot.dock = s.dock;
+    if (snapshot.dock === 'preview' && s.previewFullscreen) snapshot.fullscreen = true;
     writeDockLayout(from, Object.keys(snapshot).length > 0 ? snapshot : null);
   }
   if (adopt) return;
   const next = (to && (dockLayouts.get(to) ?? readDockLayouts()[to])) || {};
+  const dock = dockOf(next);
   useUi.setState({
-    tasksPanelOpen: !!next.tasks,
-    metricsPanelOpen: !!next.metrics,
+    dock,
     preview: next.preview ?? null,
-    artifactsOpen: !!next.preview,
-    previewFullscreen: !!next.preview && !!next.fullscreen,
+    previewFullscreen: dock === 'preview' && !!next.fullscreen,
   });
 }
 
@@ -298,10 +308,11 @@ export function openRagBase(id: string) {
   useUi.setState({ view: 'rag' });
 }
 
-/** Whether the right dock shows anything (preview, task or metrics pane). The chat header hands its files button to the dock while it does. */
-export const selectDockOpen = (s: UiState) =>
-  (s.artifactsOpen && !!s.preview) || s.tasksPanelOpen || s.metricsPanelOpen;
-
 /** The admin page on screen, or null outside the admin area. */
 export const selectAdminPage = (s: UiState): AdminPage | null =>
   s.view === 'admin' ? s.adminPanel : isAdminView(s.view) ? (s.view as AdminPage) : null;
+
+// Whatever opened a tab, the card comes back on it the next time.
+useUi.subscribe((s, before) => {
+  if (s.dock && s.dock !== before.dock) useUi.setState({ lastDock: s.dock });
+});

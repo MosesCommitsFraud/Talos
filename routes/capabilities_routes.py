@@ -60,12 +60,15 @@ def setup_capabilities_routes():
     @router.get("/capabilities")
     def capabilities(request: Request):
         from routes.voice_routes import voice_capabilities
+        from src.context_compactor import get_compact_threshold
 
         get_current_user(request)  # ensures auth context; value unused
         return {
             "rag": _rag_configured(),
             "sql": _sql_configured(),
             "sql_databases": _sql_database_names(),
+            # Share of the context window at which a chat is compacted.
+            "compact_threshold": get_compact_threshold(),
             # Live values, not just config: without a transport that works right
             # now the mic is hidden.
             **voice_capabilities(),

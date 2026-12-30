@@ -1,4 +1,4 @@
-import { CheckIcon, ChevronDownIcon, CopyIcon, CornerDownLeftIcon, FoldVerticalIcon, PinIcon, RefreshCwIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from '@/lib/icons';
+import { CheckIcon, ChevronDownIcon, CopyIcon, ArrowDownIcon, FoldVerticalIcon, PinIcon, RefreshCwIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon, TriangleAlertIcon } from '@/lib/icons';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
@@ -217,8 +217,8 @@ function ActivityStatus({
 function TasksChip() {
   const { t } = useTranslation();
   const tasks = useBgTasks();
-  const setOpen = useUi((s) => s.setTasksPanelOpen);
-  const open = useUi((s) => s.tasksPanelOpen);
+  const setDock = useUi((s) => s.setDock);
+  const open = useUi((s) => s.dock === 'tasks');
   const streaming = useChat((s) => s.streaming);
   const running = tasks.filter(isRunning).length;
   if (tasks.length === 0 || (running === 0 && !streaming)) return null;
@@ -230,7 +230,7 @@ function TasksChip() {
         type="button"
         aria-expanded={open}
         title={t('tasks.openPanel')}
-        onClick={() => setOpen(!open)}
+        onClick={() => setDock(open ? null : 'tasks')}
         // A link, not a control: blue, underlined on hover, no icon.
         className="min-w-0 truncate text-left text-primary underline-offset-2 hover:underline"
       >
@@ -1166,17 +1166,15 @@ export function Messages() {
   }
 
   return (
-   // A container, so the scroll pill can fold to its round arrow-only form
-    // when the chat column (not the viewport) gets narrow.
-   <div className="@container/chat relative flex min-h-0 flex-1 flex-col">
+   <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]" role="log" aria-live="polite">
       <div
-        className="mx-auto flex w-full max-w-[800px] flex-col px-4 pb-6 pt-14"
+        className="mx-auto flex w-full max-w-[744px] flex-col px-6 pt-3 pb-8 max-sm:px-4"
         // The chapter dashes need room beside the text. Whatever margin centering
         // already leaves counts towards it, so this only bites in a narrow column.
         style={
           messages.some((m) => m.chapter && m.dbId)
-            ? { paddingInlineStart: 'max(1rem, calc(3rem - max(0px, (100cqw - 800px) / 2)))' }
+            ? { paddingInlineStart: 'max(1.5rem, calc(3rem - max(0px, (100cqw - 744px) / 2)))' }
             : undefined
         }
       >
@@ -1186,7 +1184,7 @@ export function Messages() {
             // (full width, left), not as a user bubble — as in Claude Code.
             <div
               key={block.msg.id}
-              className={`group flex w-full flex-col gap-0.5 ${block.msg.askAnswers ? 'items-start' : 'ml-auto max-w-[75%] items-end'} ${index === 0 ? '' : 'mt-3'}`}
+              className={`group flex w-full flex-col gap-0.5 ${block.msg.askAnswers ? 'items-start' : 'ml-auto max-w-[min(82%,570px)] items-end'} ${index === 0 ? '' : 'mt-3'}`}
             >
               {/* Attachments sit above the text, the way they were staged
                   in the composer. */}
@@ -1194,7 +1192,7 @@ export function Messages() {
               {block.msg.askAnswers ? (
                 <AskAnswers answers={block.msg.askAnswers} />
               ) : (
-                <div className="selectable rounded-lg rounded-br-sm bg-bubble px-3 py-1 text-lg leading-relaxed whitespace-pre-wrap text-strong">
+                <div className="selectable rounded-xl bg-bubble px-3 py-2 text-base leading-[1.3125rem] whitespace-pre-wrap">
                   <CollapsibleText>{block.msg.content}</CollapsibleText>
                 </div>
               )}
@@ -1209,7 +1207,7 @@ export function Messages() {
             <div
               key={block.turn[0].id}
               data-chapter={block.turn.find((m) => m.chapter)?.dbId}
-              className={`group w-full scroll-mt-14 ${index === 0 ? '' : 'mt-3'}`}
+              className={`group w-full scroll-mt-3 ${index === 0 ? '' : 'mt-3'}`}
             >
               <TurnBlock
                 turn={block.turn}
@@ -1222,8 +1220,11 @@ export function Messages() {
         )}
       </div>
     </div>
+    {/* The words dissolve into the head and the composer instead of being cut
+        off there. Clear of the scrollbar's lane. */}
+    <div aria-hidden className="pointer-events-none absolute start-0 end-2 top-0 h-4 bg-linear-to-b from-background to-transparent" />
+    <div aria-hidden className="pointer-events-none absolute start-0 end-2 bottom-0 h-8 bg-linear-to-t from-background to-transparent" />
     {!previewFullscreen && <ChapterRail messages={messages} scroller={scroller} />}
-    {/* Scroll-to-bottom pill — shown when scrolled away from the bottom (t3code style). */}
     {/* Hidden while the preview covers the chat: the panel sits over this
         column, and the pill must not float out from under it. */}
     {showScrollToBottom && !previewFullscreen && (
@@ -1233,27 +1234,21 @@ export function Messages() {
           onClick={scrollToBottom}
           aria-label={needsInput ? t('messages.inputNeeded') : t('messages.scrollToBottom')}
           title={needsInput ? t('messages.inputNeededHint') : t('messages.scrollToBottom')}
-          // Compact below @md: a round button with just the arrow, so a narrow
-          // column (preview open beside it) doesn't wrap the label. When the
-          // chat waits for an answer the pill keeps its label at every width
-          // and takes the accent colour: it is a call, not a convenience.
+          // Just an arrow, unless the chat waits for an answer: then it says so.
           className={cn(
-            'pointer-events-auto flex items-center justify-center rounded-full border shadow-sm transition-colors hover:cursor-pointer',
+            'pointer-events-auto flex items-center justify-center rounded-full bg-layer-1 shadow-floating',
             needsInput
-              ? 'h-7 gap-1.5 border-primary bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90'
-              : 'size-8 border-foreground/15 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground dark:border-border/60 dark:hover:border-border @md/chat:h-7 @md/chat:w-auto @md/chat:gap-1.5 @md/chat:px-3 @md/chat:text-xs',
+              ? 'h-8 gap-1.5 px-3 text-sm font-medium'
+              : 'size-8 text-icon-muted hover:text-icon',
           )}
         >
           {needsInput ? (
             <>
-              <CornerDownLeftIcon className="size-3.5" />
+              <span aria-hidden className="size-[7px] rounded-full bg-warning" />
               <span className="whitespace-nowrap">{t('messages.inputNeeded')}</span>
             </>
           ) : (
-            <>
-              <ChevronDownIcon className="size-4 @md/chat:size-3.5" />
-              <span className="hidden whitespace-nowrap @md/chat:inline">{t('messages.scrollToBottom')}</span>
-            </>
+            <ArrowDownIcon className="size-4" />
           )}
         </button>
       </div>

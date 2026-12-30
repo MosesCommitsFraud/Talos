@@ -238,6 +238,8 @@ interface ChatState {
   newChatIn: (placement: DraftPlacement) => void;
   /** The draft stays a draft but no longer goes anywhere in particular. */
   clearDraftPlacement: () => void;
+  /** The project a fresh draft will land in. */
+  draftProject: string | null;
   openSession: (id: string) => Promise<void>;
   send: (text: string, opts?: { attachments?: Attachment[]; artifactSelection?: ArtifactSelection; askAnswers?: AskAnswer[]; onSessionCreated?: (id: string) => void; goalIteration?: boolean; goalObjective?: string; targetSessionId?: string; resume?: boolean; resumeElapsedMs?: number | null }) => Promise<void>;
   /** Reattach to a turn that is still running server-side for `id` (after a
@@ -758,6 +760,7 @@ export const useChat = create<ChatState>((set, get) => {
   turnStartedAt: null,
   goal: null,
   readOnlyChats: {},
+  draftProject: null,
   pendingModel: null,
 
   setPendingModel: (pendingModel) => set({ pendingModel }),
@@ -766,15 +769,17 @@ export const useChat = create<ChatState>((set, get) => {
     // Switch to a fresh draft without aborting any in-flight turn — that turn
     // keeps streaming into its own runtime and can be returned to.
     draftPlacement = null;
+    set({ draftProject: null });
     activate(null);
   },
 
   newChatIn: (placement) => {
     draftPlacement = placement;
+    set({ draftProject: placement.projectId ?? null });
     activate(null);
   },
 
-  clearDraftPlacement: () => { draftPlacement = null; },
+  clearDraftPlacement: () => { draftPlacement = null; set({ draftProject: null }); },
 
   openSession: async (id) => {
     // Opening a chat means going to the chat. A workspace that was on screen
@@ -1000,7 +1005,7 @@ export const useChat = create<ChatState>((set, get) => {
           )))
           .find((artifact): artifact is Artifact => !!artifact);
         // Refresh the file on screen — but a panel the user closed stays closed.
-        const currentPreview = useUi.getState().artifactsOpen ? useUi.getState().preview : null;
+        const currentPreview = useUi.getState().dock === 'preview' ? useUi.getState().preview : null;
         const currentArtifact = currentPreview?.sessionId === sid
           ? artifacts.find((artifact) => normalized(String(artifact.path ?? '')) === normalized(currentPreview.path))
           : undefined;

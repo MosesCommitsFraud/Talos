@@ -1,11 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { GaugeIcon, RefreshCwIcon, XIcon } from '@/lib/icons';
 import { fetchSessionMetrics, type TurnMetricsRow } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
-import { useUi } from '@/state/ui';
 import { BarList, StatGrid, useHoverTip, useNum } from './users/parts';
 
 /* Admin pane in the right dock: the open chat's turn metrics as charts. Same
@@ -19,9 +17,6 @@ import { BarList, StatGrid, useHoverTip, useNum } from './users/parts';
 
 type Series = { key: string; label: string; color: string };
 type Bar = { label: string; title: string; values: number[] };
-
-const iconBtn =
-  'flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
 /** Swatch + label (+ total) — the legend under every multi-series chart, so
  *  identity never rests on color alone. */
@@ -158,13 +153,13 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 
 const sum = (rows: TurnMetricsRow[], pick: (r: TurnMetricsRow) => number) => rows.reduce((a, r) => a + pick(r), 0);
 
-export function MetricsPane({ className }: { className?: string }) {
+/** The Metrics tab beside the chat (admins): the chat's turns in numbers. */
+export function MetricsPane() {
   const { t } = useTranslation();
   const { num, compact } = useNum();
-  const close = useUi((s) => s.setMetricsPanelOpen);
   const sessionId = useChat((s) => s.sessionId);
   const streaming = useChat((s) => s.streaming);
-  const { data, isFetching, isError, error, refetch } = useQuery({
+  const { data, isError, error, refetch } = useQuery({
     queryKey: ['session-metrics', sessionId],
     queryFn: () => fetchSessionMetrics(sessionId!),
     enabled: !!sessionId,
@@ -258,22 +253,7 @@ export function MetricsPane({ className }: { className?: string }) {
         : t('metrics.splitEstimated');
 
   return (
-    <section className={className} aria-label={t('metrics.title')}>
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b pr-2 pl-3">
-        <GaugeIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{t('metrics.title')}</span>
-        {total && (
-          <span className="shrink-0 text-xs text-muted-foreground">{t('metrics.turns', { count: turns.length })}</span>
-        )}
-        <button type="button" aria-label={t('metrics.refresh')} onClick={() => void refetch()} className={iconBtn}>
-          <RefreshCwIcon className={cn('size-3.5', isFetching && 'animate-spin')} />
-        </button>
-        <button type="button" aria-label={t('metrics.closePanel')} onClick={() => close(false)} className={iconBtn}>
-          <XIcon className="size-4" />
-        </button>
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+    <section className="space-y-3 p-3 pb-8" aria-label={t('metrics.title')}>
         {isError ? (
           <p className="py-8 text-center text-sm text-destructive-foreground">{(error as Error).message}</p>
         ) : !data ? (
@@ -444,7 +424,6 @@ export function MetricsPane({ className }: { className?: string }) {
             </Card>
           </>
         )}
-      </div>
     </section>
   );
 }

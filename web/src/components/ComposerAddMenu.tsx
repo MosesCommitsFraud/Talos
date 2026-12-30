@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpenIcon,
-  CheckIcon,
+  PlusIcon,
   DatabaseIcon,
   GlobeIcon,
   MicIcon,
@@ -27,6 +27,7 @@ import { useUi } from '@/state/ui';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth/AuthGate';
 import { toast } from './ui/toast';
+import { buttonVariants } from './ui/button';
 import {
   Menu,
   MenuItem,
@@ -51,10 +52,6 @@ function RowText({ title, value }: { title: string; value?: string }) {
       {value && <span className="min-w-0 flex-1 truncate text-right text-2xs text-muted-foreground">{value}</span>}
     </>
   );
-}
-
-function Tick({ on }: { on: boolean }) {
-  return <CheckIcon aria-hidden className={cn('ms-auto size-3.5 shrink-0 text-primary', on ? 'opacity-100' : 'opacity-0')} />;
 }
 
 /** Settings-dialog request from a surface that doesn't own the dialog. App
@@ -187,12 +184,12 @@ function MicSubmenu() {
       <MenuSubPopup className={'w-56'}>
         <MenuItem onSelect={() => setMicDeviceId(null)}>
           <span className="min-w-0 flex-1 truncate">{t('composer.micDefault')}</span>
-          <Tick on={micDeviceId === null} />
+          <MenuCheck on={micDeviceId === null} />
         </MenuItem>
         {devices.map((d, i) => (
           <MenuItem key={d.deviceId} onSelect={() => setMicDeviceId(d.deviceId)}>
             <span className="min-w-0 flex-1 truncate">{d.label || t('composer.micUnnamed', { n: i + 1 })}</span>
-            <Tick on={micDeviceId === d.deviceId} />
+            <MenuCheck on={micDeviceId === d.deviceId} />
           </MenuItem>
         ))}
       </MenuSubPopup>
@@ -259,7 +256,7 @@ function KnowledgeItems() {
         {modes.map((m) => (
           <MenuItem key={m.key} onSelect={() => setKnowledge(m.rag, m.db)}>
             <span className="min-w-0 flex-1 truncate">{m.label}</span>
-            <Tick on={m.key === mode} />
+            <MenuCheck on={m.key === mode} />
           </MenuItem>
         ))}
       </MenuSubPopup>
@@ -298,15 +295,9 @@ export function ComposerAddMenu({
         <button
           type="button"
           aria-label={t('composer.add')}
-          className={cn(
-            'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-700 outline-none transition-colors hover:bg-accent focus:outline-none focus-visible:outline-none active:scale-95 data-[state=open]:bg-accent dark:text-white',
-            className,
-          )}
+          className={cn(buttonVariants({ size: 'icon', variant: 'ghost-muted' }), 'data-[state=open]:bg-pressed', className)}
         >
-          {/* Heavier than the icon set's plus: the one button that has to be found. */}
-          <svg viewBox="0 0 14 14" aria-hidden="true" className={cn('size-[14px]', uploading && 'animate-pulse')}>
-            <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          <PlusIcon className={cn(uploading && 'animate-pulse')} />
         </button>
       </MenuTrigger>
       <MenuPopup align="start" className={'w-60 max-w-[calc(100vw-1.5rem)]'}>
@@ -375,7 +366,7 @@ export function DeepResearchChip({ className }: { className?: string }) {
       aria-label={t('composer.deepResearchOff')}
       onClick={() => toggle('deepResearch')}
       className={cn(
-        'group/dr flex h-[1.625rem] min-w-[1.625rem] shrink-0 items-center justify-center gap-1 rounded-full bg-primary/10 px-2 text-xs font-medium text-primary transition-colors hover:bg-primary/15 [&_svg]:size-3.5',
+        'group/dr flex h-7 min-w-7 shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary/10 px-2 text-sm font-medium text-link hover:bg-primary/15 [&_svg]:size-4',
         className,
       )}
     >

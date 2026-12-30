@@ -5,7 +5,6 @@ import {
   ChevronDownIcon,
   CopyIcon,
   LoaderIcon,
-  XIcon,
 } from '@/lib/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { stopBgTask } from '@/api/client';
@@ -14,7 +13,6 @@ import { describeCall } from '@/lib/toolLabels';
 import { cn, copyTextToClipboard, formatDurationMs } from '@/lib/utils';
 import { useBgTasks } from '@/lib/useBgTasks';
 import { useChat } from '@/state/chat';
-import { useUi } from '@/state/ui';
 import { Markdown } from './Markdown';
 import { StatusBadge, StatusDisc } from './TaskRow';
 import { ToolLabel } from './ToolLabel';
@@ -113,9 +111,8 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
   return (
     <article
       className={cn(
-        // A capsule while closed; opening relaxes the corners into a card.
-        'overflow-hidden bg-foreground/[0.045] transition-[border-radius,background-color] duration-300 hover:bg-foreground/[0.07] dark:bg-foreground/[0.055] dark:hover:bg-foreground/[0.08]',
-        open ? 'rounded-[14px]' : 'rounded-[22px]',
+        'overflow-hidden rounded-lg',
+        open ? 'bg-layer-1' : 'hover:bg-hover',
       )}
     >
       <div className="flex items-center gap-1 pe-1.5">
@@ -261,11 +258,10 @@ function TaskDetail({ task }: { task: BgTask }) {
 
 const newestFirst = (at: (task: BgTask) => number | null | undefined) => (a: BgTask, b: BgTask) => (at(b) ?? 0) - (at(a) ?? 0);
 
-/** The chat's background work as a pane of the right-hand dock (see RightDock):
- *  delegated subagents, nested agent tasks and detached shell jobs. */
-export function TasksPane({ className }: { className?: string }) {
+/** The Tasks tab beside the chat: delegated subagents, nested agent tasks and
+ *  detached shell jobs. */
+export function TasksPane() {
   const { t } = useTranslation();
-  const setOpen = useUi((s) => s.setTasksPanelOpen);
   const tasks = useBgTasks();
   const sessionId = useChat((s) => s.sessionId);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -287,26 +283,14 @@ export function TasksPane({ className }: { className?: string }) {
   );
 
   return (
-    <section className={className} aria-label={t('tasks.panelLabel')}>
-      <div className="flex h-11 shrink-0 items-center gap-1 ps-3.5 pe-2">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-strong">{t('tasks.panelLabel')}</h2>
-        <button
-          type="button"
-          aria-label={t('tasks.closePanel')}
-          onClick={() => setOpen(false)}
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <XIcon className="size-4" />
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 pb-3">
-        {tasks.length === 0 && <p className="px-2 py-8 text-center text-sm text-muted-foreground">{t('tasks.empty')}</p>}
+    <section className="space-y-5 p-3 pb-8" aria-label={t('tasks.panelLabel')}>
+        {tasks.length === 0 && <p className="px-3 py-13 text-center text-sm text-faint">{t('tasks.empty')}</p>}
         {running.length > 0 && (
           <section>
-            <h3 className="px-1 pb-2 text-xs text-muted-foreground">
+            <h3 className="px-2.5 pb-1.5 text-xs font-medium text-faint">
               {t('tasks.sectionRunning')} <span className="tabular-nums">{running.length}</span>
             </h3>
-            <div className="space-y-1.5">{running.map(card)}</div>
+            <div className="space-y-0.5">{running.map(card)}</div>
           </section>
         )}
         {finished.length > 0 && (
@@ -315,15 +299,14 @@ export function TasksPane({ className }: { className?: string }) {
               type="button"
               onClick={() => setFinishedOpen((v) => !v)}
               aria-expanded={finishedOpen}
-              className="flex cursor-pointer items-center gap-1.5 px-1 pb-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className="flex items-center gap-1.5 px-2.5 pb-1.5 text-xs font-medium text-faint hover:text-foreground"
             >
               <ChevronDownIcon className={cn('size-3.5 transition-transform duration-200', !finishedOpen && '-rotate-90')} />
               {t('tasks.sectionFinished')} <span className="tabular-nums">{finished.length}</span>
             </button>
-            {finishedOpen && <div className="space-y-1.5">{finished.map(card)}</div>}
+            {finishedOpen && <div className="space-y-0.5">{finished.map(card)}</div>}
           </section>
         )}
-      </div>
     </section>
   );
 }
