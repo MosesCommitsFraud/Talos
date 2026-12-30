@@ -58,6 +58,7 @@ from starlette.responses import RedirectResponse
 from core.auth import AuthManager
 
 # Core imports
+from core.compression import CompressionMiddleware, PrecompressedStatic
 from core.constants import (
     BASE_DIR,
     OPENAI_API_KEY,
@@ -95,6 +96,11 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
 )
+
+# ========= COMPRESSION =========
+# Added first, so it sits innermost and sees each answer in one piece, before
+# the middlewares below re-stream it.
+app.add_middleware(CompressionMiddleware)
 
 # ========= CORS =========
 allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost,http://127.0.0.1").split(",")
@@ -496,7 +502,7 @@ WEB_DIST = os.path.join(BASE_DIR, "web", "dist")
 _WEB_INDEX = os.path.join(WEB_DIST, "index.html")
 
 
-class _ImmutableStatic(StaticFiles):
+class _ImmutableStatic(PrecompressedStatic):
     async def get_response(self, path, scope):
         resp = await super().get_response(path, scope)
         resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
