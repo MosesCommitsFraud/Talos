@@ -128,20 +128,36 @@
   user-select: none;
 }
 
-/* A thin pill that only shows while the pointer is over what scrolls. */
-@supports selector(::-webkit-scrollbar) {
+/* A 4 px pill in an 8 px lane, clear of both ends. It shows while the pointer is
+   over what scrolls and darkens under the pointer. Chrome looks at the parts of
+   a scrollbar again only when the style of its box changes, so the colour is
+   set on the box and handed down. `scrollbar-width` switches all of this off:
+   only ever use it to hide a bar. */
+@property --thumb { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@media (hover: hover) and (pointer: fine) {
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-track:vertical { margin: 4px 0; }
+  ::-webkit-scrollbar-track:horizontal { margin: 0 4px; }
   ::-webkit-scrollbar-thumb {
+    --thumb: inherit;
+    min-width: 32px;
+    min-height: 32px;
     border: 2px solid transparent;
     border-radius: 9999px;
-    background: transparent content-box;
+    background: var(--thumb) padding-box;
   }
-  :hover::-webkit-scrollbar-thumb { background-color: var(--border-strong); }
-  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--foreground) 35%, transparent); }
-}
-@supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  :hover { --thumb: var(--border-muted); }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--border-strong); }
+  /* The bar of a whole page or chat stands further in and comes and goes softly. */
+  .scroll-view { transition: --thumb 200ms ease; }
+  .scroll-view::-webkit-scrollbar { width: 12px; }
+  .scroll-view::-webkit-scrollbar-track:vertical { margin: 8px 0; }
+  .scroll-view::-webkit-scrollbar-thumb { border-width: 4px; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+    :hover { scrollbar-color: var(--border-muted) transparent; }
+  }
 }
 
 @layer base {
@@ -177,19 +193,44 @@
   @media (max-width: 640px) {
     .app-card { border-radius: 0; box-shadow: none; }
   }
-  /* What scrolls dissolves at both ends instead of being cut off. */
-  .scroll-fade {
-    mask-image: linear-gradient(to bottom, transparent, black 8px, black calc(100% - 20px), transparent);
+  /* What scrolls dissolves at an end that has more behind it, over as far as
+     has been scrolled, up to `--fade`. At rest on the first or last line nothing
+     fades. The bar keeps clear of it in its own lane. */
+  .scroll-fade { --fade: 16px; --lane: 8px; scroll-padding-block: var(--fade); }
+  /* Without a bar, and so without a lane for one. */
+  .scroll-bare { --lane: 0px; scrollbar-width: none; }
+  /* A whole page or chat. The room for its bar is kept on both sides, so the
+     column stays in the middle; what is inside takes `--lane` off its padding. */
+  .scroll-view { --lane: 0px; overflow-y: auto; }
+  @media (hover: hover) and (pointer: fine) {
+    .scroll-view { --lane: 12px; scrollbar-gutter: stable both-edges; }
   }
   /* What is wider than its place scrolls sideways, and fades on the side where
      there is more to see. */
-  .scroll-x { overflow-x: auto; scrollbar-width: thin; }
+  .scroll-x { --fade: 24px; overflow-x: auto; }
+  /* The time only has to be more than none: the build writes a missing one as
+     0s, and then nothing moves. */
   @supports (animation-timeline: scroll()) {
-    .scroll-x {
-      mask-image: linear-gradient(to right, transparent, black var(--more-left), black calc(100% - var(--more-right)), transparent);
-      animation: more-to-see linear both;
-      animation-timeline: scroll(self inline);
+    .scroll-fade {
+      mask:
+        linear-gradient(black, black) right / var(--lane) 100% no-repeat,
+        linear-gradient(to bottom, transparent, black var(--more-before), black calc(100% - var(--more-after)), transparent);
+      animation: more-before 1ms linear both, more-after 1ms linear both;
+      animation-timeline: scroll(self);
+      animation-range: 0 var(--fade), calc(100% - var(--fade)) 100%;
     }
+    .scroll-x {
+      mask:
+        linear-gradient(black, black) bottom / 100% 8px no-repeat,
+        linear-gradient(to right, transparent, black var(--more-before), black calc(100% - var(--more-after)), transparent);
+      animation: more-before 1ms linear both, more-after 1ms linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--fade), calc(100% - var(--fade)) 100%;
+    }
+  }
+  /* Where the chat runs into the composer: soft at both ends. */
+  .chat-foot-fade {
+    background: linear-gradient(to top, var(--background), rgb(from var(--background) r g b / 84%) 25%, rgb(from var(--background) r g b / 50%) 50%, rgb(from var(--background) r g b / 16%) 75%, rgb(from var(--background) r g b / 0%));
   }
   /* The small lettered tile standing for an account. */
   .keycap {
@@ -713,9 +754,6 @@
   overscroll-behavior-x: contain;
   margin: 0;
   padding: 0.75rem;
-  /* A line that runs out fades over the padding instead of losing half a
-     letter; one that fits never gets there. */
-  mask-image: linear-gradient(to left, transparent, black 0.75rem);
   color: var(--syntax-variable);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
@@ -792,10 +830,7 @@
 .hljs-addition { color: var(--success); }
 .hljs-deletion { color: var(--destructive); }
 
-@property --more-left { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --more-right { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes more-to-see {
-  from { --more-left: 0px; --more-right: 28px; }
-  10%, 90% { --more-left: 28px; --more-right: 28px; }
-  to { --more-left: 28px; --more-right: 0px; }
-}
+@property --more-before { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --more-after { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes more-before { from { --more-before: 0px; } to { --more-before: var(--fade); } }
+@keyframes more-after { from { --more-after: var(--fade); } to { --more-after: 0px; } }

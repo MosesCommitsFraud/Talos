@@ -80,7 +80,7 @@ export function SaveBar({ dirty, saving, error, onSave, onDiscard }: { dirty: bo
   const { t } = useTranslation();
   if (!dirty && !error) return null;
   return (
-    <div className="pop-in sticky bottom-4 z-10 flex items-center gap-2 rounded-lg bg-popover py-2 pr-2 pl-4 shadow-overlay dark:bg-layer-3">
+    <div className="pop-in sticky bottom-6 z-10 flex items-center gap-2 rounded-lg bg-popover py-2 pr-2 pl-4 shadow-overlay dark:bg-layer-3">
       <span className={cn('min-w-0 flex-1 truncate text-sm', error ? 'text-destructive-foreground' : 'text-muted-foreground')}>
         {error || t('settings.unsaved')}
       </span>

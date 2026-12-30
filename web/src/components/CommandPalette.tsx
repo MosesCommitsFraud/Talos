@@ -248,7 +248,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-3 border-t px-3 py-2">
+            <div className="flex shrink-0 items-center gap-3 border-y px-3 py-2">
               <Segmented<Scope>
                 size="sm"
                 label={t('palette.scope')}
@@ -259,7 +259,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
               {waiting && <span className="text-xs text-muted-foreground">{t('palette.searching')}</span>}
             </div>
 
-            <div ref={listRef} className="min-h-0 flex-1 scroll-py-2 overflow-y-auto border-t px-2 pb-2">
+            <div ref={listRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-2 pb-2 [--fade:24px]">
               {groups.map((group) => {
                 const base = flat.findIndex((e) => e.id === group.items[0]?.id);
                 return (

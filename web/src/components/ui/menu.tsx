@@ -8,7 +8,13 @@ import { cn } from '@/lib/utils';
    with a hairline ring, rows of 28 px (40 px under a finger). Rows are
    `cursor-default`: a menu row is not a link. */
 export const popupClass =
-  'surface-menu popup-in z-50 min-w-40 origin-[var(--radix-popper-transform-origin)] p-0.5 outline-none';
+  'surface-menu popup-in z-50 flex max-h-(--radix-popper-available-height) min-w-40 origin-[var(--radix-popper-transform-origin)] flex-col overflow-hidden outline-none';
+
+/** The rows scroll inside the surface, so they fade at its ends and it does not. */
+function Rows({ className, children }: { className?: string; children?: React.ReactNode }) {
+  return <div className={cn('scroll-fade min-h-0 overflow-y-auto overscroll-contain p-0.5 [--fade:8px]', className)}>{children}</div>;
+}
+type RowsProps = { listClassName?: string };
 
 export const itemClass =
   "flex min-h-7 cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-1 text-sm leading-4 text-foreground outline-none pointer-coarse:min-h-10 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover [&>svg]:pointer-events-none [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-icon-muted data-[highlighted]:[&>svg:not([class*='text-'])]:text-icon data-[variant=destructive]:text-destructive data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current";
@@ -27,10 +33,12 @@ type ItemVariant = 'default' | 'destructive';
 export const Menu = DropdownMenu.Root;
 export const MenuTrigger = DropdownMenu.Trigger;
 
-export function MenuPopup({ className, sideOffset = 4, ...props }: DropdownMenu.DropdownMenuContentProps) {
+export function MenuPopup({ className, listClassName, children, sideOffset = 4, ...props }: DropdownMenu.DropdownMenuContentProps & RowsProps) {
   return (
     <DropdownMenu.Portal>
-      <DropdownMenu.Content sideOffset={sideOffset} className={cn(popupClass, className)} {...props} />
+      <DropdownMenu.Content sideOffset={sideOffset} className={cn(popupClass, className)} {...props}>
+        <Rows className={listClassName}>{children}</Rows>
+      </DropdownMenu.Content>
     </DropdownMenu.Portal>
   );
 }
@@ -80,6 +88,7 @@ const SUB_ALIGN_OFFSET = -2;
 
 export function MenuSubPopup({
   className,
+  children,
   sideOffset = SUB_SIDE_OFFSET,
   alignOffset = SUB_ALIGN_OFFSET,
   ...props
@@ -92,7 +101,9 @@ export function MenuSubPopup({
         collisionPadding={8}
         className={cn(popupClass, className)}
         {...props}
-      />
+      >
+        <Rows>{children}</Rows>
+      </DropdownMenu.SubContent>
     </DropdownMenu.Portal>
   );
 }
@@ -101,10 +112,12 @@ export function MenuSubPopup({
 export const ContextMenu = ContextMenuPrimitive.Root;
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
 
-export function ContextMenuPopup({ className, ...props }: ContextMenuPrimitive.ContextMenuContentProps) {
+export function ContextMenuPopup({ className, children, ...props }: ContextMenuPrimitive.ContextMenuContentProps) {
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Content className={cn(popupClass, className)} {...props} />
+      <ContextMenuPrimitive.Content className={cn(popupClass, className)} {...props}>
+        <Rows>{children}</Rows>
+      </ContextMenuPrimitive.Content>
     </ContextMenuPrimitive.Portal>
   );
 }
@@ -142,6 +155,7 @@ export function ContextMenuSubTrigger({
 
 export function ContextMenuSubPopup({
   className,
+  children,
   sideOffset = SUB_SIDE_OFFSET,
   alignOffset = SUB_ALIGN_OFFSET,
   ...props
@@ -154,7 +168,9 @@ export function ContextMenuSubPopup({
         collisionPadding={8}
         className={cn(popupClass, className)}
         {...props}
-      />
+      >
+        <Rows>{children}</Rows>
+      </ContextMenuPrimitive.SubContent>
     </ContextMenuPrimitive.Portal>
   );
 }

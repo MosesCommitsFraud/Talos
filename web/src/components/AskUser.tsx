@@ -242,7 +242,7 @@ export function QuestionDock({ msg, onDismiss }: { msg: UiMessage; onDismiss: ()
           </Button>
         </header>
         {q.options.length > 0 && (
-          <div key={page} role={q.multi ? 'group' : 'radiogroup'} aria-label={q.question} className="flex min-h-0 flex-col gap-px overflow-y-auto px-1.5 pb-1.5">
+          <div key={page} role={q.multi ? 'group' : 'radiogroup'} aria-label={q.question} className="scroll-fade flex min-h-0 flex-col gap-px overflow-y-auto px-1.5 pb-1.5 [--fade:12px]">
             {q.options.map((option, i) => (
               <OptionRow
                 key={option.label}

@@ -86,32 +86,34 @@ export function ChapterRail({
       {/* Opacity, not visibility: the list's buttons stay reachable by keyboard,
           and focus inside it opens it the same way hovering does. */}
       <div className="pointer-events-none absolute top-1/2 left-full -translate-y-1/2 ps-1 opacity-0 transition-opacity group-focus-within/rail:pointer-events-auto group-focus-within/rail:opacity-100 group-hover/rail:pointer-events-auto group-hover/rail:opacity-100">
-        <div className="surface-menu max-h-[60vh] w-max max-w-72 overflow-y-auto rounded-xl p-1.5">
-          {entries.map((entry, index) => (
-            <button
-              key={entry.dbId ?? 'start'}
-              type="button"
-              onClick={() => jump(entry.dbId)}
-              aria-current={index === current ? 'location' : undefined}
-              className={cn(
-                'flex h-[30px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent',
-                index === current ? 'text-strong' : 'text-muted-foreground',
-              )}
-            >
-              <span
-                aria-hidden
+        <div className="surface-menu w-max max-w-72 rounded-xl">
+          <div className="scroll-fade max-h-[60vh] overflow-y-auto p-1.5 [--fade:8px]">
+            {entries.map((entry, index) => (
+              <button
+                key={entry.dbId ?? 'start'}
+                type="button"
+                onClick={() => jump(entry.dbId)}
+                aria-current={index === current ? 'location' : undefined}
                 className={cn(
-                  'h-0.5 w-3 shrink-0 rounded-full',
-                  index === current ? 'bg-foreground' : 'bg-muted-foreground/50',
+                  'flex h-[30px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent',
+                  index === current ? 'text-strong' : 'text-muted-foreground',
                 )}
-              />
-              {entry.title ? (
-                <span className="min-w-0 truncate">{entry.title}</span>
-              ) : (
-                <span className="shimmer-text-muted min-w-0 truncate">{t('messages.chapterPending')}</span>
-              )}
-            </button>
-          ))}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'h-0.5 w-3 shrink-0 rounded-full',
+                    index === current ? 'bg-foreground' : 'bg-muted-foreground/50',
+                  )}
+                />
+                {entry.title ? (
+                  <span className="min-w-0 truncate">{entry.title}</span>
+                ) : (
+                  <span className="shimmer-text-muted min-w-0 truncate">{t('messages.chapterPending')}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </nav>

@@ -732,7 +732,7 @@ export function PreviewContent({ preview }: { preview: PreviewFile | null }) {
           {selectionCandidates.length > 0 && <span className="ml-auto text-xs text-muted-foreground">{selectionCandidates.length > 1 ? `${selectionCandidates.length} ${t('preview.selectedElements')}` : t('preview.selectedElement')}</span>}
         </div>
       )}
-      <div ref={selectionRoot} onClickCapture={captureElement} onPointerDown={startDragSelection} onPointerMove={moveDragSelection} onPointerUp={finishDragSelection} onPointerCancel={finishDragSelection} className={`min-h-0 flex-1 overflow-auto ${markMode ? 'talos-mark-mode cursor-crosshair select-none' : ''}`}>
+      <div ref={selectionRoot} onClickCapture={captureElement} onPointerDown={startDragSelection} onPointerMove={moveDragSelection} onPointerUp={finishDragSelection} onPointerCancel={finishDragSelection} className={`min-h-0 flex-1 overflow-auto ${!editing && (loaded?.kind === 'markdown' || loaded?.kind === 'text' || loaded?.kind === 'code') ? 'scroll-fade [--fade:20px]' : ''} ${markMode ? 'talos-mark-mode cursor-crosshair select-none' : ''}`}>
       {loading && <p className="px-4 py-6 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
       {error && (
         <div className="px-4 py-6 text-center">

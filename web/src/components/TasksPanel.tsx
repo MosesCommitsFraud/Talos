@@ -196,7 +196,7 @@ function TaskDetail({ task }: { task: BgTask }) {
   const log = 'font-mono text-2xs leading-relaxed break-words text-muted-foreground';
 
   return (
-    <div ref={box} className="group/detail relative max-h-96 space-y-2.5 overflow-y-auto px-3 pt-0.5 pb-3">
+    <div ref={box} className="group/detail scroll-fade relative max-h-96 space-y-2.5 overflow-y-auto px-3 pt-0.5 pb-3">
       {output && (
         <Tooltip label={copied ? t('messages.copied') : t('tasks.copyOutput')}>
           <button

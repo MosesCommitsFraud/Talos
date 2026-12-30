@@ -1066,14 +1066,14 @@ export function Messages() {
 
   return (
    <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={scroller} onScroll={onScroll} onClickCapture={() => { lastClick.current = Date.now(); }} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]" role="log" aria-live="polite">
+    <div ref={scroller} onScroll={onScroll} onClickCapture={() => { lastClick.current = Date.now(); }} className="scroll-view flex-1" role="log" aria-live="polite">
       <div
-        className="mx-auto flex w-full max-w-[744px] flex-col px-6 pt-3 pb-8 @max-lg/chat:px-4"
+        className="mx-auto flex w-full max-w-[calc(744px-2*var(--lane))] flex-col px-[calc(1.5rem-var(--lane))] pt-3 pb-8 @max-lg/chat:px-[calc(1rem-var(--lane))]"
         // The chapter dashes need room beside the text. Whatever margin centering
         // already leaves counts towards it, so this only bites in a narrow column.
         style={
           messages.some((m) => m.chapter && m.dbId)
-            ? { paddingInlineStart: 'max(1.5rem, calc(3rem - max(0px, (100cqw - 744px) / 2)))' }
+            ? { paddingInlineStart: 'calc(max(1.5rem, 3rem - max(0px, (100cqw - 744px) / 2)) - var(--lane))' }
             : undefined
         }
       >
@@ -1128,8 +1128,8 @@ export function Messages() {
     </div>
     {/* The words dissolve into the head and the composer instead of being cut
         off there. Clear of the scrollbar's lane. */}
-    <div aria-hidden className="pointer-events-none absolute start-0 end-2 top-0 h-4 bg-linear-to-b from-background to-transparent" />
-    <div aria-hidden className="pointer-events-none absolute start-0 end-2 bottom-0 h-8 bg-linear-to-t from-background to-transparent" />
+    <div aria-hidden className="pointer-events-none absolute start-0 end-3 top-0 h-4 bg-linear-to-b from-background to-transparent" />
+    <div aria-hidden className="chat-foot-fade pointer-events-none absolute start-0 end-3 bottom-0 h-5" />
     {!previewFullscreen && <ChapterRail messages={messages} scroller={scroller} />}
     {/* Hidden while the preview covers the chat: the panel sits over this
         column, and the pill must not float out from under it. */}

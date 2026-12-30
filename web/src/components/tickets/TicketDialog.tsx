@@ -69,7 +69,7 @@ function ChatPicker({
               placeholder={t('tickets.dialog.searchChats')}
             />
           </div>
-          <div className="max-h-56 overflow-y-auto p-1">
+          <div className="scroll-fade max-h-56 overflow-y-auto p-1">
             {matches.length === 0 && (
               <p className="px-2 py-6 text-center text-xs text-muted-foreground">
                 {t('tickets.dialog.noChats')}

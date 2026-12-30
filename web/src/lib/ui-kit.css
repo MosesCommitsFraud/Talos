@@ -21,16 +21,22 @@ html, body {
 html { overflow: hidden; }
 html.t-fill { overflow-y: auto; }
 body { overflow-x: clip; }
-/* Chrome ignores ::-webkit-scrollbar once scrollbar-width/-color are set, so
+/* The bar of the app: a 4 px pill, there while the pointer is over the view.
+   Chrome ignores ::-webkit-scrollbar once scrollbar-width/-color are set, so
    the standard properties are for Firefox only. */
 @supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--talos-fg) 30%, transparent) transparent; }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--talos-fg) 20%, transparent) transparent; }
 }
-::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--talos-fg) 26%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--talos-fg) 42%, transparent); background-clip: padding-box; }
+@property --t-thumb { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-track:vertical { margin: 4px 0; }
+  ::-webkit-scrollbar-track:horizontal { margin: 0 4px; }
+  ::-webkit-scrollbar-thumb { --t-thumb: inherit; min-width: 32px; min-height: 32px; border: 2px solid transparent; border-radius: 999px; background: var(--t-thumb) padding-box; }
+  :hover { --t-thumb: color-mix(in srgb, var(--talos-fg) 8%, transparent); }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--talos-fg) 20%, transparent); }
+}
 /* Wide tables scroll inside their own wrapper instead of stretching the view. */
 .t-scroll { overflow-x: auto; max-width: 100%; }
 /* Flush with the chat text; 2px keeps focus rings and shadows inside. */

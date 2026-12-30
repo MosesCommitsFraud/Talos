@@ -152,7 +152,7 @@ function CodeBlock({ node, children, ...props }: { node?: HastNode; children?: R
         </BlockButton>
         <CopyBlockButton text={text} />
       </div>
-      <pre {...props} ref={box} data-wrap={wrap ? '' : undefined}>{children}</pre>
+      <pre {...props} ref={box} className="scroll-x" data-wrap={wrap ? '' : undefined}>{children}</pre>
     </div>
   );
 }

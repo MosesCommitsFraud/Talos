@@ -379,7 +379,7 @@ function AccountDetail({ account, onChanged }: { account: string; onChanged: () 
             {data.workspaces.length > 8 && (
               <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={['recent', 'size', 'name']} shown={Math.min(limit, list.length)} total={list.length} />
             )}
-            <div className="max-h-[28rem] space-y-1.5 overflow-y-auto">
+            <div className="scroll-fade max-h-[28rem] space-y-1.5 overflow-y-auto">
       {list.slice(0, limit).map((ws) => (
         <div key={ws.id} className="rounded-md bg-background shadow-hairline-muted">
           <div className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
@@ -438,7 +438,7 @@ function FileList({ account, workspace, onDelete, busy }: { account: string; wor
       {data.files.length > 10 && (
         <ListTools query={query} onQuery={setQuery} sort={sort} onSort={setSort} sorts={['size', 'name', 'recent']} shown={Math.min(limit, files.length)} total={files.length} />
       )}
-      <div className="max-h-80 overflow-y-auto">
+      <div className="scroll-fade max-h-80 overflow-y-auto">
         {files.slice(0, limit).map((f) => {
           const cut = f.path.lastIndexOf('/');
           const dir = cut >= 0 ? f.path.slice(0, cut + 1) : '';

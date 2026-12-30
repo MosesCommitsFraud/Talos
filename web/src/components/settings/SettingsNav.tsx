@@ -114,7 +114,7 @@ export function SettingsNav() {
               <ChevronDownIcon className="text-icon-muted" />
             </Button>
           </MenuTrigger>
-          <MenuPopup align="start" className="max-h-[70vh] w-64 overflow-y-auto">
+          <MenuPopup align="start" className="max-h-[70vh] w-64">
             {groups.map((g, i) => (
               <Fragment key={g.id}>
                 {i > 0 && <MenuSeparator />}
@@ -145,7 +145,7 @@ export function SettingsNav() {
         <span className="min-w-0 flex-1 truncate text-left">{t('settings.back')}</span>
       </button>
       <div className="pt-8 pb-3">{search}</div>
-      <div className="scroll-fade -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-12 [scrollbar-width:none]">
+      <div className="scroll-fade scroll-bare -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-12">
         {groups.map((g) => (
           <div key={g.id} role="group" aria-label={t(`admin.groups.${g.id}`)} className="mb-[1.125rem] flex flex-col gap-1">
             {g.pages.map((p) => (

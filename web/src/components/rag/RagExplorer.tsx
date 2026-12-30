@@ -253,7 +253,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
               </div>
               <p className="px-1 pt-1 text-[10px] text-muted-foreground">{t('rag.explorer.searchHint')}</p>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+            <div className="scroll-fade min-h-0 flex-1 overflow-y-auto p-1.5">
               {docs.data && docs.data.available === false ? (
                 <p className="px-2 py-2 text-xs text-destructive-foreground">{docs.data.error || t('settings.rag.ragUnavailable')}</p>
               ) : docList.length === 0 ? (
@@ -287,7 +287,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
                   {t('rag.explorer.matches', { n: hits.length })}
                   {search.isFetching && <RotateCcwIcon className="size-3 animate-spin" />}
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
+                <div className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
                   {search.isLoading ? (
                     <p className="px-2 py-1 text-xs text-muted-foreground">{t('common.loading')}</p>
                   ) : hits.length === 0 ? (
@@ -361,7 +361,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
                     <RotateCcwIcon className={cn('size-3.5', chunks.isFetching && 'animate-spin')} />
                   </button>
                 </div>
-                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+                <div className="scroll-fade min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
                   {chunks.isLoading ? (
                     <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
                   ) : (chunks.data?.chunks?.length ?? 0) === 0 ? (

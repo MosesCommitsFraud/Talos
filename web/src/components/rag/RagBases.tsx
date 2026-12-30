@@ -149,7 +149,7 @@ function AccessEditor({
           ) : regular.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t('rag.access.noUsers')}</p>
           ) : (
-            <div className="grid grid-cols-1 max-h-44 gap-1 overflow-y-auto @lg:grid-cols-2">
+            <div className="scroll-fade grid max-h-44 grid-cols-1 gap-1 overflow-y-auto @lg:grid-cols-2">
               {regular.map((u) => (
                 <label key={u.username} className="flex items-center gap-2 text-sm">
                   <input

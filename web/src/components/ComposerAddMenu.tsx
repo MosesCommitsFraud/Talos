@@ -76,7 +76,7 @@ function SkillsSubmenu({ canManage }: { canManage: boolean }) {
         <SparklesIcon />
         <RowText title={t('settings.nav.skills')} />
       </MenuSubTrigger>
-      <MenuSubPopup className={'max-h-80 w-56 overflow-y-auto'}>
+      <MenuSubPopup className={'max-h-80 w-56'}>
         {skills.length === 0 && <MenuLabel>{t('composer.skills.none')}</MenuLabel>}
         {skills.map((s) => (
           <MenuItem
@@ -121,7 +121,7 @@ function ConnectorsSubmenu() {
         <PlugIcon />
         <RowText title={t('customize.tab.connectors')} />
       </MenuSubTrigger>
-      <MenuSubPopup className={'max-h-80 w-56 overflow-y-auto'}>
+      <MenuSubPopup className={'max-h-80 w-56'}>
         {(servers ?? []).length === 0 && <MenuLabel>{t('composer.connectors.none')}</MenuLabel>}
         {(servers ?? []).map((s) => (
           <MenuItem

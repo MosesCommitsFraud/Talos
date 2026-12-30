@@ -596,7 +596,7 @@ export function AdminSearch({ pages, icons, admin }: {
   );
 
   const results = (
-    <div ref={listRef} id="admin-search-list" role="listbox" className="max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto p-1">
+    <div ref={listRef} id="admin-search-list" role="listbox" className="scroll-fade max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto p-1 [--fade:24px]">
       {hits.map((hit, i) => {
         const first = i === 0 || hits[i - 1].group !== hit.group;
         return (

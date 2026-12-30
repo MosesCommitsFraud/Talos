@@ -65,7 +65,7 @@ export function toolImages(call: ToolCall): ToolImage[] {
 export function DiffView({ diff }: { diff: string }) {
   const lines = diff.split('\n').filter((line) => !line.startsWith('+++') && !line.startsWith('---'));
   return (
-    <div className="max-h-80 overflow-auto py-1.5">
+    <div className="scroll-fade max-h-80 overflow-auto py-1.5 [--fade:24px]">
       {lines.map((line, i) => {
         const kind = line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx';
         if (kind === 'hunk') {
@@ -215,7 +215,7 @@ export function CallDetails({ call }: { call: ToolCall }) {
   const args = command ? parseArgs(command) : null;
   return (
     <div className="group/console relative rounded-md bg-background font-mono text-xs leading-5 shadow-hairline">
-      <div className="selectable max-h-60 overflow-auto [scrollbar-width:none]">
+      <div className="selectable scroll-fade scroll-bare max-h-60 overflow-auto [--fade:24px]">
         {command && (
           <div className="px-3 py-2.5 pe-9">
             {args ? (

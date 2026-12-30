@@ -334,7 +334,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
       <div className="shrink-0 px-4 pt-6 pb-2">
         <h2 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-strong">{title}</h2>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">{body}</div>
+      <div className="scroll-fade flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">{body}</div>
       {dialogs}
     </aside>
   );

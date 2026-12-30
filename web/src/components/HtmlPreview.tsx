@@ -135,7 +135,7 @@ export function HtmlPreview({text, url, name}: {text: string; url: string; name:
       <a href={url} target="_blank" rel="noreferrer noopener" className={`${button} ml-auto`}><ExternalLinkIcon className="size-3.5" />{t('preview.openInTab')}</a>
     </div>
     {error && <p role="alert" className="px-3 py-2 text-xs text-destructive-foreground">{t('preview.pngError', {message: error})}</p>}
-    {source && <div className="min-h-0 flex-1 overflow-auto p-4"><Markdown text={'```html\n' + text + '\n```'} /></div>}
+    {source && <div className="scroll-fade min-h-0 flex-1 overflow-auto p-4"><Markdown text={'```html\n' + text + '\n```'} /></div>}
     <div ref={box} className={`${source ? 'hidden' : 'block'} relative min-h-0 flex-1 overflow-hidden ${dark ? 'bg-background' : 'bg-white'}`}>
       <iframe key={frameKey} ref={frame} src={PREVIEW_SHELL_URL} title={name} onLoad={() => { pending.current?.abort(); pending.current = null; setBusy(false); deliver(); }}
         sandbox="allow-scripts allow-popups allow-downloads"

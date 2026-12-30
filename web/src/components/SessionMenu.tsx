@@ -40,7 +40,7 @@ const PARTS = {
 };
 
 export const POPUP_CLASS = 'w-56';
-export const SUB_POPUP_CLASS = 'max-h-72 w-max min-w-40 max-w-60 overflow-y-auto';
+export const SUB_POPUP_CLASS = 'max-h-72 w-max min-w-40 max-w-60';
 
 /** Pressing an item's key while its menu is open runs that item. Radix closes
  *  the menu on a click, which a plain state change could not do for a context

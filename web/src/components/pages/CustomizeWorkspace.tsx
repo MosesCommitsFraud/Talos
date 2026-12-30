@@ -133,7 +133,7 @@ function SkillDialog({
                 </DialogClose>
               </div>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <div className="scroll-fade min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {isError && <p className="text-sm text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
               {!data && !isError && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
               {data && (body ? <Markdown text={body} /> : <p className="text-sm text-muted-foreground">{t('customize.skillEmpty')}</p>)}

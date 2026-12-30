@@ -546,7 +546,7 @@ function MembersPanel({ project }: { project: ProjectSummary }) {
             <MenuTrigger asChild>
               <AddButton label={t('projects.add')} />
             </MenuTrigger>
-            <MenuPopup align="end" className="max-h-72 overflow-y-auto">
+            <MenuPopup align="end" className="max-h-72">
               {(candidates ?? []).map((user) => (
                 <MenuItem key={user.username} onSelect={() => add.mutate(user.username)}>
                   {memberLabel(user)}
@@ -775,8 +775,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
   if (isError) {
     return (
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1100px] px-8 py-8">
+      <main className="scroll-fade scroll-view flex min-w-0 flex-1 flex-col">
+        <div className="mx-auto w-full max-w-[1100px] px-[calc(2rem-var(--lane))] py-8">
           <EmptyState
             icon={<FolderIcon />}
             title={t('projects.notFound')}
@@ -789,10 +789,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
   return (
     // Relative: the composer's drop overlay spreads over the nearest <main>.
-    <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
+    <main className="scroll-fade scroll-view relative flex min-w-0 flex-1 flex-col">
       {/* A container: the columns go by the room the page has, which an open file
           beside it takes away, not by the width of the window. */}
-      <div className="@container mx-auto w-full max-w-[1100px] px-8 py-6">
+      <div className="@container mx-auto w-full max-w-[1100px] px-[calc(2rem-var(--lane))] py-6">
         <button
           type="button"
           onClick={backToList}

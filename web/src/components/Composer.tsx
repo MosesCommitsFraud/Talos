@@ -543,31 +543,33 @@ export function Composer() {
         )}
       >
         {slashItems.length > 0 && (
-          <div ref={slashMenu} className="absolute inset-x-0 bottom-full z-40 mb-2 max-h-80 overflow-y-auto rounded-xl bg-(--composer) p-1.5 shadow-raised">
-            {slashItems.map((command, index) => (
-              <button
-                key={command.name}
-                data-slash-index={index}
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  if (command.takesText) {
-                    setText(`/${command.name} `);
-                    requestAnimationFrame(() => textarea.current?.focus());
-                  } else {
-                    void executeImmediate(command.name);
-                  }
-                }}
-                onMouseEnter={() => setSlashIndex(index)}
-                className={cn(
-                  'flex h-7 w-full cursor-default items-center gap-2 rounded-md px-2 text-start text-sm pointer-coarse:h-10',
-                  index === slashIndex && 'bg-hover',
-                )}
-              >
-                <span className="shrink-0 text-foreground">/{command.name}</span>
-                <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
-              </button>
-            ))}
+          <div className="absolute inset-x-0 bottom-full z-40 mb-2 rounded-xl bg-(--composer) shadow-raised">
+            <div ref={slashMenu} className="scroll-fade relative max-h-80 overflow-y-auto p-1.5 [--fade:8px]">
+              {slashItems.map((command, index) => (
+                <button
+                  key={command.name}
+                  data-slash-index={index}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (command.takesText) {
+                      setText(`/${command.name} `);
+                      requestAnimationFrame(() => textarea.current?.focus());
+                    } else {
+                      void executeImmediate(command.name);
+                    }
+                  }}
+                  onMouseEnter={() => setSlashIndex(index)}
+                  className={cn(
+                    'flex h-7 w-full cursor-default items-center gap-2 rounded-md px-2 text-start text-sm pointer-coarse:h-10',
+                    index === slashIndex && 'bg-hover',
+                  )}
+                >
+                  <span className="shrink-0 text-foreground">/{command.name}</span>
+                  <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {mentionOpen && (
@@ -592,7 +594,7 @@ export function Composer() {
           {dictating && (
             <div
               aria-live="polite"
-              className={cn('w-full overflow-y-auto break-words whitespace-pre-wrap', INPUT_TEXT)}
+              className={cn('scroll-fade w-full overflow-y-auto break-words whitespace-pre-wrap', INPUT_TEXT)}
               style={{ maxHeight: MAX_INPUT_HEIGHT }}
             >
               {text.trim() && <span>{text.replace(/\s+$/, '')} </span>}
@@ -622,7 +624,7 @@ export function Composer() {
               ref={highlight}
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute inset-0 overflow-hidden break-words whitespace-pre-wrap text-transparent',
+                'scroll-fade scroll-bare pointer-events-none absolute inset-0 overflow-hidden break-words whitespace-pre-wrap text-transparent',
                 INPUT_TEXT,
               )}
             >
@@ -700,7 +702,7 @@ export function Composer() {
               if (files.length) { e.preventDefault(); void attach(files); }
             }}
             className={cn(
-              'relative block w-full resize-none bg-transparent text-foreground outline-none transition-[height] duration-120 ease-out placeholder:text-faint',
+              'scroll-fade relative block w-full resize-none bg-transparent text-foreground outline-none transition-[height] duration-120 ease-out placeholder:text-faint',
               INPUT_TEXT,
             )}
             style={{ maxHeight: MAX_INPUT_HEIGHT }}

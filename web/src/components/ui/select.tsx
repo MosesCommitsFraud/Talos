@@ -48,7 +48,7 @@ export function Select({
       </MenuTrigger>
       <MenuPopup
         align={inline ? 'end' : 'start'}
-        className="max-h-[min(20rem,50vh)] min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto"
+        className="max-h-[min(20rem,50vh)] min-w-[var(--radix-dropdown-menu-trigger-width)]"
       >
         {options.map((o) => (
           <MenuItem

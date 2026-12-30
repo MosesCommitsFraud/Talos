@@ -83,7 +83,7 @@ export function PlanPill() {
           <span className="max-w-65 min-w-0 truncate text-foreground">{current?.text ?? t('plan.allDone')}</span>
           <ChevronDownIcon className="size-4 shrink-0 rotate-180 text-icon-muted group-data-[state=open]/pill:rotate-0" />
         </MenuTrigger>
-        <MenuPopup side="top" align="start" className="max-h-58 w-100 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg px-3 py-2">
+        <MenuPopup side="top" align="start" className="max-h-58 w-100 max-w-[calc(100vw-2rem)] rounded-lg" listClassName="px-3 py-2 [--fade:16px]">
           <StepList steps={steps} live />
         </MenuPopup>
       </Menu>

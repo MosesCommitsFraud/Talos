@@ -73,7 +73,7 @@ export function AdminPage({
         </div>
         {tabs && <div className="pt-4">{tabs}</div>}
       </header>
-      <div className="scroll-fade min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+      <div className="scroll-fade scroll-view min-h-0 flex-1 overscroll-contain [--fade:24px] [scrollbar-gutter:stable]">
         <div className={cn(PAGE_COLUMN, '@container/settings pt-2 pb-20')}>{children}</div>
       </div>
     </main>

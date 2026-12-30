@@ -23,7 +23,7 @@ export function ThoughtText({ text, live = false }: { text: string; live?: boole
   return (
     <div
       ref={box}
-      className="selectable max-h-96 overflow-y-auto pt-0.5 pb-1.5 text-sm font-normal break-words whitespace-pre-wrap text-muted-foreground"
+      className="selectable scroll-fade max-h-96 overflow-y-auto [--fade:24px] pt-0.5 pb-1.5 text-sm font-normal break-words whitespace-pre-wrap text-muted-foreground"
     >
       {plain}
     </div>

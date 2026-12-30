@@ -206,7 +206,7 @@ export function ComposerMentionMenu({
 
   return (
     <div className="absolute inset-x-0 bottom-full z-40 mb-2 overflow-hidden rounded-xl bg-(--composer) shadow-raised">
-      <div ref={list} role="listbox" aria-label={t('composer.mention.label')} className="max-h-80 overflow-y-auto p-1.5">
+      <div ref={list} role="listbox" aria-label={t('composer.mention.label')} className="scroll-fade max-h-80 overflow-y-auto p-1.5 [--fade:8px]">
         {items.length === 0 && (
           <div className="px-2 py-2 text-sm text-muted-foreground">{t('composer.mention.empty')}</div>
         )}
