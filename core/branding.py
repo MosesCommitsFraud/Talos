@@ -11,6 +11,7 @@ leaves out falls back to the built-in Talos defaults.
     {
       "name": "Acme AI",              product name in the UI and system prompt
       "language": "de",               UI language before a user picks one
+      "accent": "#0a7d4f",            the one colour of the UI (#rrggbb)
       "dashboard_theme": "acme",      theme of sandbox/vendor/talos_dash.py
                                       (default: the profile name; unknown = Talos)
       "sql_headers": {"host": "acme-sql-host", ...}
@@ -56,6 +57,7 @@ LOGO_TYPES = {
 DEFAULT_NAME = "Talos"
 _PROFILE_NAME = re.compile(r"[a-z0-9_-]+")
 _LANGUAGES = ("de", "en")
+_HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 SQL_HEADER_FIELDS = ("host", "database", "user", "password")
 _HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")
 
@@ -67,6 +69,7 @@ class Brand:
     logo_small: str | None  # absolute file path, or None for the built-in mark
     logo_large: str | None
     language: str | None = None  # UI language before a user picks one; None = browser
+    accent: str | None = None  # UI colour as #rrggbb; None = the built-in one
     dashboard_theme: str = "talos"
     sql_headers: dict = field(default_factory=dict)  # field -> header name, may be partial
 
@@ -89,6 +92,11 @@ def _read_meta(path: str) -> dict:
 def _language(meta: dict) -> str | None:
     lang = str(meta.get("language") or "").strip().lower()
     return lang if lang in _LANGUAGES else None
+
+
+def _accent(meta: dict) -> str | None:
+    accent = str(meta.get("accent") or "").strip()
+    return accent.lower() if _HEX_COLOR.fullmatch(accent) else None
 
 
 def _sql_headers(meta: dict) -> dict:
@@ -164,6 +172,7 @@ def get_brand() -> Brand:
         _find_logo(folder, "logo-small"),
         _find_logo(folder, "logo-large"),
         language=_language(meta),
+        accent=_accent(meta),
         dashboard_theme=theme if _PROFILE_NAME.fullmatch(theme) else profile,
         sql_headers=_sql_headers(meta),
     )
@@ -185,6 +194,7 @@ def brand_public() -> dict:
         "logoSmall": "/branding/logo-small" if b.logo_small else None,
         "logoLarge": "/branding/logo-large" if b.logo_large else None,
         "language": b.language,
+        "accent": b.accent,
     }
 
 

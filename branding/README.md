@@ -17,6 +17,7 @@ branding/<profil>/
 {
   "name": "Acme AI",
   "language": "de",
+  "accent": "#0a7d4f",
   "dashboard_theme": "acme",
   "sql_headers": {"host": "acme-sql-host", "database": "acme-sql-database",
                   "user": "acme-sql-user", "password": "acme-sql-password"}
@@ -25,6 +26,8 @@ branding/<profil>/
 
 - `language` (`de`/`en`): UI-Sprache, bis jemand selbst eine wählt. Ohne Angabe
   gilt die Sprache des Browsers.
+- `accent`: die Akzentfarbe der Oberfläche als `#rrggbb` (Auswahl, Links, Kontextring).
+  Ohne Angabe das eingebaute Blau.
 - `dashboard_theme`: Farben, Schrift und Logo der Dashboards aus der Sandbox
   (`sandbox/vendor/talos_dash.py`, Dateien unter `sandbox/vendor/brand/<theme>/`).
   Ohne Angabe der Profilname; gibt es kein Theme dieses Namens, gilt `talos`.

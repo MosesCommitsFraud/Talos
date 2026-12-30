@@ -30,6 +30,7 @@ def test_unset_profile_is_stock_talos(profiles, monkeypatch):
         "logoSmall": None,
         "logoLarge": None,
         "language": None,
+        "accent": None,
     }
 
 
@@ -42,6 +43,7 @@ def test_profile_supplies_name_and_logos(profiles, monkeypatch):
         "logoSmall": "/branding/logo-small",
         "logoLarge": "/branding/logo-large",
         "language": None,
+        "accent": None,
     }
     assert branding.get_brand().logo_large.endswith("logo-large.png")
 
@@ -126,6 +128,7 @@ def test_profile_supplies_language_theme_and_sql_headers(profiles, monkeypatch):
         {
             "name": "Acme",
             "language": "DE",
+            "accent": "#0A7D4F",
             "sql_headers": {"host": "Acme-Host", "user": "bad header!", "password": 7},
         },
     )
@@ -135,6 +138,7 @@ def test_profile_supplies_language_theme_and_sql_headers(profiles, monkeypatch):
     assert b.language == "de"
     assert b.dashboard_theme == "acme"  # defaults to the profile name
     assert branding.brand_public()["language"] == "de"
+    assert branding.brand_public()["accent"] == "#0a7d4f"
     # Invalid names fall back field by field.
     assert branding.sql_header_names() == {
         "host": "acme-host",
@@ -158,13 +162,13 @@ def test_env_wins_over_profile_sql_headers(profiles, monkeypatch):
 
 def test_unknown_language_and_bad_json_are_ignored(profiles, monkeypatch):
     _, repo = profiles
-    _meta(repo, "acme", {"language": "fr", "dashboard_theme": "Not Valid!"})
+    _meta(repo, "acme", {"language": "fr", "accent": "red;}", "dashboard_theme": "Not Valid!"})
     folder = repo / "broken"
     folder.mkdir()
     (folder / "brand.json").write_text("[1, 2]", encoding="utf-8")
     monkeypatch.setenv("TALOS_BRAND", "acme")
     b = branding.get_brand()
-    assert (b.language, b.dashboard_theme) == (None, "acme")
+    assert (b.language, b.accent, b.dashboard_theme) == (None, None, "acme")
     branding.get_brand.cache_clear()
     monkeypatch.setenv("TALOS_BRAND", "broken")
     assert branding.get_brand().name == "Talos"

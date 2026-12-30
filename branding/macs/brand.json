@@ -1,6 +1,7 @@
 {
   "name": "macs",
   "language": "de",
+  "accent": "#0086c0",
   "dashboard_theme": "macs",
   "sql_headers": {
     "host": "macs-sql-host",
