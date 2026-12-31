@@ -12,7 +12,7 @@ export interface Brand {
    *  the browser's language. */
   language: 'de' | 'en' | null;
   /** The one hue of the interface (brand.json "accent"), or null for the
-   *  built-in blue. */
+   *  built-in blue. A profile that sets one gets its main buttons in it too. */
   accent: string | null;
 }
 
@@ -30,4 +30,5 @@ export const brand: Brand = readBrand();
 
 if (brand.accent && CSS.supports('color', brand.accent)) {
   document.documentElement.style.setProperty('--brand-accent', brand.accent);
+  document.documentElement.dataset.accent = '';
 }

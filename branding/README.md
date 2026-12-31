@@ -26,8 +26,9 @@ branding/<profil>/
 
 - `language` (`de`/`en`): UI-Sprache, bis jemand selbst eine wählt. Ohne Angabe
   gilt die Sprache des Browsers.
-- `accent`: die Akzentfarbe der Oberfläche als `#rrggbb` (Auswahl, Links, Kontextring).
-  Ohne Angabe das eingebaute Blau.
+- `accent`: die Akzentfarbe der Oberfläche als `#rrggbb` (Auswahl, Links, Kontextring,
+  Hauptknöpfe, Senden-Knopf, Häkchen). Flächen und Texte bleiben neutral. Ohne Angabe
+  das eingebaute Blau und neutrale Hauptknöpfe.
 - `dashboard_theme`: Farben, Schrift und Logo der Dashboards aus der Sandbox
   (`sandbox/vendor/talos_dash.py`, Dateien unter `sandbox/vendor/brand/<theme>/`).
   Ohne Angabe der Profilname; gibt es kein Theme dieses Namens, gilt `talos`.

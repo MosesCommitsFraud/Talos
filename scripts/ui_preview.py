@@ -31,6 +31,8 @@ import ui_preview_modeltest as _mock_modeltest  # noqa: E402
 import ui_preview_monitoring as _mock_monitoring  # noqa: E402
 import ui_preview_tickets as _mock_tickets  # noqa: E402
 
+from core import branding  # noqa: E402
+
 STATIC = ROOT / "static"
 # New React UI bundle — served at "/" when built (mirrors app.py's strangler
 # routing: new UI at /, legacy at /legacy).
@@ -3722,12 +3724,20 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             if (WEB_DIST / "index.html").is_file():
-                self._serve_file(WEB_DIST / "index.html", root=WEB_DIST)
+                page = (WEB_DIST / "index.html").read_text(encoding="utf-8")
+                self._send(200, branding.branded_page(page).encode(), "text/html; charset=utf-8")
             else:
                 self._serve_file(STATIC / "index.html")
             return
         if path == "/legacy":
             self._serve_file(STATIC / "index.html")
+            return
+        if path.startswith("/branding/"):
+            found = branding.brand_file(path[len("/branding/") :])
+            if found:
+                self._send(200, Path(found[0]).read_bytes(), found[1])
+            else:
+                self._send_json({"error": "not found"}, 404)
             return
         if path.startswith("/assets/"):
             self._serve_file(WEB_DIST / path.lstrip("/"), root=WEB_DIST)

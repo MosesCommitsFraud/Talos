@@ -37,10 +37,7 @@ from dotenv import load_dotenv
 load_dotenv(encoding="utf-8-sig")
 
 import asyncio
-import html
-import json
 import logging
-import re
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -927,42 +924,21 @@ async def serve_index(request: Request):
 
 @lru_cache(maxsize=1)
 def _branded_index() -> str:
-    """web/dist/index.html with the deployment's branding (TALOS_BRAND) baked in:
-    tab title, favicon, and a <meta name="talos-brand"> the React app reads
-    synchronously at boot — a meta tag rather than an inline script, which the
-    CSP would block, and rather than a fetch, which would flash "Talos" first."""
-    from core.branding import brand_public
+    from core.branding import branded_page
 
-    brand = brand_public()
     with open(_WEB_INDEX, encoding="utf-8") as f:
-        page = f.read()
-    page = re.sub(
-        r"<title>.*?</title>", f"<title>{html.escape(brand['name'])}</title>", page, count=1
-    )
-    if brand["logoSmall"]:
-        page = re.sub(
-            r'<link rel="icon"[^>]*>',
-            f'<link rel="icon" href="{brand["logoSmall"]}" />',
-            page,
-            count=1,
-        )
-    meta = f'<meta name="talos-brand" content="{html.escape(json.dumps(brand))}" />'
-    return page.replace("</head>", f"  {meta}\n  </head>", 1)
+        return branded_page(f.read())
 
 
 @app.get("/branding/{which}")
-async def serve_brand_logo(which: str):
-    from core.branding import LOGO_TYPES, get_brand
+async def serve_brand_file(which: str):
+    from core.branding import brand_file
 
-    brand = get_brand()
-    path = {"logo-small": brand.logo_small, "logo-large": brand.logo_large}.get(which)
-    if not path:
-        raise HTTPException(404, "no such logo")
-    return FileResponse(
-        path,
-        media_type=LOGO_TYPES[os.path.splitext(path)[1].lower()],
-        headers={"Cache-Control": "no-cache"},
-    )
+    found = brand_file(which)
+    if not found:
+        raise HTTPException(404, "not part of this branding profile")
+    path, media_type = found
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/pcm-capture.worklet.js")

@@ -174,6 +174,19 @@ def test_unknown_language_and_bad_json_are_ignored(profiles, monkeypatch):
     assert branding.get_brand().name == "Talos"
 
 
+def test_the_page_carries_the_profile(profiles, monkeypatch):
+    _, repo = profiles
+    _profile(repo, "acme", "Acme & Co", ["logo-small.svg"])
+    monkeypatch.setenv("TALOS_BRAND", "acme")
+    page = branding.branded_page('<head><link rel="icon" href="x" /><title>Talos</title></head>')
+    assert "<title>Acme &amp; Co</title>" in page
+    assert '<link rel="icon" href="/branding/logo-small" />' in page
+    assert '<meta name="talos-brand"' in page
+    assert branding.brand_file("logo-small")[1] == "image/svg+xml"
+    assert branding.brand_file("logo-large") is None
+    assert branding.brand_file("brand.json") is None
+
+
 def test_the_shipped_macs_profile_keeps_its_deployment_working(monkeypatch):
     """TALOS_BRAND=macs alone must restore what the macs instances relied on
     before these settings became neutral."""

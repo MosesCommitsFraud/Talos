@@ -32,6 +32,7 @@ committed) and then in the repo's ``branding/<profile>``.
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import os
@@ -196,6 +197,33 @@ def brand_public() -> dict:
         "language": b.language,
         "accent": b.accent,
     }
+
+
+def brand_file(which: str) -> tuple[str, str] | None:
+    """Path and media type of what ``/branding/<which>`` serves, or None."""
+    b = get_brand()
+    logo = {"logo-small": b.logo_small, "logo-large": b.logo_large}.get(which)
+    return (logo, LOGO_TYPES[os.path.splitext(logo)[1].lower()]) if logo else None
+
+
+def branded_page(page: str) -> str:
+    """The UI's index.html with the profile baked in: tab title, favicon, and
+    a <meta name="talos-brand"> the React app reads synchronously at boot. A meta
+    tag rather than an inline script, which the CSP would block, and rather than a
+    fetch, which would flash "Talos" first."""
+    b = get_brand()
+    page = re.sub(
+        r"<title>.*?</title>", lambda _: f"<title>{html.escape(b.name)}</title>", page, count=1
+    )
+    if b.logo_small:
+        page = re.sub(
+            r'<link rel="icon"[^>]*>',
+            '<link rel="icon" href="/branding/logo-small" />',
+            page,
+            count=1,
+        )
+    meta = f'<meta name="talos-brand" content="{html.escape(json.dumps(brand_public()))}" />'
+    return page.replace("</head>", f"  {meta}\n  </head>", 1)
 
 
 # Neutral names of the MCP SQL tool's connection headers. A profile can rename

@@ -20,7 +20,7 @@ const buttonVariants = cva(
       },
       variant: {
         default:
-          'bg-contrast bg-linear-to-b from-white/20 to-transparent text-contrast-foreground shadow-contrast dark:from-white/60',
+          'bg-contrast bg-linear-to-b from-(--contrast-sheen) to-transparent text-contrast-foreground shadow-contrast',
         destructive: 'bg-destructive-soft text-destructive hover:brightness-95 dark:hover:brightness-125',
         'destructive-outline':
           'bg-(--button-neutral) text-destructive shadow-neutral hover:bg-destructive-soft',
