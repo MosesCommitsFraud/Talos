@@ -5,7 +5,7 @@ import { uploadDownloadUrl } from '@/api/client';
 import { cn, copyTextToClipboard, formatDurationMs } from '@/lib/utils';
 import { artifactSelectionLocator } from '@/lib/artifactSelection';
 import { presentedOutputs, useSessionFiles, type SessionFile } from '@/lib/useSessionFiles';
-import { describeStatus, toolFamily } from '@/lib/toolLabels';
+import { describeStatus, summarizeCalls, summaryToString, toolFamily } from '@/lib/toolLabels';
 import { isRunning, useBgTasks } from '@/lib/useBgTasks';
 import { selectPendingQuestion, useChat, type UiMessage } from '@/state/chat';
 import type { StopReason, UiDraft, Widget } from '@/api/types';
@@ -13,6 +13,7 @@ import { UiDraftView } from './interactive/UiDraftView';
 import { usePrefs } from '@/state/prefs';
 import { useUi } from '@/state/ui';
 import { ActivityRow, RollingLabel } from './ActivityRow';
+import { ActivitySummary } from './ActivitySummary';
 import { AttachmentTile, openUploadViewer } from './AttachmentTile';
 import { CollapsibleText } from './CollapsibleText';
 import { OutputCard } from './OutputCard';
@@ -23,7 +24,7 @@ import { TurnSources } from './RagSources';
 import { widgetSources } from './interactive/InlineUi';
 import { RollingNumber } from './RollingNumber';
 import { ThinkingRow } from './Thinking';
-import { ToolGroup, type GroupEntry } from './ToolGroup';
+import { GroupOutcome, ToolGroup, type GroupEntry } from './ToolGroup';
 import { WorkingAnimation } from './WorkingAnimation';
 import { WorkingOrb, type OrbState } from './WorkingOrb';
 import { ImageGallery, toolImages } from './ToolRow';
@@ -401,25 +402,38 @@ function useSampledTokens(estimate: number, checkpoint: number): number {
 }
 
 /** Settled-turn fold: what the turn did — tool groups and the commentary
- *  between them — behind one "Worked for 42s" line, with only the final answer
- *  left standing outside it. What unfolds is the same body the stream showed, in
- *  the same order.
+ *  between them — behind one line, with only the final answer left standing
+ *  outside it. The line counts the steps ("Ran 4 commands · Read 2 files") or,
+ *  if the reader set it so, says how long they took. What unfolds is the same
+ *  body the stream showed, in the same order.
  *
  *  A turn that did its work in one stretch has nothing to wrap: its single
- *  group stands there by itself and says more than a duration would. */
+ *  group already carries that count. */
 function ActivityFold({ turn, showThinking, durationMs, shownOutside }: { turn: UiMessage[]; showThinking: boolean; durationMs: number | null; shownOutside: ReadonlySet<string> }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const counted = usePrefs((s) => s.turnSummary !== 'duration');
   const body = <TurnBody turn={turn} showThinking={showThinking} hideContentFor={shownOutside} settled />;
   const inside = buildSegments(turn, showThinking).filter(
     (seg) => seg.kind !== 'ui' && !(seg.kind === 'text' && shownOutside.has(seg.msg.id)),
   );
   if (inside.length === 0) return null;
-  if (inside.length === 1 && inside[0].kind !== 'text') return body;
-  const label = durationMs != null ? t('messages.workedFor', { duration: formatDurationMs(durationMs) }) : t('messages.worked');
+  const calls = turn.flatMap((m) => m.tools ?? []);
+  if (inside.length === 1 && inside[0].kind !== 'text' && (counted || calls.length === 0)) return body;
+  const duration = durationMs != null ? t('messages.workedFor', { duration: formatDurationMs(durationMs) }) : t('messages.worked');
+  const summary = counted ? summarizeCalls(calls, t) : [];
+  const failed = calls.filter((c) => c.status === 'error').length;
   return (
     <div data-seg="activity">
-      <ActivityRow label={label} labelId={label} open={open} onOpenChange={setOpen} rail>
+      <ActivityRow
+        label={summary.length > 0 ? <ActivitySummary parts={summary} /> : duration}
+        labelId={summary.length > 0 ? undefined : duration}
+        after={summary.length > 0 && <GroupOutcome calls={calls} failed={failed} />}
+        ariaLabel={summary.length > 0 ? `${summaryToString(summary)}${failed ? `, ${t('toolGroup.failed')}` : ''}` : undefined}
+        open={open}
+        onOpenChange={setOpen}
+        rail
+      >
         {/* `settled`: the turn already re-surfaces the answer-like cards
             outside this fold; only result tables stay in here, compact. */}
         <div className="turn-flow py-1">{body}</div>

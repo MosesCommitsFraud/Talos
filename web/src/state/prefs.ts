@@ -10,6 +10,9 @@ export type ChatMode = 'chat' | 'knowledge' | 'sql' | 'full';
 export type LlmLang = 'auto' | Lang;
 /** The working-row animation: the dotted orb, or the original Lottie mark. */
 export type WorkingAnimationStyle = 'orb' | 'legacy';
+/** What stands over the steps of a finished answer: what was done, or how long
+ *  it took. */
+export type TurnSummary = 'steps' | 'duration';
 /** A thinking budget as the model's `reasoning_effort` chat-template kwarg
  *  names it (low, medium, high, xhigh, …). Which levels exist is measured per
  *  model; '' means the model's own default. */
@@ -99,6 +102,7 @@ interface PrefsState {
   llmLang: LlmLang;
   visibility: Visibility;
   workingAnimation: WorkingAnimationStyle;
+  turnSummary: TurnSummary;
   /** Composer knowledge sources. The chat-input control (mode dropdown when
    *  both are configured, single toggle when one is) drives these; they map to
    *  the use_rag / use_db request flags. Default on so "Full Knowledge" is the
@@ -161,6 +165,7 @@ interface PrefsState {
   setLang: (l: Lang) => void;
   setLlmLang: (l: LlmLang) => void;
   setWorkingAnimation: (a: WorkingAnimationStyle) => void;
+  setTurnSummary: (s: TurnSummary) => void;
   setReasoningEffort: (e: ReasoningEffort) => void;
   setVisibility: (key: keyof Visibility, value: boolean) => void;
   resetVisibility: () => void;
@@ -203,6 +208,7 @@ export const usePrefs = create<PrefsState>()(
       llmLang: 'auto',
       visibility: DEFAULT_VISIBILITY,
       workingAnimation: 'orb',
+      turnSummary: 'steps',
       useRag: true,
       useDb: true,
       useWeb: true,
@@ -235,6 +241,7 @@ export const usePrefs = create<PrefsState>()(
       setLang: (lang) => { void setLanguage(lang); set({ lang, langChosen: true }); },
       setLlmLang: (llmLang) => set({ llmLang }),
       setWorkingAnimation: (workingAnimation) => set({ workingAnimation }),
+      setTurnSummary: (turnSummary) => set({ turnSummary }),
       setReasoningEffort: (reasoningEffort) => set({ reasoningEffort }),
       setVisibility: (key, value) => {
         // Toggling it is the reader stating a preference, which from here on
@@ -336,7 +343,7 @@ export const usePrefs = create<PrefsState>()(
  * incognito, plan mode, mic) intentionally stays local-only. */
 
 const SYNCED_KEYS = [
-  'theme', 'density', 'sortMode', 'lang', 'langChosen', 'llmLang', 'visibility', 'workingAnimation',
+  'theme', 'density', 'sortMode', 'lang', 'langChosen', 'llmLang', 'visibility', 'workingAnimation', 'turnSummary',
   'useRag', 'useDb', 'useWeb', 'reasoning', 'reasoningEffort',
 ] as const;
 type SyncedKey = (typeof SYNCED_KEYS)[number];

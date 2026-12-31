@@ -59,6 +59,8 @@ Ein Image mit der Geräteverwaltung verwenden und die bisherigen Compose-Optione
 docker compose -f docker-compose.yml -f docker-compose.https.yml -f docker-compose.device.yml up -d
 ```
 
+Damit die Geräteverwaltung bei jedem Neustart dabei ist, die Dateien in der `.env` als `COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml:docker-compose.device.yml` eintragen. Danach genügt `docker compose up -d` ohne `-f`. `scripts/update.sh` ergänzt den Eintrag selbst, wenn `DEVICE_ORIGIN` in der `.env` steht und der Ordner `DEVICE_CONFIG_DIR` vorhanden ist.
+
 Bei einer nativen Installation `DEVICE_HOST=127.0.0.1` und die passenden absoluten Pfade in `DEVICE_FILE_KEY` und `DEVICE_KNOWN_HOSTS` setzen. Den Eintrag in der Hostschlüsseldatei anpassen. Ein vorgeschalteter Proxy muss WebSockets unter `/api/admin/device/terminal` und `/api/admin/device/sftp` unterstützen.
 
 Zum Prüfen eine Testdatei hochladen, herunterladen und wieder löschen. Bei anderen Admins darf die Geräteverwaltung weder im Menü noch in der Suche erscheinen. Direktzugriffe werden abgewiesen. Das Terminal trennt beim Seitenwechsel, nach zehn Minuten ohne Eingabe oder bei Verlust der Admin-Sitzung. Talos protokolliert Dateiänderungen, Downloads und Terminalöffnungen ohne Terminalinhalt.

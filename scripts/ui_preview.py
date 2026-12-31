@@ -378,6 +378,18 @@ def _library_seed() -> list[dict]:
     return out
 
 
+_WORKING_FILES = [
+    ("build_report.py", "text/x-python"),
+    ("build_report_v2.py", "text/x-python"),
+    ("check_totals.py", "text/x-python"),
+    ("fix_header.sh", "text/x-shellscript"),
+    ("extract.sql", "application/sql"),
+    ("raw/orders.json", "application/json"),
+    ("raw/customers.json", "application/json"),
+    ("tmp/revenue_test.xlsx", "application/octet-stream"),
+    ("run.log", "text/plain"),
+]
+
 _LIBRARY: list[dict] = []
 _LIBRARY_DELETED: set[str] = set()
 
@@ -4319,6 +4331,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
                         "size": len(_SAMPLE_ARTIFACTS["deck.pptx"][0]),
                         "mime": _SAMPLE_ARTIFACTS["deck.pptx"][1],
                     },
+                    # What a real run leaves lying around next to its results.
+                    *(
+                        {"path": name, "size": 1800 + 700 * i, "mime": mime}
+                        for i, (name, mime) in enumerate(_WORKING_FILES)
+                    ),
                 ]
             }
             # Deleting on the Artifacts page removes the file here too.

@@ -19,7 +19,7 @@ import {
   Trash2Icon,
   XIcon,
 } from '@/lib/icons';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   artifactDownloadUrl,
@@ -31,6 +31,7 @@ import type { LibraryArtifact } from '@/api/types';
 import { useChat } from '@/state/chat';
 import { usePrefs } from '@/state/prefs';
 import { useUi } from '@/state/ui';
+import { finishedFiles } from '@/lib/finishedFiles';
 import { artifactDisplayName, displayName, fileExt, isPreviewable, previewKind } from '@/lib/files';
 import { cn, timestampMs } from '@/lib/utils';
 import { FilePreviewFace, hasVisualPreview } from '../AttachmentTile';
@@ -83,6 +84,19 @@ interface Item {
   mtime: number;
   pinned: boolean;
   canOpen: boolean;
+  source?: string;
+}
+
+/** The scripts and intermediate files of each chat, next to its results. */
+function helperFiles(items: Item[]): Set<Item> {
+  const chats = new Map<string | null, Item[]>();
+  for (const item of items) {
+    const chat = chats.get(item.sessionId);
+    if (chat) chat.push(item);
+    else chats.set(item.sessionId, [item]);
+  }
+  const finished = new Set([...chats.values()].flatMap((files) => [...finishedFiles(files)]));
+  return new Set(items.filter((item) => !finished.has(item) && !item.pinned));
 }
 
 function categoryOf(name: string, mime?: string): Category {
@@ -126,6 +140,7 @@ function toItem(a: LibraryArtifact): Item {
     // The preview panel fetches through the chat's artifact routes, so an
     // artifact whose chat is gone can be listed but not opened.
     canOpen: !!sessionId && isPreviewable(name, mime),
+    source: a.source,
   };
 }
 
@@ -514,12 +529,17 @@ export function ArtifactsWorkspace() {
     staleTime: 30_000,
   });
 
-  const all = (data ?? []).map(toItem);
+  const all = useMemo(() => (data ?? []).map(toItem), [data]);
+  const helpers = useMemo(() => helperFiles(all), [all]);
+  const [showHelpers, setShowHelpers] = useState(false);
   const counts = new Map<Category, number>();
   for (const item of all) counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
 
   const needle = query.trim().toLowerCase();
+  // A search or a chosen kind looks through everything.
+  const hideHelpers = !showHelpers && !needle && !category;
   const visible = all.filter((item) => {
+    if (hideHelpers && helpers.has(item)) return false;
     if (category && item.category !== category) return false;
     if (!needle) return true;
     return `${item.name} ${item.raw.session_name ?? ''}`.toLowerCase().includes(needle);
@@ -713,6 +733,11 @@ export function ArtifactsWorkspace() {
               </section>
             ))}
         </div>
+      )}
+      {helpers.size > 0 && !needle && !category && (
+        <Button variant="ghost-muted" size="sm" className="mt-4" onClick={() => setShowHelpers(!showHelpers)}>
+          {t(showHelpers ? 'artifacts.hideHelpers' : 'artifacts.showHelpers', { count: helpers.size })}
+        </Button>
       )}
       <RenameDialog item={renaming} onClose={() => setRenaming(null)} onSubmit={(name) => renaming && rename(renaming, name)} />
       <DeleteDialog item={deleting} onClose={() => setDeleting(null)} onConfirm={() => deleting && remove(deleting)} />

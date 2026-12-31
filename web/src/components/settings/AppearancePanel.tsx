@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { LANGUAGES } from '@/i18n';
-import { applyDensity, applyLang, applyTheme, usePrefs, type Density, type Lang, type LlmLang, type Theme, type Visibility } from '@/state/prefs';
+import { applyDensity, applyLang, applyTheme, usePrefs, type Density, type Lang, type LlmLang, type Theme, type TurnSummary, type Visibility } from '@/state/prefs';
 import { Button } from '../ui/button';
 import { OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -88,6 +88,16 @@ export function AppearancePanel() {
       </Section>
       {VISIBILITY_SECTIONS.map((sec) => (
         <Section key={sec.secKey} title={a(`sec.${sec.secKey}`)}>
+          {sec.secKey === 'chatArea' && (
+            <Row label={a('turnSummary')} hint={a('turnSummaryHint')}>
+              <Select
+                aria-label={a('turnSummary')}
+                value={prefs.turnSummary}
+                onChange={(v) => { prefs.setTurnSummary(v as TurnSummary); toastSaved(); }}
+                options={(['steps', 'duration'] as const).map((value) => ({ value, label: a(`turnSummaryOptions.${value}`) }))}
+              />
+            </Row>
+          )}
           {sec.items.map((it) => (
             <Row key={it.key} label={a(`vis.${it.key}`)} hint={it.hint ? a(`vis.${it.key}Hint`) : undefined}>
               <OnOff

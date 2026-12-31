@@ -8,6 +8,7 @@ import { groundEntries } from '@/lib/turnSources';
 import { lazyNamed } from '@/lib/lazyNamed';
 import { useBgTasks } from '@/lib/useBgTasks';
 import { useNarrowWindow } from '@/lib/useNarrowWindow';
+import { sortSessionFiles } from '@/lib/finishedFiles';
 import { useSessionFiles } from '@/lib/useSessionFiles';
 import { useSlide } from '@/lib/useSlide';
 import { cn } from '@/lib/utils';
@@ -203,6 +204,8 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
   const isAdmin = !!useAuth()?.is_admin;
   const narrow = useNarrowWindow();
   const { outputs, inputs } = useSessionFiles(previewOnly ? null : sessionId);
+  const messages = useChat((s) => s.messages);
+  const files = sortSessionFiles(messages, outputs);
   const tasks = useBgTasks();
 
   const onWidthDrag = useCallback((e: React.PointerEvent) => {
@@ -266,7 +269,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
   const shownPreview = tab ? preview : held.current.preview;
   const lies = tab ? over : held.current.over;
   const names: Record<DockPane, TabEntry> = {
-    files: { value: 'files', label: t('dock.files'), count: outputs.length + inputs.length },
+    files: { value: 'files', label: t('dock.files'), count: files.latest.length + files.earlier.length + inputs.length },
     tasks: { value: 'tasks', label: t('dock.tasks'), count: tasks.length },
     context: { value: 'context', label: t('dock.context') },
     metrics: { value: 'metrics', label: t('dock.metrics') },

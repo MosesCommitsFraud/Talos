@@ -15,6 +15,24 @@ export type GroupEntry =
   | { kind: 'call'; call: ToolCall }
   | { kind: 'thought'; id: string; text: string; live?: boolean };
 
+/** What came of a batch, behind its summary: changed lines, failed steps. */
+export function GroupOutcome({ calls, failed, failedLabel }: { calls: ToolCall[]; failed: number; failedLabel?: string }) {
+  const { t } = useTranslation();
+  const stat = groupDiffStat(calls);
+  return (
+    <>
+      {/* In a narrow chat the room goes to what was done. */}
+      {stat && <span className="flex shrink-0 @max-2xl/chat:hidden"><DiffStatBadge added={stat.added} removed={stat.removed} /></span>}
+      {failed > 0 && (
+        <FailBadge>
+          <span className="@max-sm/chat:sr-only">{failedLabel ?? `${failed} ${t('toolGroup.failed')}`}</span>
+          <XIcon className="size-3 @sm/chat:hidden" />
+        </FailBadge>
+      )}
+    </>
+  );
+}
+
 /** Everything the agent did between two pieces of assistant text, behind one
  *  line.
  *
@@ -58,7 +76,6 @@ export function ToolGroup({ entries, settled = false }: { entries: GroupEntry[];
     label = heading ? <>{t('thinking.done')} <span className="text-foreground">{heading}</span></> : labelText;
   }
 
-  const stat = groupDiffStat(calls);
   const failed = running ? 0 : calls.filter((c) => c.status === 'error').length;
 
   let body: ReactNode = null;
@@ -91,16 +108,11 @@ export function ToolGroup({ entries, settled = false }: { entries: GroupEntry[];
         rail={only?.kind !== 'call'}
         ariaLabel={`${labelText}${failed ? `, ${t('toolGroup.failed')}` : ''}`}
         after={
-          <>
-            {/* In a narrow chat the room goes to what was done. */}
-            {stat && <span className="flex shrink-0 @max-2xl/chat:hidden"><DiffStatBadge added={stat.added} removed={stat.removed} /></span>}
-            {failed > 0 && (
-              <FailBadge>
-                <span className="@max-sm/chat:sr-only">{only?.kind === 'call' && only.call.exitCode ? t('tasks.exitCode', { code: only.call.exitCode }) : only ? t('toolGroup.failedN', { count: failed }) : `${failed} ${t('toolGroup.failed')}`}</span>
-                <XIcon className="size-3 @sm/chat:hidden" />
-              </FailBadge>
-            )}
-          </>
+          <GroupOutcome
+            calls={calls}
+            failed={failed}
+            failedLabel={only?.kind === 'call' && only.call.exitCode ? t('tasks.exitCode', { code: only.call.exitCode }) : only ? t('toolGroup.failedN', { count: failed }) : undefined}
+          />
         }
       >
         {body}

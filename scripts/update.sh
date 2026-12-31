@@ -17,6 +17,8 @@ files_in_use() {
     --format '{{.Label "com.docker.compose.project.config_files"}}' | tr ',' '\n' | awk 'NF && !seen[$0]++'
 }
 
+env_value() { sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\"'\r"; }
+
 main() {
   cd "$(dirname "$0")/.."
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -25,12 +27,21 @@ main() {
   git pull --ff-only
   touch .env
   local have files f
-  have=$(sed -n 's/^COMPOSE_FILE=//p' .env | tail -n 1 | tr -d "\"'")
+  have=$(env_value COMPOSE_FILE)
   files=${have:-docker-compose.yml}
   while IFS= read -r f; do
     f=${f#"$PWD"/}
     if [ -f "$f" ] && [[ ":$files:" != *":$f:"* ]]; then files+=":$f"; fi
   done < <(files_in_use)
+  # Device management only changes the app itself, so once it is gone no other
+  # container still carries it. Its settings in .env say that it belongs here.
+  f=docker-compose.device.yml
+  if [[ ":$files:" != *":$f:"* ]] && [ -n "$(env_value DEVICE_ORIGIN)" ]; then
+    local dir
+    dir=$(env_value DEVICE_CONFIG_DIR)
+    if [ -d "${dir:-/etc/talos/device}" ]; then files+=":$f"
+    else echo "Note: device management stays off, ${dir:-/etc/talos/device} does not exist"; fi
+  fi
   if [ "$files" != "$have" ]; then
     cp -p .env ".env.bak-$(date +%Y%m%d-%H%M%S)"
     sed -i '/^COMPOSE_FILE=/d' .env

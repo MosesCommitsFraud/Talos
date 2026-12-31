@@ -329,7 +329,7 @@ const RUNS: Record<string, string> = {
 };
 const EDITS = new Set(['write', 'edit', 'document']);
 /** Reading comes before searching, whatever happened first. */
-const EXPLORE_ORDER = ['files', 'documents', 'images', 'searches', 'webSearches', 'pages', 'skills'];
+const EXPLORE_ORDER = ['files', 'documents', 'images', 'searches', 'webSearches', 'pages'];
 const READ = new Set(['files', 'documents', 'images', 'pages']);
 const RUN_ORDER = ['commands', 'scripts', 'queries', 'tasks'];
 
@@ -338,16 +338,19 @@ export function summarizeCalls(calls: ToolCall[], t: Translate): ActivityPart[] 
   const ran = new Map<string, number>();
   const edited = new Set<string>();
   const used = new Set<string>();
+  const skills = new Set<string>();
   calls.forEach((call, i) => {
     const family = callFamily(call);
     if (EDITS.has(family)) {
       edited.add(callSubject(call) || t(`toolGroup.${family}.past`));
     } else if (RUNS[family]) {
       ran.set(RUNS[family], (ran.get(RUNS[family]) ?? 0) + 1);
+    } else if (family === 'skills' && call.tool === 'read_skill') {
+      skills.add((call.command ?? '').split('\n', 1)[0]);
     } else if (EXPLORES[family] || family === 'skills') {
-      const kind = EXPLORES[family] ?? (call.tool === 'read_skill' ? 'skills' : 'searches');
+      const kind = EXPLORES[family] ?? 'searches';
       // The same file read twice is one file; two searches are two searches.
-      const key = READ.has(kind) || kind === 'skills' ? (call.command ?? '').split('\n', 1)[0] || `${i}` : `${i}`;
+      const key = READ.has(kind) ? (call.command ?? '').split('\n', 1)[0] || `${i}` : `${i}`;
       explored.set(kind, (explored.get(kind) ?? new Set()).add(key));
     } else {
       used.add(t(`toolGroup.${family}.noun`, { defaultValue: '' }) || toolTitle(call.tool));
@@ -363,7 +366,11 @@ export function summarizeCalls(calls: ToolCall[], t: Translate): ActivityPart[] 
       short: [counted('files', edited.size)],
     },
     { id: 'run', verb: t('activity.ran'), facts: RUN_ORDER.flatMap((kind) => (ran.has(kind) ? [counted(kind, ran.get(kind)!)] : [])) },
-    { id: 'use', verb: t('activity.used'), facts: [...used].map((name) => ({ id: name, text: name })) },
+    {
+      id: 'use',
+      verb: t('activity.used'),
+      facts: [...(skills.size ? [counted('skills', skills.size)] : []), ...[...used].map((name) => ({ id: name, text: name }))],
+    },
     {
       id: 'explore',
       verb: t([...explored.keys()].some((kind) => READ.has(kind)) ? 'activity.read' : 'activity.explored'),

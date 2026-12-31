@@ -1,10 +1,11 @@
 import { ChevronDownIcon, DownloadIcon } from '@/lib/icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadArtifact, downloadArtifactsZip, uploadDownloadUrl } from '@/api/client';
 import type { Attachment } from '@/api/types';
 import { displayName, fileTypeLabel, formatSize } from '@/lib/files';
-import { presentedOutputs, useSessionFiles } from '@/lib/useSessionFiles';
+import { sortSessionFiles } from '@/lib/finishedFiles';
+import { useSessionFiles, type SessionFile } from '@/lib/useSessionFiles';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
 import { openUploadViewer } from './AttachmentTile';
@@ -60,38 +61,63 @@ function FileRow({ name, mime, size, onOpen, onDownload }: {
   );
 }
 
-/** The Files tab: what the model handed over first, each with a preview, then
- *  every other file it wrote, then the uploads used in the chat. */
+/** A list that folds behind its own heading. */
+function FileFold({ title, count, open: startsOpen = false, children }: { title: string; count: number; open?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(startsOpen);
+  return (
+    <section>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-xs text-faint outline-none hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        {title}
+        <span className="tabular-nums">{count}</span>
+        <ChevronDownIcon className={cn('size-4 text-icon-muted transition-transform duration-200', !open && '-rotate-90')} />
+      </button>
+      {open && children}
+    </section>
+  );
+}
+
+/** The Files tab: the finished files, each with a preview; what was finished
+ *  before that as plain rows; and the scripts and intermediate files, of which
+ *  there can be dozens, folded away together. Then the chat's uploads. */
 export function FilesPane({ sessionId }: { sessionId: string }) {
   const { t } = useTranslation();
   const kindLabel = useKindLabel();
   const messages = useChat((s) => s.messages);
   const { outputs, inputs, isError } = useSessionFiles(sessionId);
-  const [uploadsOpen, setUploadsOpen] = useState(true);
-
-  // What the agent handed over (present_files), newest first. A chat without
-  // any still features its newest file, so the tab never opens on a bare list.
-  const presented = presentedOutputs(messages, outputs).reverse();
-  const featured = presented.length ? presented : outputs.slice(0, 1);
-  const rest = outputs.filter((f) => !featured.includes(f));
+  const { latest, earlier, helpers } = sortSessionFiles(messages, outputs);
 
   if (outputs.length === 0 && inputs.length === 0) {
     return <PaneEmpty>{t(isError ? 'artifacts.loadError' : 'outputs.empty')}</PaneEmpty>;
   }
+  const rows = (files: SessionFile[]) => files.map((f) => (
+    <FileRow
+      key={f.path}
+      name={f.name}
+      mime={f.mime}
+      size={f.size}
+      onOpen={() => openSessionFile(sessionId, f)}
+      onDownload={() => { void downloadArtifact(sessionId, f.path, f.name); }}
+    />
+  ));
   return (
-    <div className="@container flex flex-col gap-4 p-2 pb-8">
+    <div className="@container flex flex-col gap-3 p-2 pb-8">
       {outputs.length > 0 && (
         <section>
           <div className="flex h-7 items-center gap-2 ps-2">
-            <h3 className="flex-1 text-xs text-faint">{t('outputs.title')} <span className="ms-0.5 tabular-nums">{outputs.length}</span></h3>
+            <h3 className="flex-1 text-xs text-faint">{t('outputs.title')} <span className="ms-0.5 tabular-nums">{latest.length + earlier.length}</span></h3>
             {outputs.length > 1 && (
               <Button size="sm" variant="ghost-muted" onClick={() => { void downloadArtifactsZip(sessionId); }}>
                 <DownloadIcon /> {t('outputs.allAsZip')}
               </Button>
             )}
           </div>
-          <div className={cn('grid gap-3 p-2', featured.length > 1 && '@md:grid-cols-2')}>
-            {featured.map((f) => (
+          <div className={cn('grid gap-3 p-2', latest.length > 1 && '@md:grid-cols-2')}>
+            {latest.map((f) => (
               // The button lies over the preview, not around it: a rendered
               // document has buttons and links of its own.
               <div key={f.path} className="group/poster relative min-w-0">
@@ -102,7 +128,7 @@ export function FilesPane({ sessionId }: { sessionId: string }) {
                   aria-label={displayName(f.name)}
                   className="absolute inset-0 z-10 rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 />
-                <div inert className={cn('overflow-hidden rounded-lg bg-layer-1 shadow-field group-hover/poster:shadow-raised', featured.length > 1 ? 'h-32' : 'h-44')}>
+                <div inert className={cn('overflow-hidden rounded-lg bg-layer-1 shadow-field group-hover/poster:shadow-raised', latest.length > 1 ? 'h-32' : 'h-44')}>
                   <FilePoster sessionId={sessionId} file={f} />
                 </div>
                 <div className="mt-2 truncate text-sm font-medium">{displayName(f.name)}</div>
@@ -112,34 +138,14 @@ export function FilesPane({ sessionId }: { sessionId: string }) {
               </div>
             ))}
           </div>
-          {rest.map((f) => (
-            <FileRow
-              key={f.path}
-              name={f.name}
-              mime={f.mime}
-              size={f.size}
-              onOpen={() => openSessionFile(sessionId, f)}
-              onDownload={() => { void downloadArtifact(sessionId, f.path, f.name); }}
-            />
-          ))}
         </section>
       )}
+      {earlier.length > 0 && <FileFold title={t('outputs.earlier')} count={earlier.length} open={earlier.length <= 5}>{rows(earlier)}</FileFold>}
+      {helpers.length > 0 && <FileFold title={t('outputs.helpers')} count={helpers.length}>{rows(helpers)}</FileFold>}
       {inputs.length > 0 && (
-        <section>
-          <button
-            type="button"
-            onClick={() => setUploadsOpen((open) => !open)}
-            aria-expanded={uploadsOpen}
-            className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-xs text-faint outline-none hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-          >
-            {t('outputs.uploads')}
-            <span className="tabular-nums">{inputs.length}</span>
-            <ChevronDownIcon className={cn('size-4 text-icon-muted transition-transform duration-200', !uploadsOpen && '-rotate-90')} />
-          </button>
-          {uploadsOpen && inputs.map((f) => (
-            <FileRow key={f.id} name={f.name || f.id} mime={f.mime} onOpen={() => openUpload(f, sessionId)} />
-          ))}
-        </section>
+        <FileFold title={t('outputs.uploads')} count={inputs.length} open>
+          {inputs.map((f) => <FileRow key={f.id} name={f.name || f.id} mime={f.mime} onOpen={() => openUpload(f, sessionId)} />)}
+        </FileFold>
       )}
     </div>
   );

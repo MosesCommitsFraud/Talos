@@ -67,7 +67,7 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
     cards: [
       { rows: ['theme', 'language', 'llmLanguage', 'density', 'workingAnimation'].map((k) => `settings.appearance.${k}`) },
       { title: 'settings.appearance.sec.sidebar', rows: vis(['sidebarUserBar', 'sidebarSettingsBtn']) },
-      { title: 'settings.appearance.sec.chatArea', rows: vis(['welcomeText', 'showThinking', 'incognitoBtn', 'messageMetrics']) },
+      { title: 'settings.appearance.sec.chatArea', rows: ['settings.appearance.turnSummary', ...vis(['welcomeText', 'showThinking', 'incognitoBtn', 'messageMetrics'])] },
       { title: 'settings.appearance.sec.chatBar', rows: vis(['composerAttach', 'composerModelPicker', 'contextMeter']) },
     ],
   },
