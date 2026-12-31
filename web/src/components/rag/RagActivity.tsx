@@ -22,6 +22,8 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { RagBaseSelect, useActiveRagBase } from './RagBases';
 import { RagExplorer } from './RagExplorer';
+import { Loader } from '../ui/spinner';
+import { Dot } from '../ui/badge';
 
 const TERMINAL = ['completed', 'failed', 'cancelled'];
 // Register outcomes worth surfacing on a job row ("indexed" is already the
@@ -51,10 +53,10 @@ function JobProgress({ j }: { j: RagJob }) {
       : j.status === 'cancelled'
         ? 'bg-muted-foreground'
         : j.failed_count > 0
-          ? 'bg-amber-500'
+          ? 'bg-warning'
           : 'bg-primary';
   return (
-    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+    <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
       <div
         className={cn('h-full rounded-full transition-[width] duration-500', tone, pct == null && 'w-1/3 animate-pulse')}
         style={pct == null ? undefined : { width: `${pct}%` }}
@@ -162,7 +164,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
     }
   }
 
-  const heading = 'px-0.5 pb-1.5 text-xs font-medium text-muted-foreground';
+  const heading = 'pb-2 text-sm leading-4 font-medium text-foreground';
   const body = (
     <>
       {/* Drop zone */}
@@ -202,16 +204,16 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
           <FolderOpenIcon /> <span className="truncate">{t('rag.explorer.open')}</span>
         </Button>
         <Button className="w-full min-w-0" size="sm" variant="outline" disabled={reindex.isPending} onClick={() => reindex.mutate()}>
-          <RefreshCwIcon className={cn(reindex.isPending && 'animate-spin')} /> <span className="truncate">{t('rag.reindexAll')}</span>
+          {reindex.isPending ? <Loader /> : <RefreshCwIcon />} <span className="truncate">{t('rag.reindexAll')}</span>
         </Button>
         <Button className="w-full min-w-0" size="sm" variant="outline" disabled={rebuild.isPending} onClick={() => setRebuildConfirmOpen(true)}>
-          <RefreshCwIcon className={cn(rebuild.isPending && 'animate-spin')} /> <span className="truncate">{t('rag.rebuildIndex')}</span>
+          {rebuild.isPending ? <Loader /> : <RefreshCwIcon />} <span className="truncate">{t('rag.rebuildIndex')}</span>
         </Button>
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-2 px-0.5 text-xs">
+      <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">{t('rag.workerStatus')}</span>
         <span className={cn('inline-flex shrink-0 items-center gap-1.5 font-medium', workerCount === 0 ? 'text-destructive-foreground' : 'text-foreground')}>
-          <span className={cn('size-2 rounded-full', workerCount === 0 ? 'bg-destructive' : 'bg-success')} />
+          <Dot tone={workerCount === 0 ? 'danger' : 'success'} />
           {t('rag.workersActive', { n: workerCount })}
         </span>
       </div>
@@ -222,12 +224,12 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
         <div className="flex items-center justify-between">
           <span className={heading}>{t('rag.queue')}</span>
           {list.some((j) => TERMINAL.includes(j.status)) && (
-            <button className="pb-1.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void clearRagJobs().then(refresh)}>
+            <button className="pb-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => void clearRagJobs().then(refresh)}>
               {t('settings.rag.clearJobs')}
             </button>
           )}
         </div>
-        <div className={cn('overflow-y-auto rounded-lg bg-card shadow-hairline-muted px-3', inline ? 'max-h-72' : 'min-h-0 flex-1')}>
+        <div className={cn('overflow-y-auto rounded-lg bg-card shadow-hairline-muted px-4', inline ? 'max-h-72' : 'min-h-0 flex-1')}>
           {list.length === 0 ? (
             <p className="py-2.5 text-xs text-muted-foreground">{t('settings.rag.queueEmpty')}</p>
           ) : (
@@ -236,21 +238,23 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
               const name = j.current_file ? j.current_file.split('/').pop() : (j.directory || j.message);
               const total = j.total_count ?? 0;
               return (
-                <div key={j.id} className="border-t-[0.5px] border-border py-2 text-xs first:border-t-0">
-                  <div className="flex items-baseline gap-2">
-                    <span className="shrink-0 font-medium">{t(`settings.rag.status.${j.status}`, j.status)}</span>
-                    <span className={cn('line-clamp-3 min-w-0 flex-1', j.status === 'failed' ? 'text-destructive-foreground' : 'text-muted-foreground')} title={j.message}>
-                      {name}
-                    </span>
+                <div key={j.id} className="border-t-[0.5px] border-border py-3 text-xs first:border-t-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">{t(`settings.rag.status.${j.status}`, j.status)}</span>
                     <button
-                      className="shrink-0 text-muted-foreground hover:text-destructive-foreground"
+                      className="shrink-0 text-muted-foreground hover:text-foreground"
                       onClick={() => void (terminal ? deleteRagJob(j.id) : cancelRagJob(j.id)).then(refresh)}
                     >
                       {t(terminal ? 'common.delete' : 'common.cancel')}
                     </button>
                   </div>
+                  {name && (
+                    <p className={cn('mt-1 line-clamp-3 break-words', j.status === 'failed' ? 'text-destructive-foreground' : 'text-muted-foreground')} title={j.message}>
+                      {name}
+                    </p>
+                  )}
                   <JobProgress j={j} />
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground tabular-nums">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground tabular-nums">
                     {total > 0 && <span>{t('rag.filesProgress', { done: j.processed_count ?? 0, total })}</span>}
                     {(j.sub_total ?? 0) > 0 && !TERMINAL.includes(j.status) && (
                       <span>
@@ -265,7 +269,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
                   {/* What the document register decided per file: a re-upload
                       that was skipped as unchanged must not look like a no-op. */}
                   {OUTCOME_KEYS.some((k) => (j.outcomes?.[k] ?? 0) > 0) && (
-                    <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-2xs text-muted-foreground tabular-nums">
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground tabular-nums">
                       {OUTCOME_KEYS.filter((k) => (j.outcomes?.[k] ?? 0) > 0).map((k) => (
                         <span key={k}>{t(`rag.outcome.${k}`, { n: j.outcomes?.[k] ?? 0 })}</span>
                       ))}
@@ -281,12 +285,12 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
       {/* Error console */}
       <div className={cn('flex flex-col', inline ? '' : 'min-h-0 flex-1')}>
         <span className={heading}>{t('rag.console')}</span>
-        <div className={cn('overflow-y-auto rounded-lg bg-card shadow-hairline-muted p-2.5 font-mono text-2xs leading-relaxed', inline ? 'max-h-48' : 'min-h-0 flex-1')}>
+        <div className={cn('overflow-y-auto rounded-lg bg-card shadow-hairline-muted p-4 font-mono text-2xs leading-relaxed', inline ? 'max-h-48' : 'min-h-0 flex-1')}>
           {consoleLines.length === 0 ? (
             <span className="text-muted-foreground">{t('rag.consoleEmpty')}</span>
           ) : (
             consoleLines.map((l) => (
-              <div key={l.key} className={cn('whitespace-pre-wrap break-words', l.ok ? 'text-success' : l.warn ? 'text-amber-600 dark:text-amber-400' : 'text-destructive-foreground')}>
+              <div key={l.key} className={cn('whitespace-pre-wrap break-words', l.ok ? 'text-success' : l.warn ? 'text-warning' : 'text-destructive-foreground')}>
                 {l.text}
               </div>
             ))
@@ -323,18 +327,18 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
   if (inline) {
     return (
       <section className="mt-8">
-        <h2 className="pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
-        <div className="flex flex-col gap-3">{body}</div>
+        <h2 className="pb-2 text-sm leading-4 font-medium text-foreground">{title}</h2>
+        <div className="flex flex-col gap-5">{body}</div>
         {dialogs}
       </section>
     );
   }
   return (
-    <aside aria-label={title} className="flex w-72 shrink-0 flex-col border-l-[0.5px] border-border bg-background">
-      <div className="shrink-0 px-4 pt-6 pb-2">
-        <h2 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-strong">{title}</h2>
+    <aside aria-label={title} className="flex w-80 shrink-0 flex-col border-l-[0.5px] border-border bg-background">
+      <div className="shrink-0 px-5 pt-6 pb-2">
+        <h2 className="text-sm leading-4 font-medium text-foreground">{title}</h2>
       </div>
-      <div className="scroll-fade flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">{body}</div>
+      <div className="scroll-fade flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-2 pb-5">{body}</div>
       {dialogs}
     </aside>
   );

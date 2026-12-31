@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
 import { Textarea } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Segmented } from '../ui/segmented';
+import { Loading } from '../ui/spinner';
 
 /** The parts of the AI defaults, one shown at a time. The old dialog panel put
  *  all of them on one long scroll, which nobody could find anything in. */
@@ -91,7 +92,7 @@ function AiDefaults() {
       }
     >
       {!s.ready ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <Page>
           {section === 'models' && <ModelsSection s={s} />}

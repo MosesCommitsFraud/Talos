@@ -18,6 +18,7 @@ import { AdminPage } from '../admin/AdminShell';
 import { useAuth } from '../auth/AuthGate';
 import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
+import { Loading } from '../ui/spinner';
 
 /** Notes are stored on one line (src/db_memory.py), so the counter has to measure
  *  what will be saved, not what is in the box. */
@@ -294,7 +295,7 @@ export function MemoriesWorkspace() {
       }
     >
       <div className="max-w-[728px] space-y-8">
-        {isLoading && <p className="py-8 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
+        {isLoading && <Loading />}
         {isError && <p role="alert" className="py-8 text-center text-sm text-destructive">{t('memories.loadFailed')}</p>}
         {data && databases.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-muted-foreground">

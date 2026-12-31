@@ -18,6 +18,8 @@ import {
 } from '@/api/client';
 import { cn, copyTextToClipboard, timestampMs } from '@/lib/utils';
 import { Button } from '../ui/button';
+import { Loading } from '../ui/spinner';
+import { Badge } from '../ui/badge';
 
 export function formatBytes(n: number | null | undefined): string {
   if (n == null) return '—';
@@ -103,7 +105,7 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
   });
 
   if (detail.isLoading) {
-    return <p className="px-3 py-2 text-xs text-muted-foreground">{t('common.loading', 'Loading…')}</p>;
+    return <Loading />;
   }
   if (detail.isError || !detail.data) {
     return (
@@ -125,7 +127,7 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
       {(d.warnings ?? []).map((w, i) => (
         <p
           key={i}
-          className="rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-amber-700 dark:text-amber-400"
+          className="rounded-lg border-[0.5px] border-warning/30 bg-warning-soft px-2.5 py-1.5 text-warning"
         >
           {w}
         </p>
@@ -172,9 +174,7 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
         <Field label={t('rag.doc.lane')}>
           {d.lane || '—'}
           {d.parse_cached && (
-            <span className="ml-2 rounded bg-muted px-1.5 py-px text-[10px] text-muted-foreground">
-              {t('rag.doc.fromCache')}
-            </span>
+            <Badge className="ms-2">{t('rag.doc.fromCache')}</Badge>
           )}
         </Field>
         <Field label={t('rag.doc.pipeline')}>

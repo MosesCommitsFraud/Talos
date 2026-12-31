@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { EllipsisIcon, FolderIcon, FolderMinusIcon, FolderOpenIcon, PencilIcon, PlusIcon } from '@/lib/icons';
+import { EllipsisIcon, FolderIcon, FolderOpenIcon, PlusIcon } from '@/lib/icons';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteProject, updateProject, type ProjectSummary } from '@/api/client';
@@ -23,7 +23,7 @@ import {
 } from '../ui/menu';
 import { Tooltip } from '../ui/misc';
 import { toastError } from '../ui/toast';
-import { END_BUTTON, ROW, ROW_ACTIVE, RowInput, RowTitle, StatusMark } from './parts';
+import { END_BUTTON, MORE_ROW, ROW, ROW_ACTIVE, RowInput, RowTitle, StatusMark } from './parts';
 import { ChatRows, type ProjectOption } from './SessionRow';
 
 /** Chats a project shows before it asks for "show more". */
@@ -114,6 +114,26 @@ export function ProjectRow({
   const named = grouped ? sections.filter((section) => chats.some((s) => s.section === section)) : [];
   const rows = { projects, sections, nested: true };
 
+  const startChat = () => {
+    toggleExpanded(project.id, true);
+    newChatIn({ projectId: project.id });
+    setView('chat');
+  };
+  // The three dots and a right-click offer the same.
+  const menu = (Item: typeof MenuItem, Separator: typeof MenuSeparator) => (
+    <>
+      <Item onSelect={startChat}>{t('sidebar.newChat')}</Item>
+      <Item onSelect={() => toggleExpanded(project.id)}>{t(expanded ? 'sidebar.collapse' : 'sidebar.unfold')}</Item>
+      {project.is_creator && (
+        <>
+          <Separator />
+          <Item onSelect={beginRename}>{t('sidebar.renameProject')}</Item>
+          <Item variant="destructive" onSelect={() => void remove()}>{t('sidebar.deleteProject')}</Item>
+        </>
+      )}
+    </>
+  );
+
   const row = (
     <div className={cn('group/row', ROW, active && ROW_ACTIVE)}>
       <button
@@ -137,7 +157,7 @@ export function ProjectRow({
         onDoubleClick={beginRename}
         className={cn(
           'flex h-full min-w-0 flex-1 items-center rounded-md text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-          project.is_creator ? 'group-hover/row:pe-12' : 'group-hover/row:pe-7',
+          'group-hover/row:pe-12 group-has-[:focus-visible]/row:pe-12',
           mark ? 'pe-7' : 'pe-2',
         )}
       >
@@ -150,34 +170,22 @@ export function ProjectRow({
           </span>
         )}
         <div className="hidden items-center group-hover/row:flex group-has-[:focus-visible]/row:flex group-has-[[data-state=open]]/row:flex [@media(hover:none)]:flex">
-          {project.is_creator && (
-            <Menu>
-              <MenuTrigger asChild>
-                <button type="button" aria-label={t('sidebar.projectOptions')} className={END_BUTTON}>
-                  <EllipsisIcon />
-                </button>
-              </MenuTrigger>
-              <MenuPopup align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
-                <MenuItem onSelect={beginRename}>
-                  <PencilIcon /> {t('sidebar.renameProject')}
-                </MenuItem>
-                <MenuSeparator />
-                <MenuItem variant="destructive" onSelect={() => void remove()}>
-                  <FolderMinusIcon /> {t('sidebar.deleteProject')}
-                </MenuItem>
-              </MenuPopup>
-            </Menu>
-          )}
+          <Menu>
+            <MenuTrigger asChild>
+              <button type="button" aria-label={t('sidebar.projectOptions')} className={END_BUTTON}>
+                <EllipsisIcon />
+              </button>
+            </MenuTrigger>
+            <MenuPopup align="start" className="min-w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
+              {menu(MenuItem, MenuSeparator)}
+            </MenuPopup>
+          </Menu>
           <Tooltip label={t('sidebar.newChat')}>
             <button
               type="button"
               data-nav
               aria-label={t('sidebar.newChat')}
-              onClick={() => {
-                toggleExpanded(project.id, true);
-                newChatIn({ projectId: project.id });
-                setView('chat');
-              }}
+              onClick={startChat}
               className={END_BUTTON}
             >
               <PlusIcon />
@@ -189,45 +197,37 @@ export function ProjectRow({
   );
 
   return (
-    <div className="flex flex-col gap-0.5">
-      {project.is_creator ? (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-          <ContextMenuPopup>
-            <ContextMenuItem onSelect={beginRename}>
-              <PencilIcon /> {t('sidebar.renameProject')}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive" onSelect={() => void remove()}>
-              <FolderMinusIcon /> {t('sidebar.deleteProject')}
-            </ContextMenuItem>
-          </ContextMenuPopup>
-        </ContextMenu>
-      ) : row}
+    <div className="flex flex-col gap-[3px]">
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+        <ContextMenuPopup className="min-w-48">
+          {menu(
+            ContextMenuItem as unknown as typeof MenuItem,
+            ContextMenuSeparator as unknown as typeof MenuSeparator,
+          )}
+        </ContextMenuPopup>
+      </ContextMenu>
       {expanded && (
-        <>
+        <div className="relative flex flex-col gap-[3px] ps-6">
+          <span aria-hidden className="pointer-events-none absolute start-[15.5px] top-px bottom-[5px] w-px bg-border-muted" />
           <ChatRows list={loose} limit={limit} {...rows} />
           {loose.length > limit && (
-            <button
-              type="button"
-              onClick={() => setLimit((n) => n + PAGE * 3)}
-              className="flex h-7 items-center rounded-md ps-8 pe-2 text-left text-xs text-faint hover:text-foreground"
-            >
+            <button type="button" onClick={() => setLimit((n) => n + PAGE * 3)} className={MORE_ROW}>
               {t('sidebar.showMoreChats', { count: Math.min(loose.length - limit, PAGE * 3) })}
             </button>
           )}
           {named.map((section) => (
             <Fragment key={section}>
-              <div className="flex h-6 items-end ps-8 pe-2 pb-1 text-2xs font-medium text-faint">
+              <div className="flex h-7 items-center px-2 text-sm leading-4 text-faint">
                 <span className="truncate">{section}</span>
               </div>
               <ChatRows list={chats.filter((s) => s.section === section)} {...rows} />
             </Fragment>
           ))}
           {chats.length === 0 && (
-            <div className="flex h-7 items-center ps-8 text-xs text-faint">{t('sidebar.noProjectChats')}</div>
+            <div className="flex h-7 items-center px-2 text-sm leading-4 text-faint">{t('sidebar.noProjectChats')}</div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

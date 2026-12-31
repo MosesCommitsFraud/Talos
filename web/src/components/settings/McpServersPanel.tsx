@@ -25,6 +25,8 @@ import { Page, Section } from './parts';
 import { Segmented } from '../ui/segmented';
 import { Input, OnOff, Textarea } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Loader, Loading } from '../ui/spinner';
+import { Badge, Status } from '../ui/badge';
 
 /* Settings → MCP connections: the external MCP servers Talos connects to as a
    client (routes/mcp_routes.py). Their tools reach the agent as
@@ -107,18 +109,8 @@ function parseEnvLines(text: string): Record<string, string> {
 function StatusDot({ srv }: { srv: McpServerInfo }) {
   const { t } = useTranslation();
   const status = !srv.is_enabled ? 'off' : srv.needs_oauth ? 'needs_auth' : srv.status;
-  const color = {
-    connected: 'bg-emerald-500',
-    connecting: 'bg-amber-400 animate-pulse',
-    needs_auth: 'bg-amber-400',
-    error: 'bg-red-500',
-  }[status] ?? 'bg-muted-foreground/40';
-  return (
-    <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-      <span className={cn('size-2 shrink-0 rounded-full', color)} />
-      {t(`settings.mcpServers.status.${status}`, { defaultValue: status })}
-    </span>
-  );
+  const tone = ({ connected: 'success', connecting: 'warning', needs_auth: 'warning', error: 'danger', off: 'off' } as const)[status as string] ?? 'neutral';
+  return <Status tone={tone}>{t(`settings.mcpServers.status.${status}`, { defaultValue: status })}</Status>;
 }
 
 function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => void }) {
@@ -151,7 +143,7 @@ function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
       .finally(() => setSaving(false));
   };
 
-  if (isLoading) return <p className="py-2 text-xs text-muted-foreground">{t('common.loading')}</p>;
+  if (isLoading) return <Loading />;
   if (error && !tools) {
     return (
       <p className="py-2 text-xs text-destructive-foreground">
@@ -164,7 +156,7 @@ function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between pb-1">
-        <span className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+        <span className="text-2xs font-medium text-muted-foreground">
           {t('settings.mcpServers.toolsTitle', { enabled: list.length - disabled.length, total: list.length })}
         </span>
         <div className="flex gap-3 text-xs">
@@ -199,10 +191,10 @@ function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
                   toggleAlwaysLoaded(tool.name);
                 }}
                 className={cn(
-                  'shrink-0 rounded px-1.5 py-0.5 text-2xs',
+                  'h-5 shrink-0 cursor-default rounded-sm px-1.5 text-2xs font-medium',
                   tool.always_loaded
-                    ? 'bg-primary/15 text-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? 'bg-layer-3 text-foreground'
+                    : 'text-faint hover:bg-hover hover:text-foreground',
                 )}
               >
                 {t('settings.mcpServers.alwaysLoaded')}
@@ -235,7 +227,7 @@ function ServerRow({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
         <div className="min-w-0 basis-44 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm">{srv.name}</span>
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase">{srv.transport}</span>
+            <Badge>{srv.transport.toUpperCase()}</Badge>
             <StatusDot srv={srv} />
             {srv.status === 'connected' && srv.is_enabled && (
               <span className="text-2xs text-muted-foreground">
@@ -259,7 +251,7 @@ function ServerRow({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => vo
             title={t('settings.mcpServers.reconnect')}
             onClick={() => run(reconnectMcpServer(srv.id))}
           >
-            <RefreshCwIcon className={cn('size-3.5', busy && 'animate-spin')} />
+            {busy ? <Loader className="size-3.5" /> : <RefreshCwIcon className="size-3.5" />}
           </Button>
           <OnOff
             checked={srv.is_enabled}
@@ -426,7 +418,7 @@ function AddServer({ onAdded }: { onAdded: () => void }) {
         <PlusIcon /> {busy ? t('settings.mcpServers.connecting') : toAdd.length > 1 ? t('settings.mcpServers.addMany', { n: toAdd.length }) : t('settings.mcpServers.add')}
       </Button>
       {result && (
-        <pre className={cn('rounded-md p-2 text-xs whitespace-pre-wrap', result.ok ? 'bg-emerald-500/10' : 'bg-destructive/10 text-destructive-foreground')}>{result.text}</pre>
+        <pre className={cn('rounded-md p-2 text-xs whitespace-pre-wrap', result.ok ? 'bg-success-soft' : 'bg-destructive-soft text-destructive-foreground')}>{result.text}</pre>
       )}
     </div>
   );
@@ -488,7 +480,7 @@ export function McpServersPanel({ className }: { className?: string }) {
     <Page className={className}>
       <Section title={t('settings.mcpServers.title')} hint={t('settings.mcpServers.intro')}>
         {isLoading ? (
-          <p className="py-3 text-sm text-muted-foreground">{t('common.loading')}</p>
+          <Loading />
         ) : error ? (
           <p className="py-3 text-sm text-destructive-foreground">{(error as Error).message}</p>
         ) : (servers ?? []).length === 0 ? (

@@ -103,7 +103,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
 
   if (!enabled) {
     return (
-      <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+      <div className="rounded-lg bg-card px-5 py-5 text-sm leading-[1.125rem] text-muted-foreground shadow-hairline-muted">
         <p className="font-medium text-foreground">{t('monitoring.logs.disabled')}</p>
         <p className="mt-1">{t('monitoring.logs.disabledHint')}</p>
         <pre className="mt-3 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs text-foreground">
@@ -119,7 +119,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Select
           value={name}
@@ -159,10 +159,10 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="h-[min(70vh,720px)] overflow-auto rounded-lg bg-card shadow-hairline-muted/30 py-1 font-mono text-2xs leading-[1.45]"
+        className="h-[min(70vh,720px)] overflow-auto rounded-lg bg-card py-3 font-mono text-xs leading-[1.125rem] shadow-hairline-muted"
       >
         {shown.length === 0 ? (
-          <div className="p-3">
+          <div className="px-5 py-3 font-sans">
             <Empty>{lines.length ? t('monitoring.logs.noMatch') : t('monitoring.logs.empty')}</Empty>
           </div>
         ) : (
@@ -170,8 +170,8 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
             <div
               key={`${l.ts}-${i}`}
               className={cn(
-                'flex gap-3 px-3 whitespace-pre-wrap break-all hover:bg-accent/40',
-                l.level === 'error' && 'bg-destructive/8 text-destructive-foreground',
+                'flex gap-4 px-5 whitespace-pre-wrap break-all hover:bg-hover',
+                l.level === 'error' && 'text-destructive',
                 l.level === 'warn' && 'text-warning',
                 l.level === 'debug' && 'text-muted-foreground',
               )}
@@ -182,7 +182,7 @@ export function LogsTab({ enabled }: { enabled: boolean }) {
           ))
         )}
       </div>
-      <p className="text-2xs text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {t('monitoring.logs.count', { shown: shown.length, total: lines.length, max: MAX_LINES })}
       </p>
     </div>

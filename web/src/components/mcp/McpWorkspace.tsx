@@ -37,6 +37,8 @@ import { Input, OnOff, Textarea } from '../ui/misc';
 import { Segmented } from '../ui/segmented';
 import { Select } from '../ui/select';
 import { toastSaved } from '../ui/toast';
+import { Loading } from '../ui/spinner';
+import { Status } from '../ui/badge';
 
 /* The /mcp workspace: what this instance offers other AI programs over its own
  * MCP endpoint. It replaces the old single-column panel in the settings dialog,
@@ -216,7 +218,7 @@ function McpPage() {
       }
     >
       {!s.ready ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <>
           {section === 'overview' && <Overview s={s} status={status} onOpen={setSection} />}
@@ -330,7 +332,7 @@ function FamilyHead({
   const { t } = useTranslation();
   return (
     <div className="mb-8">
-      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground [&_svg]:size-5 [&_svg]:text-muted-foreground">
+      <h2 className="flex items-center gap-2 text-sm leading-4 font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
         {ICONS[family]}
         {t(`mcpServer.nav.${family}`)}
       </h2>
@@ -361,7 +363,7 @@ function FamilyHead({
 function ProfileBadge({ profile }: { profile: string }) {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-xs text-muted-foreground">
+    <span className="inline-flex w-fit shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
       <KeyRoundIcon className="size-3" />
       {t('mcpServer.family.needsProfile')}
       <span className="font-medium text-foreground">{t(`settings.mcp.tokens.profile.${profile}`)}</span>
@@ -375,7 +377,7 @@ function Block({ title, hint, action, children }: { title: string; hint?: string
     <section className="mb-8">
       <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pb-2">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{title}</h3>
+          <h3 className="text-sm leading-4 font-medium text-foreground">{title}</h3>
           {hint && <p className="mt-0.5 max-w-[68ch] text-sm leading-snug text-muted-foreground">{hint}</p>}
         </div>
         {action}
@@ -487,7 +489,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
         {(['offer', 'token', 'connect'] as const).map((step, i) => (
           <li key={step} className="rounded-lg bg-card shadow-hairline-muted px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-2xs font-semibold text-link">{i + 1}</span>
+              <span className="flex size-5 items-center justify-center rounded-sm bg-layer-3 text-2xs font-medium text-muted-foreground">{i + 1}</span>
               {t(`mcpServer.overview.steps.${step}.title`)}
             </div>
             <p className="mt-1 text-sm leading-snug text-muted-foreground">{t(`mcpServer.overview.steps.${step}.text`)}</p>
@@ -496,7 +498,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
       </ol>
       <p className="mt-3 max-w-[70ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.overview.rule')}</p>
 
-      <h3 className="mt-8 pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.familiesTitle')}</h3>
+      <h3 className="mt-8 pb-2 text-sm leading-4 font-medium text-foreground">{t('mcpServer.overview.familiesTitle')}</h3>
       <div className="grid grid-cols-1 gap-3 @xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
         {families.map((f) => {
           const st = status[f];
@@ -510,14 +512,9 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
               <div className="flex w-full items-center gap-2 text-sm font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
                 {ICONS[f]}
                 <span className="min-w-0 flex-1 truncate">{t(`mcpServer.nav.${f}`)}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-px text-2xs font-medium',
-                    st.on ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground',
-                  )}
-                >
+                <Status tone={st.on ? 'success' : 'off'} className="font-normal">
                   {t(f === 'git' ? (st.on ? 'mcpServer.status.configured' : 'mcpServer.status.notConfigured') : st.on ? 'mcpServer.on' : 'mcpServer.off')}
-                </span>
+                </Status>
               </div>
               <div className={cn('text-sm leading-snug text-muted-foreground', !st.on && f !== 'git' && 'opacity-60')}>
                 {st.detail}
@@ -532,7 +529,7 @@ function Overview({ s, status, onOpen }: { s: Draft; status: Record<Family, Fami
         })}
       </div>
 
-      <h3 className="mt-8 pb-2 text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.overview.connectTitle')}</h3>
+      <h3 className="mt-8 pb-2 text-sm leading-4 font-medium text-foreground">{t('mcpServer.overview.connectTitle')}</h3>
       <div className="space-y-3 rounded-lg bg-card shadow-hairline-muted px-4 py-4">
         <div>
           <div className="mb-1 text-sm text-muted-foreground">{t('mcpServer.overview.endpoint')}</div>
@@ -571,7 +568,7 @@ function AccessSection({ s }: { s: Draft }) {
   const { t } = useTranslation();
   return (
     <div>
-      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground [&_svg]:size-5 [&_svg]:text-muted-foreground">
+      <h2 className="flex items-center gap-2 text-sm leading-4 font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
         {ICONS.access}
         {t('mcpServer.nav.access')}
       </h2>
@@ -582,7 +579,7 @@ function AccessSection({ s }: { s: Draft }) {
       </div>
 
       <section className="mb-8">
-        <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
+        <h3 className="text-sm leading-4 font-medium text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
         <p className="mt-0.5 mb-2 max-w-[68ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.access.profilesHint')}</p>
         <div className="table-tray scroll-x">
           <table className="w-full">
@@ -826,7 +823,7 @@ function WebSection({ s }: { s: Draft }) {
               </Block>
 
               <section className="mb-8">
-                <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.web.domains')}</h3>
+                <h3 className="text-sm leading-4 font-medium text-foreground">{t('mcpServer.web.domains')}</h3>
                 <div className="mt-2 grid grid-cols-1 gap-4 @2xl/settings:grid-cols-2">
                   <label className="block">
                     <span className="text-sm text-foreground">{t('settings.mcp.allowlist')}</span>

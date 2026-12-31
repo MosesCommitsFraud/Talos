@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { transcribeVoice } from '@/api/client';
 
-export type DictationStatus = 'idle' | 'recording' | 'finalizing';
+export type DictationStatus = 'idle' | 'starting' | 'recording' | 'finalizing';
+
+/** The words heard so far. `stable` ones have stood through two passes and will
+ *  hardly change; `tentative` ones are the newest guess. */
+export interface Heard { stable: string; tentative: string }
+const NOTHING: Heard = { stable: '', tentative: '' };
 
 /** Push-to-talk dictation for the composer.
  *
@@ -15,8 +20,8 @@ export type DictationStatus = 'idle' | 'recording' | 'finalizing';
  *    `/api/voice/stream`; `interim` updates word by word.
  *
  *  Lifecycle is identical either way: `start()` opens the mic; `confirm()`
- *  (the composer's first Enter) stops it, produces the definitive transcript
- *  and delivers it via `onFinal`; `cancel()` discards everything.
+ *  stops it, produces the definitive transcript and delivers it via `onFinal`
+ *  (empty when nothing was said); `cancel()` discards everything.
  */
 
 /** Batch: minimum gap between preview transcription requests. */
@@ -82,13 +87,14 @@ function toPcm16k(input: Float32Array, fromRate: number): Int16Array<ArrayBuffer
 }
 
 export function useDictation(
-  onFinal: (text: string) => void,
+  /** `partial`: it broke off, and these are only the words heard until then. */
+  onFinal: (text: string, partial: boolean) => void,
   opts?: { streaming?: boolean; deviceId?: string | null },
 ) {
   const streaming = !!opts?.streaming;
   const deviceId = opts?.deviceId ?? null;
   const [status, setStatus] = useState<DictationStatus>('idle');
-  const [interim, setInterim] = useState('');
+  const [interim, setInterim] = useState<Heard>(NOTHING);
   const [error, setError] = useState<string | null>(null);
 
   const onFinalRef = useRef(onFinal);
@@ -118,6 +124,10 @@ export function useDictation(
   const lastPreviewAt = useRef(0);
   const previewAbort = useRef<AbortController | null>(null);
   const shown = useRef<string[]>([]);
+  /** The last preview in full, to see which words the next one confirms. */
+  const lastHeard = useRef<string[]>([]);
+  /** Counts the starts, so a mic that opens after Escape is let go again. */
+  const attempt = useRef(0);
   const revealTimer = useRef<number | null>(null);
 
   const teardown = useCallback(() => {
@@ -144,6 +154,7 @@ export function useDictation(
     if (revealTimer.current) window.clearInterval(revealTimer.current);
     revealTimer.current = null;
     shown.current = [];
+    lastHeard.current = [];
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     recording.current = false;
@@ -167,11 +178,11 @@ export function useDictation(
   }, [error]);
 
   const finish = useCallback(
-    (text: string) => {
+    (text: string, failed = false) => {
       teardown();
-      if (text) onFinalRef.current(text);
+      if (text || !failed) onFinalRef.current(text, failed);
       setStatus('idle');
-      setInterim('');
+      setInterim(NOTHING);
     },
     [teardown],
   );
@@ -216,16 +227,16 @@ export function useDictation(
         }
         if (msg.type === 'partial') {
           lastInterim.current = [...committed.current, msg.text ?? ''].join(' ').trim();
-          setInterim(lastInterim.current);
+          setInterim({ stable: committed.current.join(' '), tentative: msg.text ?? '' });
         } else if (msg.type === 'sentence') {
           if (msg.text) committed.current.push(msg.text);
           lastInterim.current = committed.current.join(' ');
-          setInterim(lastInterim.current);
+          setInterim({ stable: lastInterim.current, tentative: '' });
         } else if (msg.type === 'final') {
           finish((msg.text ?? '').trim() || lastInterim.current.trim());
         } else if (msg.type === 'error') {
           setError('transcribe-failed');
-          finish('');
+          finish('', true);
         }
       };
       // A drop mid-dictation salvages whatever text already arrived rather
@@ -234,7 +245,7 @@ export function useDictation(
         if (ws.current !== sock) return; // deliberate teardown
         const salvage = lastInterim.current.trim();
         if (!salvage) setError('transcribe-failed');
-        finish(salvage);
+        finish(salvage, true);
       };
       sock.onerror = () => {
         /* onclose follows and handles it */
@@ -243,7 +254,7 @@ export function useDictation(
       await capture(media, (pcm) => {
         if (sock.readyState === WebSocket.OPEN && statusRef.current === 'recording') sock.send(pcm.buffer);
       });
-      setStatus('recording');
+      if (stream.current === media) setStatus('recording');
     },
     [finish, capture],
   );
@@ -257,11 +268,11 @@ export function useDictation(
     try {
       sock.send(JSON.stringify({ type: 'stop' }));
     } catch {
-      finish(lastInterim.current.trim());
+      finish(lastInterim.current.trim(), true);
       return;
     }
     finalizeTimer.current = window.setTimeout(() => {
-      finish(lastInterim.current.trim());
+      finish(lastInterim.current.trim(), true);
     }, FINALIZE_TIMEOUT_MS);
   }, [finish]);
 
@@ -277,9 +288,15 @@ export function useDictation(
     if (revealTimer.current) window.clearInterval(revealTimer.current);
     revealTimer.current = null;
     let count = Math.min(Math.max(shown.current.length, 1), words.length);
+    let agreed = 0;
+    while (agreed < words.length && words[agreed] === lastHeard.current[agreed]) agreed += 1;
+    lastHeard.current = words;
     const show = () => {
       shown.current = words.slice(0, count);
-      setInterim(shown.current.join(' '));
+      setInterim({
+        stable: shown.current.slice(0, agreed).join(' '),
+        tentative: shown.current.slice(agreed).join(' '),
+      });
     };
     show();
     const missing = words.length - count;
@@ -336,6 +353,7 @@ export function useDictation(
         quietSamples.current = level < peak.current * 0.1 ? quietSamples.current + pcm.length : 0;
         void runPreview();
       });
+      if (stream.current !== media) return;
       recording.current = true;
       setStatus('recording');
     },
@@ -349,21 +367,21 @@ export function useDictation(
     teardown();
     if (!clip.length) {
       setStatus('idle');
-      setInterim('');
+      setInterim(NOTHING);
       return;
     }
     setStatus('finalizing');
     void (async () => {
       try {
         const text = await transcribeVoice(wavBlob(clip));
-        if (text) onFinalRef.current(text);
+        onFinalRef.current(text, false);
       } catch {
         // What is on screen beats losing the words.
-        if (heard) onFinalRef.current(heard);
+        if (heard) onFinalRef.current(heard, true);
         else setError('transcribe-failed');
       } finally {
         setStatus('idle');
-        setInterim('');
+        setInterim(NOTHING);
       }
     })();
   }, [teardown]);
@@ -372,8 +390,9 @@ export function useDictation(
 
   const start = useCallback(async () => {
     if (statusRef.current !== 'idle') return;
+    const mine = ++attempt.current;
     setError(null);
-    setInterim('');
+    setInterim(NOTHING);
     // getUserMedia only exists in secure contexts (https or localhost). Over
     // plain http on a LAN IP the browser never even asks — surface that as
     // its own error instead of pretending the user denied permission.
@@ -381,6 +400,13 @@ export function useDictation(
       setError('insecure-context');
       return;
     }
+    statusRef.current = 'starting';
+    setStatus('starting');
+    const refuse = () => {
+      if (mine !== attempt.current) return;
+      setStatus('idle');
+      setError('mic-denied');
+    };
     let media: MediaStream;
     try {
       media = await navigator.mediaDevices.getUserMedia({
@@ -390,29 +416,33 @@ export function useDictation(
       // The picked mic may have been unplugged — retry with the default
       // before giving up (a plain failure there really is a permission issue).
       if (!deviceId) {
-        setError('mic-denied');
+        refuse();
         return;
       }
       try {
         media = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch {
-        setError('mic-denied');
+        refuse();
         return;
       }
+    }
+    if (mine !== attempt.current) {
+      media.getTracks().forEach((t) => t.stop());
+      return;
     }
     stream.current = media;
     try {
       if (streaming) await startStreaming(media);
       else await startBatch(media);
     } catch {
+      if (mine !== attempt.current) return;
       teardown();
       setError('transcribe-failed');
       setStatus('idle');
     }
   }, [streaming, deviceId, startStreaming, startBatch, teardown]);
 
-  /** First Enter / mic click while recording: stop and turn the speech into
-   *  committed text. The hook reports 'finalizing' until `onFinal` has fired. */
+  /** Stop listening and turn the speech into committed text. The hook reports 'finalizing' until `onFinal` has fired. */
   const confirm = useCallback(() => {
     if (statusRef.current !== 'recording') return;
     if (ws.current) confirmStreaming();
@@ -420,10 +450,13 @@ export function useDictation(
   }, [confirmStreaming, confirmBatch]);
 
   const cancel = useCallback(() => {
+    attempt.current += 1;
     teardown();
     setStatus('idle');
-    setInterim('');
+    setInterim(NOTHING);
   }, [teardown]);
 
-  return { status, interim, error, start, confirm, cancel };
+  const clearError = useCallback(() => setError(null), []);
+
+  return { status, interim, error, start, confirm, cancel, clearError };
 }

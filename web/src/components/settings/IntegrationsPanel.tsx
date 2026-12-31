@@ -21,6 +21,7 @@ import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toast, toastText } from '../ui/toast';
 import { Page, Section } from './parts';
+import { Loading } from '../ui/spinner';
 
 /** External APIs and the SQL databases. */
 export function IntegrationsPanel() {
@@ -186,7 +187,7 @@ function SqlDatabaseSection() {
   useEffect(() => {
     if (data && !draft) setDraft(data.map((c) => ({ ...c, db_type: c.db_type || 'mssql', password: '' })));
   }, [data, draft]);
-  if (!draft) return <Section title={t('settings.sql.title')} padded><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Section>;
+  if (!draft) return <Section title={t('settings.sql.title')} padded><Loading /></Section>;
 
   const setRow = (i: number, k: keyof SqlConfig, v: unknown) =>
     setDraft(draft.map((row, idx) => (idx === i ? ({ ...row, [k]: v } as SqlConfig) : row)));

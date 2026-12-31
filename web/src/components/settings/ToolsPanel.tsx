@@ -8,6 +8,7 @@ import { OnOff } from '../ui/misc';
 import { toastSaved } from '../ui/toast';
 import { TOOL_META } from './constants';
 import { Page, Section } from './parts';
+import { Loading } from '../ui/spinner';
 
 const TOOL_CAT_ORDER = ['Code', 'Search', 'Documents', 'Media', 'Knowledge', 'Sessions', 'System', 'Other'];
 
@@ -25,7 +26,7 @@ export function ToolsPanel() {
     },
   });
 
-  if (!tools) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (!tools) return <Page><Loading className="min-h-60" /></Page>;
   if (tools.length === 0) return <Page><p className="text-sm text-muted-foreground">{t('settings.tools.noTools')}</p></Page>;
 
   // Resolve display name/desc from i18n; fall back to the raw id for unknowns.

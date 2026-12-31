@@ -31,6 +31,7 @@ import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
 import { RagDocumentDetail } from './RagDocumentDetail';
 import { RagExplorer } from './RagExplorer';
+import { Badge } from '../ui/badge';
 
 const DOC_FILTERS = ['all', 'duplicates', 'failed', 'warnings', 'unregistered'] as const;
 type DocFilter = (typeof DOC_FILTERS)[number];
@@ -329,23 +330,23 @@ export function RagContent({ baseId }: { baseId: string }) {
                           {t('rag.doc.fromContainer', { name: d.container })}
                         </span>
                       )}
-                      {(d.version ?? 1) > 1 && <Chip className="tabular-nums">v{d.version}</Chip>}
+                      {(d.version ?? 1) > 1 && <Badge className="tabular-nums">v{d.version}</Badge>}
                       {d.status && d.status !== 'indexed' && (
-                        <Chip
-                          className={cn(d.status === 'failed' && 'bg-destructive/10 text-destructive-foreground')}
+                        <Badge
+                          tone={d.status === 'failed' ? 'danger' : 'default'}
                           title={d.error || undefined}
                         >
                           {t(`rag.doc.status.${d.status}`, d.status)}
-                        </Chip>
+                        </Badge>
                       )}
                       {(d.duplicate_count ?? 0) > 0 && (
-                        <Chip className="bg-amber-500/10 text-amber-700 dark:text-amber-400" title={t('rag.doc.dupGroupHint')}>
+                        <Badge title={t('rag.doc.dupGroupHint')}>
                           {t('rag.doc.dupGroup', { n: (d.duplicate_count ?? 0) + 1 })}
-                        </Chip>
+                        </Badge>
                       )}
                       {d.status === 'indexed' && (d.error || (d.warnings ?? []).length > 0) && (
                         <AlertTriangleIcon
-                          className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                          className="size-3.5 shrink-0 text-warning"
                           aria-label={d.error || (d.warnings ?? [])[0]}
                         />
                       )}
@@ -411,7 +412,7 @@ export function RagContent({ baseId }: { baseId: string }) {
         </div>
         {searchErr && <p className="pb-3 text-xs text-destructive-foreground">{searchErr}</p>}
         {rerankErr && (
-          <p className="pb-3 text-xs text-amber-600 dark:text-amber-400">
+          <p className="pb-3 text-xs text-warning">
             {t('rag.content.rerankFailed', { error: rerankErr })}
           </p>
         )}
@@ -425,7 +426,7 @@ export function RagContent({ baseId }: { baseId: string }) {
           <div key={i} className="border-t-[0.5px] border-border py-2.5">
             <div className="flex items-center gap-2 text-xs">
               <span className="min-w-0 truncate font-medium text-foreground">{h.filename || '—'}</span>
-              {h.modality && h.modality !== 'text' && <Chip>{h.modality}</Chip>}
+              {h.modality && h.modality !== 'text' && <Badge>{h.modality}</Badge>}
               <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
                 {(h.rerank_score ?? h.similarity ?? 0).toFixed(4)}
               </span>
@@ -440,20 +441,12 @@ export function RagContent({ baseId }: { baseId: string }) {
   );
 }
 
-function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
-  return (
-    <span title={title} className={cn('shrink-0 rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground', className)}>
-      {children}
-    </span>
-  );
-}
-
 /** A notice above a list: amber, one line of text and its action. */
 function Notice({ children, action, title }: { children: React.ReactNode; action?: React.ReactNode; title?: string }) {
   return (
     <div
       title={title}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning"
     >
       <span className="flex min-w-0 flex-1 basis-56 items-start gap-3">
         <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />

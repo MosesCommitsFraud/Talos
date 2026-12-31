@@ -87,7 +87,7 @@ function FileSource({ entry, group, startsOpen }: { entry: Entry; group: SourceG
   return (
     <div>
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={group.label} className={cn(ROW, 'hover:bg-hover')}>
-        <SourceMark entry={entry} className="bg-transparent" />
+        <SourceMark entry={entry} />
         <Words name={group.label} from={t(group.kind === 'video' ? 'sources.video' : 'sources.file')} />
         <span className={cn('shrink-0 text-xs tabular-nums', open ? 'text-foreground' : 'text-faint')}>
           {t('sources.passages', { count: group.passages.length })}
@@ -113,7 +113,7 @@ function SourceRow({ entry, alone }: { entry: Entry; alone: boolean }) {
   ) : (
     <Words name={entry.s.label} from={t(`interactive.kind.${entry.s.kind}`, { defaultValue: entry.s.kind })} />
   );
-  const mark = <SourceMark entry={entry} className={web || href ? undefined : 'bg-transparent'} />;
+  const mark = <SourceMark entry={entry} />;
   return href ? (
     <a href={href} target="_blank" rel="noreferrer noopener" title={web ? entry.c.snippet || href : href} className={cn(ROW, 'hover:bg-hover')}>
       {mark}{body}

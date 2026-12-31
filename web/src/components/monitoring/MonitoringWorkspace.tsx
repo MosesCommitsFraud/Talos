@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/lib/utils';
 import { useUi } from '@/state/ui';
 import { useAuth } from '../auth/AuthGate';
 import { AdminPage, AdminTabs } from '../admin/AdminShell';
@@ -14,6 +13,7 @@ import { RequestsTab } from './RequestsTab';
 import { SettingsTab } from './SettingsTab';
 import { useFmt } from './shared';
 import { REFRESH_OPTIONS, loadRefresh, saveRefresh, useMonitor, type Refresh } from './useLive';
+import { Dot } from '../ui/badge';
 
 type Tab = 'live' | 'requests' | 'history' | 'logs' | 'settings';
 
@@ -41,14 +41,7 @@ function Monitoring() {
   const { live, error, transport } = useMonitor(refresh);
   const title = t('monitoring.title');
 
-  const dot =
-    transport === 'paused'
-      ? 'bg-muted-foreground'
-      : error
-        ? 'bg-destructive'
-        : transport === 'push'
-          ? 'bg-success animate-pulse'
-          : 'bg-success';
+  const dot = transport === 'paused' ? 'neutral' : error ? 'danger' : 'success';
 
   return (
     <AdminPage
@@ -56,7 +49,7 @@ function Monitoring() {
       description={t('admin.desc.monitoring')}
       actions={
         <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-          <span className={cn('size-2 rounded-full', dot)} />
+          <Dot tone={dot} />
           <span title={t(`monitoring.transport.${transport}`)}>
             {transport === 'paused'
               ? t('monitoring.paused')

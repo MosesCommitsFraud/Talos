@@ -7,8 +7,9 @@ import { Figure, FigureRow, FigureTable } from '../ui/figures';
 import { Button } from '../ui/button';
 import { Select } from '../ui/select';
 import { Segmented } from '../ui/segmented';
-import { Badge, Empty, Section } from '../users/parts';
+import { Empty, Section } from '../users/parts';
 import { serverColor, useFmt } from './shared';
+import { Status } from '../ui/badge';
 
 type Window = '5' | '15' | '60';
 type StatusFilter = 'all' | 'running' | 'error';
@@ -249,13 +250,13 @@ function Timeline({
   );
 }
 
-function StatusBadge({ call }: { call: Call }) {
+function CallStatus({ call }: { call: Call }) {
   const { t } = useTranslation();
   if (call.status === 'running')
-    return <Badge tone="primary">{t(`monitoring.live.phases.${call.phase}`)}</Badge>;
+    return <Status tone="neutral" busy>{t(`monitoring.live.phases.${call.phase}`)}</Status>;
   if (call.status === 'error')
-    return <span className="rounded-full bg-destructive/12 px-1.5 py-px text-[10px] font-medium text-destructive-foreground">{t('monitoring.requests.status.error')}</span>;
-  return <Badge>{t(`monitoring.requests.status.${call.status}`)}</Badge>;
+    return <Status tone="danger">{t('monitoring.requests.status.error')}</Status>;
+  return <Status tone={call.status === 'done' ? 'success' : 'neutral'}>{t(`monitoring.requests.status.${call.status}`)}</Status>;
 }
 
 function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]; now: number; onSelect: (id: number) => void; onClose: () => void }) {
@@ -292,27 +293,27 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
   if (call.error) rows.push([t('monitoring.requests.error'), <span key="e" className="text-destructive-foreground">{call.error}</span>]);
 
   return (
-    <section className="rounded-lg bg-card shadow-hairline-muted p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <h3 className="text-sm font-semibold">{t('monitoring.requests.detail', { id: call.id })}</h3>
-        <StatusBadge call={call} />
+    <section className="rounded-lg bg-card shadow-hairline-muted p-5">
+      <div className="mb-4 flex items-center gap-3">
+        <h3 className="text-sm leading-4 font-medium">{t('monitoring.requests.detail', { id: call.id })}</h3>
+        <CallStatus call={call} />
         <Button size="icon-sm" variant="ghost-muted" className="ml-auto" onClick={onClose} title={t('common.close')}>
           <XIcon />
         </Button>
       </div>
       {wait != null && total > 0 && (
-        <div className="mb-3">
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
+        <div className="mb-5">
+          <div className="flex h-2 overflow-hidden rounded-[2px] bg-layer-3">
             <span className="h-full bg-primary/30" style={{ width: `${(Math.min(wait, total) / total) * 100}%` }} />
             <span className="h-full bg-primary" style={{ width: `${(Math.max(total - wait, 0) / total) * 100}%` }} />
           </div>
-          <div className="mt-1 flex justify-between text-2xs text-muted-foreground tabular-nums">
+          <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
             <span>{t('monitoring.requests.waitShare', { v: f.secs(wait) })}</span>
             <span>{t('monitoring.requests.genShare', { v: f.secs(Math.max(total - wait, 0)) })}</span>
           </div>
         </div>
       )}
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs @lg:grid-cols-[11rem_minmax(0,1fr)]">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm @lg:grid-cols-[11rem_minmax(0,1fr)]">
         {rows.map(([k, v]) => (
           <Fragment key={k}>
             <dt className="text-muted-foreground">{k}</dt>
@@ -321,16 +322,16 @@ function Detail({ call, all, now, onSelect, onClose }: { call: Call; all: Call[]
         ))}
       </dl>
       {sameTurn.length > 1 && (
-        <div className="mt-3">
-          <div className="mb-1 text-2xs font-medium text-muted-foreground uppercase">{t('monitoring.requests.turn', { count: sameTurn.length })}</div>
+        <div className="mt-5">
+          <div className="mb-2 text-xs text-muted-foreground">{t('monitoring.requests.turn', { count: sameTurn.length })}</div>
           {sameTurn.map((c) => (
             <button
               key={c.id}
               type="button"
               onClick={() => onSelect(c.id)}
               className={cn(
-                'grid w-full cursor-pointer grid-cols-[5rem_1fr_5rem_5rem] gap-2 rounded px-1 py-0.5 text-left text-xs tabular-nums hover:bg-accent',
-                c.id === call.id && 'bg-accent',
+                'grid w-full cursor-pointer grid-cols-[5rem_1fr_5rem_5rem] gap-2 rounded-md px-2 py-1.5 text-left text-xs tabular-nums hover:bg-hover',
+                c.id === call.id && 'bg-pressed',
               )}
             >
               <span>{f.clock(c.started)}</span>
@@ -380,7 +381,7 @@ export function RequestsTab({ live }: { live: Live }) {
   const inTok = done.reduce((s, c) => s + (c.input_tokens ?? 0), 0);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center gap-2">
         <Segmented<Window>
           size="sm"
@@ -413,7 +414,7 @@ export function RequestsTab({ live }: { live: Live }) {
         )}
       </div>
 
-      <p className="-mt-3 truncate text-xs text-muted-foreground tabular-nums">
+      <p className="-mt-4 text-xs leading-[1.125rem] text-muted-foreground tabular-nums">
         {t('monitoring.requests.summary', {
           n: inRange.length,
           running: inRange.filter((c) => c.status === 'running').length,
@@ -425,7 +426,8 @@ export function RequestsTab({ live }: { live: Live }) {
         })}
       </p>
 
-      <Section title={t('monitoring.requests.timeline')} action={<span className="text-2xs text-muted-foreground">{t('monitoring.requests.timelineHint')}</span>}>
+      <Section title={t('monitoring.requests.timeline')} action={<span className="text-xs text-muted-foreground">{t('monitoring.requests.timelineHint')}</span>}>
+        <div className="rounded-lg bg-card p-4 shadow-hairline-muted">
         <Timeline
           calls={filtered}
           now={live.now}
@@ -437,6 +439,7 @@ export function RequestsTab({ live }: { live: Live }) {
           onZoom={(a, b) => setZoom({ start: a, end: b })}
           onReset={() => setZoom(null)}
         />
+        </div>
       </Section>
 
       {sel && <Detail call={sel} all={all} now={live.now} onSelect={setSelected} onClose={() => setSelected(null)} />}
@@ -481,11 +484,11 @@ export function RequestsTab({ live }: { live: Live }) {
                   <Figure col={6}>{f.tokens(c.input_tokens)}</Figure>
                   <Figure col={7}>{f.tokens(c.output_tokens)}</Figure>
                   <Figure col={8}>{f.tps(c.tokens_per_s)}</Figure>
-                  <Figure col={9}><StatusBadge call={c} /></Figure>
+                  <Figure col={9}><CallStatus call={c} /></Figure>
                 </FigureRow>
               ))}
               {listed.length > limit && (
-                <button type="button" className="h-8 w-full text-xs text-muted-foreground hover:bg-hover hover:text-foreground" onClick={() => setLimit((l) => l + 200)}>
+                <button type="button" className="h-10 w-full text-xs text-muted-foreground hover:bg-hover hover:text-foreground" onClick={() => setLimit((l) => l + 200)}>
                   {t('monitoring.requests.more', { n: listed.length - limit })}
                 </button>
               )}

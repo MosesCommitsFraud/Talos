@@ -26,6 +26,7 @@ import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
 import { TranscriptViewer } from './TranscriptViewer';
+import { Loading } from '../ui/spinner';
 
 type Tab = 'open' | 'archived';
 
@@ -143,7 +144,7 @@ export function TicketsWorkspace() {
       {/* The list on the left, the selected ticket beside it. */}
       <div className="flex flex-col gap-6 @2xl/settings:flex-row">
         <div className="shrink-0 space-y-1 @2xl/settings:w-60">
-          {isLoading && <p className="px-2 py-8 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
+          {isLoading && <Loading />}
           {!isLoading && rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-2 py-12 text-center text-xs text-muted-foreground">
               <TicketIcon className="size-5 opacity-60" />

@@ -42,6 +42,7 @@ import { Input, Tooltip } from '../ui/misc';
 import { SearchInput } from '../ui/search';
 import { toast } from '../ui/toast';
 import { EmptyState, Page } from './parts';
+import { Loading } from '../ui/spinner';
 
 /* ── Model ─────────────────────────────────────────────────────────────── */
 
@@ -62,7 +63,7 @@ const CATEGORY_ICON = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.icon])) 
 /** A tint per kind, so a long list can be scanned by type at a glance. */
 const CATEGORY_TONE: Record<Category, string> = {
   document: 'bg-sky-500/12 text-sky-600 dark:text-sky-400',
-  presentation: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
+  presentation: 'bg-amber-500/12 text-warning',
   spreadsheet: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
   web: 'bg-violet-500/12 text-violet-600 dark:text-violet-400',
   code: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
@@ -603,9 +604,9 @@ export function ArtifactsWorkspace() {
             type="button"
             onClick={() => setCategory(null)}
             aria-label={t('artifacts.clearFilter')}
-            className="inline-flex h-7 items-center gap-1.5 rounded-full border bg-card ps-1 pe-2 text-xs text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-7 cursor-default items-center gap-1.5 rounded-md bg-layer-2 ps-1 pe-2 text-xs text-foreground hover:bg-layer-3"
           >
-            <span className={cn('flex size-5 items-center justify-center rounded-full [&_svg]:size-3', CATEGORY_TONE[category])}>
+            <span className={cn('flex size-5 items-center justify-center rounded-sm [&_svg]:size-3', CATEGORY_TONE[category])}>
               {CATEGORY_ICON[category]}
             </span>
             {t(`artifacts.types.${category}`)}
@@ -672,7 +673,7 @@ export function ArtifactsWorkspace() {
         </>
       }
     >
-      {isLoading && <p className="py-16 text-center text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {isLoading && <Loading />}
       {isError && (
         <p className="py-16 text-center text-sm text-destructive-foreground">{t('artifacts.loadError')}</p>
       )}

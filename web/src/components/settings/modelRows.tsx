@@ -68,7 +68,7 @@ export function VisionModelRow({ s }: { s: Draft }) {
   return (
     <Row label={t('settings.ai.visionModel')}>
       <Select
-        className="w-full @lg/settings:w-[26.5rem]"
+        className="w-full @lg/settings:w-auto"
         value={String(s.value('vision_model') ?? '')}
         onChange={(v) => s.setValue('vision_model', v)}
         options={[{ value: '', label: t('settings.ai.autoDetect') }, ...models.map((m) => ({ value: m }))]}

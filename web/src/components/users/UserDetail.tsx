@@ -17,7 +17,6 @@ import { Button } from '../ui/button';
 import { toast, toastError, toastText } from '../ui/toast';
 import { ShareBar, VIZ, VIZ_ORDER } from './charts';
 import {
-  Badge,
   CardEmpty,
   CardFoot,
   KpiChart,
@@ -27,6 +26,8 @@ import {
   useNum,
   useRatio,
 } from './parts';
+import { Loading } from '../ui/spinner';
+import { Badge } from '../ui/badge';
 
 /** The four knowledge modes the composer offers (state/prefs.ts ChatMode),
  *  in the order the dropdown lists them. Also their colour order. */
@@ -199,7 +200,7 @@ function UsageSection({ username, days }: { username: string; days: number }) {
       </Section>
     );
   }
-  if (!data) return <p className="py-6 text-sm text-muted-foreground">{t('common.loading')}</p>;
+  if (!data) return <Loading />;
   return <UsageBody data={data} days={days} />;
 }
 
@@ -267,7 +268,7 @@ function StorageSection({ username }: { username: string }) {
                 aria-label={t('users.storage.deleteAria', { label: t(`users.storage.kind.${cat.kind}`), user: username })}
                 disabled={busy === cat.kind}
                 onClick={() => confirmDelete(cat)}
-                className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-destructive-foreground disabled:opacity-50"
+                className="flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-destructive-foreground disabled:opacity-50"
               >
                 <Trash2Icon className="size-3.5" />
               </button>

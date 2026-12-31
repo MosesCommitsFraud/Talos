@@ -105,7 +105,6 @@ export function AssistantsPanel() {
     <Page>
       <Section
         title={t('settings.assistants.title')}
-        hint={t('settings.assistants.intro')}
         action={!editing && <Button size="sm" onClick={() => setEditing({ ...EMPTY_ASSISTANT })}><PlusIcon /> {t('settings.assistants.new')}</Button>}
         padded={!!editing}
       >

@@ -4,7 +4,6 @@ import {
   ArrowUpIcon,
   CirclePauseIcon,
   CircleStopIcon,
-  Loader2Icon,
   MicIcon,
   PlayIcon,
   XIcon,
@@ -18,7 +17,8 @@ import { useChat } from '@/state/chat';
 import { usePrefs } from '@/state/prefs';
 import { useUi } from '@/state/ui';
 import { cn } from '@/lib/utils';
-import { useDictation } from '@/lib/useDictation';
+import { useDictation, type DictationStatus, type Heard } from '@/lib/useDictation';
+import { matchesBinding, useKeybinds } from '@/lib/keybinds';
 import { artifactSelectionLocator } from '@/lib/artifactSelection';
 import { ComposerAddMenu, DeepResearchChip } from './ComposerAddMenu';
 import { ComposerAttachments } from './ComposerAttachments';
@@ -28,7 +28,9 @@ import { PlanPill } from './PlanCard';
 import { QueuedMessages } from './QueuedMessages';
 import { ModelEffortPicker } from './ModelEffortPicker';
 import { Button, buttonVariants } from './ui/button';
-import { Tooltip } from './ui/misc';
+import { KeybindingPill } from './ui/kbd';
+import { Notice, Tooltip } from './ui/misc';
+import { Spinner } from './ui/spinner';
 
 /** How tall the input may grow before it starts scrolling. */
 const MAX_INPUT_HEIGHT = 220;
@@ -62,32 +64,90 @@ const SLASH_COMMANDS: SlashCommand[] = [
   { name: 'skill', description: 'Create a reusable skill from a workflow or description', takesText: true },
 ];
 
-/** Dictate button, the rightmost control in the input box. The microphone
- *  chooser that used to sit next to it moved into the add menu. */
-function MicButton({
-  status,
-  onClick,
-}: {
-  status: 'idle' | 'recording' | 'finalizing';
+/** How long the shortcut has to be down to count as held: then letting go ends
+ *  the dictation, while a shorter tap leaves it listening. */
+const HOLD_MS = 300;
+/** Opening the microphone is only worth a word when it takes longer than this. */
+const PREPARING_AFTER_MS = 250;
+
+/** Dictate, left of the send button. It becomes a stop square the moment it is
+ *  pressed and a spinner while the last words are written; nothing around it
+ *  changes, and the text stays editable. What it has to say stands over it. */
+function MicButton({ status, error, onClick }: {
+  status: DictationStatus;
+  error?: string;
   onClick: () => void;
 }) {
   const { t } = useTranslation();
-  const label = status === 'recording' ? t('composer.dictateStop') : t('composer.dictate');
-  return (
-    <Tooltip label={label} side="top">
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={status === 'finalizing'}
-        aria-label={label}
-        className={cn(
-          buttonVariants({ size: 'icon', variant: 'ghost-muted' }),
-          status === 'recording' && 'animate-pulse bg-destructive-soft text-destructive hover:bg-destructive-soft hover:text-destructive [&_svg]:text-current hover:[&_svg]:text-current',
-        )}
+  const keys = useKeybinds().dictate;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (status !== 'starting') { setSlow(false); return; }
+    const id = window.setTimeout(() => setSlow(true), PREPARING_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, [status]);
+  const live = status === 'starting' || status === 'recording';
+  const label = t(status === 'finalizing' ? 'composer.dictateFinishing' : live ? 'composer.dictateStop' : 'composer.dictate');
+  const notice = error || (slow ? t('composer.dictatePreparing') : '');
+  const button = (
+    <button
+      type="button"
+      // The caret stays where it is in the text.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      aria-disabled={status === 'finalizing'}
+      aria-label={label}
+      className={cn(
+        buttonVariants({ size: 'icon', variant: 'ghost-muted' }),
+        (live || status === 'finalizing') && 'bg-layer-2',
+        status === 'finalizing' && 'pointer-events-none',
+        error && '[&_svg]:text-destructive hover:[&_svg]:text-destructive',
+      )}
+    >
+      {status === 'finalizing' ? <Spinner className="size-3.5" /> : live ? <span className="size-2.5 rounded-[2px] bg-foreground" /> : <MicIcon />}
+    </button>
+  );
+  if (notice) {
+    return (
+      <Notice
+        content={
+          <span className={cn('flex items-center gap-2 text-xs leading-4', error ? 'text-center text-destructive' : 'text-muted-foreground')}>
+            {!error && <Spinner className="size-3" />}
+            {notice}
+          </span>
+        }
       >
-        {status === 'finalizing' ? <Loader2Icon className="animate-spin" /> : <MicIcon />}
-      </button>
+        {button}
+      </Notice>
+    );
+  }
+  return (
+    <Tooltip label={<span className="flex items-center gap-1.5">{label}{keys && <KeybindingPill value={keys} />}</span>} side="top">
+      {button}
     </Tooltip>
+  );
+}
+
+/** What is being heard, in one line over the text: the settled words, cut off
+ *  at their start when they no longer fit, then the newest guess. */
+function HeardLine({ heard }: { heard: Heard }) {
+  const has = !!(heard.stable || heard.tentative);
+  // Kept while the line folds away, so it does not empty first.
+  const last = useRef(heard);
+  if (has) last.current = heard;
+  return (
+    <div aria-live="polite" className={cn('grid overflow-hidden transition-[grid-template-rows] duration-400 ease-spring motion-reduce:transition-none', has ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+      <div className="min-h-0 min-w-0">
+        <div className="flex min-w-0 px-4 pt-2 pb-1 text-base leading-[1.3125rem] whitespace-pre">
+          {last.current.stable && (
+            <span dir="rtl" className="min-w-0 truncate text-muted-foreground"><bdi dir="ltr">{last.current.stable}</bdi></span>
+          )}
+          {last.current.tentative && (
+            <span className="max-w-[70%] shrink-0 truncate text-faint">{last.current.stable ? ' ' : ''}{last.current.tentative}</span>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -302,45 +362,95 @@ export function Composer() {
     }
   };
 
-  // Voice dictation (Claude-style): while recording, the live transcript is
-  // shown italic in place of the textarea; the first Enter confirms it into
-  // the (editable) input, the second Enter sends. Escape discards the clip.
+  // Dictation runs beside the text: the words appear in a line over it and land
+  // at the caret when it ends. Enter or the send button ends it and sends.
+  const sendWhenHeard = useRef(false);
   const dictation = useDictation(
-    (spoken) => {
-      setText((prev) => (prev.trim() ? prev.replace(/\s+$/, '') + ' ' : '') + spoken);
+    (spoken, partial) => {
+      const el = textarea.current;
+      const from = el?.selectionStart ?? text.length;
+      const to = el?.selectionEnd ?? text.length;
+      const before = text.slice(0, from);
+      const after = text.slice(to);
+      const words = spoken.trim();
+      const put = words && `${before && !/\s$/.test(before) ? ' ' : ''}${words}${after && !/^\s/.test(after) ? ' ' : ''}`;
+      const next = words ? before + put + after : text;
+      const sends = sendWhenHeard.current && !partial;
+      sendWhenHeard.current = false;
+      if (sends) {
+        void submitRef.current(false, next);
+        return;
+      }
+      if (!words) return;
+      setText(next);
+      requestAnimationFrame(() => {
+        const caret = (before + put).length;
+        textarea.current?.focus();
+        textarea.current?.setSelectionRange(caret, caret);
+        autoresize();
+      });
     },
     { streaming: caps?.voice_streaming, deviceId: prefs.micDeviceId },
   );
   const dictating = dictation.status !== 'idle';
-  // Refocus once the textarea is visible again (it's hidden while dictating —
-  // focusing it from the onFinal callback would silently fail), so the second
-  // Enter submits.
-  const wasDictating = useRef(false);
-  useEffect(() => {
-    if (wasDictating.current && !dictating) {
-      autoresize();
-      textarea.current?.focus();
-      const el = textarea.current;
-      el?.setSelectionRange(el.value.length, el.value.length);
+  const dictationError = dictation.error && t(
+    { 'mic-denied': 'composer.micDenied', 'insecure-context': 'composer.micInsecureContext' }[dictation.error] ?? 'composer.dictationFailed',
+  );
+  const startDictation = () => {
+    sendWhenHeard.current = false;
+    textarea.current?.focus();
+    void dictation.start();
+  };
+  const toggleDictation = () => {
+    if (dictation.status === 'idle') startDictation();
+    else if (dictation.status === 'starting') dictation.cancel();
+    else dictation.confirm();
+  };
+  const sendDictation = () => {
+    if (dictation.status === 'starting') {
+      dictation.cancel();
+      void submit();
+      return;
     }
-    wasDictating.current = dictating;
-  });
+    sendWhenHeard.current = true;
+    dictation.confirm();
+  };
+  const dictateKey = useKeybinds().dictate;
+  const dictateRef = useRef({ toggle: toggleDictation, dictation });
+  useEffect(() => { dictateRef.current = { toggle: toggleDictation, dictation }; });
   useEffect(() => {
-    if (!dictating) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+    if (!caps?.voice) return;
+    let downAt = 0;
+    let key = '';
+    const onDown = (e: KeyboardEvent) => {
+      if (matchesBinding(e, dictateKey)) {
         e.preventDefault();
-        if (dictation.status === 'recording') dictation.confirm();
-        // While finalizing, Enter is swallowed so a fast double-Enter can't
-        // send before the transcript has landed in the input.
-      } else if (e.key === 'Escape') {
+        if (e.repeat) return;
+        const starts = dictateRef.current.dictation.status === 'idle';
+        downAt = starts ? performance.now() : 0;
+        key = e.code;
+        dictateRef.current.toggle();
+      } else if (e.key === 'Escape' && dictateRef.current.dictation.status !== 'idle') {
         e.preventDefault();
-        dictation.cancel();
+        e.stopPropagation();
+        dictateRef.current.dictation.cancel();
       }
     };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [dictating, dictation]);
+    const onUp = (e: KeyboardEvent) => {
+      if (!downAt || e.code !== key) return;
+      const held = performance.now() - downAt >= HOLD_MS;
+      downAt = 0;
+      if (!held) return;
+      if (dictateRef.current.dictation.status === 'starting') dictateRef.current.dictation.cancel();
+      else dictateRef.current.dictation.confirm();
+    };
+    document.addEventListener('keydown', onDown, true);
+    document.addEventListener('keyup', onUp, true);
+    return () => {
+      document.removeEventListener('keydown', onDown, true);
+      document.removeEventListener('keyup', onUp, true);
+    };
+  }, [caps?.voice, dictateKey]);
 
   // Height is measured on a hidden twin rather than by resetting the textarea
   // to `height:auto`: that reset forces a layout at the content height, which
@@ -374,8 +484,7 @@ export function Composer() {
     const observer = new ResizeObserver(() => autoresize());
     observer.observe(twin);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dictating]);
+  }, []);
 
   const attach = async (files: FileList | File[]) => {
     const list = Array.from(files);
@@ -443,8 +552,8 @@ export function Composer() {
     };
   }, []);
 
-  const submit = async (later = false) => {
-    const value = text.trim();
+  const submit = async (later = false, whole = text) => {
+    const value = whole.trim();
     const match = value.match(/^\/(\w+)(?:\s+([\s\S]*))?$/);
     if (streaming) {
       if (!value && pending.length === 0) return;
@@ -463,7 +572,7 @@ export function Composer() {
       setCommandError('');
       return;
     }
-    if ((!value && pending.length === 0) || uploading || dictating) return;
+    if ((!value && pending.length === 0) || uploading) return;
 
     if (match) {
       const command = match[1].toLowerCase();
@@ -518,6 +627,9 @@ export function Composer() {
     });
     void queryClient.refetchQueries({ queryKey: ['sessions'], type: 'active' });
   };
+
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
 
   return (
     <div className="mx-auto w-full max-w-[744px] px-3 pb-3">
@@ -590,23 +702,8 @@ export function Composer() {
           </div>
         )}
 
+        <HeardLine heard={dictation.interim} />
         <div className="relative">
-          {dictating && (
-            <div
-              aria-live="polite"
-              className={cn('scroll-fade w-full overflow-y-auto break-words whitespace-pre-wrap', INPUT_TEXT)}
-              style={{ maxHeight: MAX_INPUT_HEIGHT }}
-            >
-              {text.trim() && <span>{text.replace(/\s+$/, '')} </span>}
-              <span className="text-muted-foreground italic">
-                {dictation.interim ||
-                  (dictation.status === 'finalizing'
-                    ? t('composer.transcribing')
-                    : t('composer.listening'))}
-              </span>
-              <span className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.15em] animate-pulse rounded-full bg-muted-foreground/70" />
-            </div>
-          )}
           {/* Hidden twin the height animation measures against — see autoresize. */}
           <div
             ref={mirror}
@@ -619,7 +716,7 @@ export function Composer() {
           {/* Reference plates: the same text, laid out the same way, invisible but
               for the tint behind each "@…". It sits under the textarea, whose
               own background is transparent, and follows its scrolling. */}
-          {hasMentions && !dictating && (
+          {hasMentions && (
             <div
               ref={highlight}
               aria-hidden="true"
@@ -642,7 +739,6 @@ export function Composer() {
             </div>
           )}
           <textarea
-            hidden={dictating}
             ref={textarea}
             onScroll={(e) => { if (highlight.current) highlight.current.scrollTop = e.currentTarget.scrollTop; }}
             data-composer-input
@@ -651,7 +747,7 @@ export function Composer() {
             autoFocus
             placeholder={streaming ? t('composer.placeholderRunning') : placeholder}
             aria-label={t('composer.messageInput')}
-            onChange={(e) => { setText(e.target.value); autoresize(); }}
+            onChange={(e) => { setText(e.target.value); autoresize(); if (dictation.error) dictation.clearError(); }}
             onKeyDown={(e) => {
               // Backspace right behind a file reference removes the reference.
               if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -694,7 +790,8 @@ export function Composer() {
               }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                void submit(e.ctrlKey || e.metaKey);
+                if (dictating) sendDictation();
+                else void submit(e.ctrlKey || e.metaKey);
               }
             }}
             onPaste={(e) => {
@@ -729,24 +826,14 @@ export function Composer() {
           )}
           <ModelEffortPicker visible={prefs.visibility.composerModelPicker} />
           <DeepResearchChip />
-          <div className="ms-auto flex shrink-0 items-center gap-1">
+          <div className="ms-auto flex shrink-0 items-center gap-1.5">
             {caps?.voice && (
-              <MicButton
-                status={dictation.status}
-                onClick={() => {
-                  if (dictation.status === 'recording') dictation.confirm();
-                  else if (dictation.status === 'idle') void dictation.start();
-                }}
-              />
+              <MicButton status={dictation.status} error={dictationError || undefined} onClick={toggleDictation} />
             )}
             <PrimaryAction
-              kind={dictation.status === 'recording' ? 'send' : primaryAction}
+              kind={dictating ? 'send' : primaryAction}
               onStop={stop}
-              onSend={() => {
-                // Mirrors the Enter key: confirm a running dictation, send otherwise.
-                if (dictation.status === 'recording') dictation.confirm();
-                else void submit();
-              }}
+              onSend={() => { if (dictating) sendDictation(); else void submit(); }}
             />
           </div>
           <input
@@ -774,16 +861,6 @@ export function Composer() {
         </div>
       )}
       {commandError && <p className="mt-1 text-center text-xs text-destructive">{commandError}</p>}
-
-      {dictation.error && !dictating && (
-        <p className="mt-1 text-center text-xs text-destructive">
-          {dictation.error === 'mic-denied'
-            ? t('composer.micDenied')
-            : dictation.error === 'insecure-context'
-              ? t('composer.micInsecureContext')
-              : t('composer.dictationFailed')}
-        </p>
-      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Maximize2Icon, Minimize2Icon, SplitIcon, ZoomOutIcon } from '@/lib/icons';
+import { Maximize2Icon, Minimize2Icon, ColumnsIcon, ZoomOutIcon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,9 @@ function useFormatter() {
   return (fmt: Fmt) => ({ tps: f.tps, int: f.int, pct: f.pct, secs: f.secs, tokens: f.tokens, rate: f.rate })[fmt];
 }
 
+/** Shared with the loading placeholder, so nothing moves when the data comes. */
+export const CHART_HEIGHT = 180;
+
 /** One chart. "Per server" shows one metric for every visible server;
  *  "breakdown" shows all metrics of the chart for one server, so e.g. p50,
  *  p95 and average TTFT of the main model sit on one axis. */
@@ -38,6 +41,9 @@ function MetricChart({
   timeFormat,
   onZoom,
   onReset,
+  big,
+  onBig,
+  wide,
 }: {
   def: ChartDef;
   sources: Source[];
@@ -46,12 +52,15 @@ function MetricChart({
   timeFormat: (t: number) => string;
   onZoom: (a: number, b: number) => void;
   onReset: () => void;
+  big: boolean;
+  onBig: () => void;
+  /** Takes the whole row because nothing stands beside it. */
+  wide: boolean;
 }) {
   const { t } = useTranslation();
   const fmtOf = useFormatter();
   const [metric, setMetric] = useState(def.metrics[0].key);
   const [breakdown, setBreakdown] = useState<string | null>(null);
-  const [big, setBig] = useState(false);
   const focus = sources.find((s) => s.id === breakdown) ?? null;
   const current = def.metrics.find((m) => m.key === metric) ?? def.metrics[0];
 
@@ -68,9 +77,9 @@ function MetricChart({
     : sources.map((s) => ({ key: s.id, label: s.name, color: s.color, points: data(current.key, s.id) }));
 
   return (
-    <section className={cn('min-w-0', big && '@2xl:col-span-2')}>
-      <div className="mb-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className="mr-auto text-sm font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
+    <section className={cn('min-w-0 rounded-lg bg-card p-4 shadow-hairline-muted', (big || wide) && '@2xl:col-span-2')}>
+      <div className="mb-3 flex min-h-6 flex-wrap items-center gap-x-1.5 gap-y-1">
+        <h2 className="me-auto text-sm leading-4 font-medium text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
         {!focus && def.metrics.length > 1 && (
           <Select
             size="sm"
@@ -91,7 +100,7 @@ function MetricChart({
         <Button
           size="icon-sm"
           variant="ghost-muted"
-          onClick={() => setBig((v) => !v)}
+          onClick={onBig}
           title={big ? t('monitoring.board.smaller') : t('monitoring.board.bigger')}
         >
           {big ? <Minimize2Icon /> : <Maximize2Icon />}
@@ -104,14 +113,14 @@ function MetricChart({
         format={fmtOf(current.fmt)}
         timeFormat={timeFormat}
         yMax={current.yMax}
-        height={big ? 300 : 170}
+        height={big ? 300 : CHART_HEIGHT}
         empty={t('monitoring.board.noData')}
         onZoom={onZoom}
         onReset={onReset}
       />
       {focus && (
-        <p className="mt-1 flex items-center gap-1 text-2xs text-muted-foreground">
-          <SplitIcon className="size-3" />
+        <p className="mt-2 flex items-center gap-1.5 text-2xs text-muted-foreground">
+          <ColumnsIcon className="size-3" />
           {t('monitoring.board.breakdownHint', { name: focus.name })}
         </p>
       )}
@@ -143,6 +152,9 @@ export function ChartBoard({
 }) {
   const { t } = useTranslation();
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [bigOnes, setBigOnes] = useState<Set<string>>(new Set());
+  // A half row left over at the end goes to the last chart.
+  const lastAlone = (CHARTS.length + bigOnes.size) % 2 === 1;
   const visible = sources.filter((s) => !hidden.has(s.id));
   const toggle = (id: string, only: boolean) =>
     setHidden((h) => {
@@ -155,7 +167,7 @@ export function ChartBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1">
         {sources.map((s) => {
           const off = hidden.has(s.id);
           return (
@@ -166,21 +178,21 @@ export function ChartBoard({
               onDoubleClick={() => toggle(s.id, true)}
               title={t('monitoring.board.legendHint')}
               className={cn(
-                'flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors hover:bg-accent',
-                off && 'opacity-45',
+                'flex h-6 cursor-default items-center gap-2 rounded-sm px-2 text-xs hover:bg-hover',
+                off ? 'text-faint' : 'text-foreground',
               )}
             >
-              <span className="size-2 rounded-full" style={{ background: off ? 'var(--muted-foreground)' : s.color }} />
-              <span className={cn(off && 'line-through')}>{s.name}</span>
+              <span className="h-0.5 w-3 rounded-full" style={{ background: off ? 'var(--layer-4)' : s.color }} />
+              {s.name}
             </button>
           );
         })}
         {hidden.size > 0 && (
-          <button type="button" className="cursor-pointer text-xs text-muted-foreground hover:text-foreground" onClick={() => setHidden(new Set())}>
+          <button type="button" className="h-6 cursor-default rounded-sm px-2 text-xs text-muted-foreground hover:bg-hover hover:text-foreground" onClick={() => setHidden(new Set())}>
             {t('monitoring.board.showAll')}
           </button>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-3">
           {toolbar}
           {zoomed ? (
             <Button size="sm" variant="outline" onClick={onReset}>
@@ -192,8 +204,8 @@ export function ChartBoard({
           )}
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-6 @2xl:grid-cols-2">
-        {CHARTS.map((def) => (
+      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+        {CHARTS.map((def, i) => (
           <MetricChart
             key={def.id}
             def={def}
@@ -203,6 +215,13 @@ export function ChartBoard({
             timeFormat={timeFormat}
             onZoom={onZoom}
             onReset={onReset}
+            big={bigOnes.has(def.id)}
+            onBig={() => setBigOnes((all) => {
+              const next = new Set(all);
+              if (!next.delete(def.id)) next.add(def.id);
+              return next;
+            })}
+            wide={lastAlone && i === CHARTS.length - 1}
           />
         ))}
       </div>

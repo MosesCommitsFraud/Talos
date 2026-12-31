@@ -36,7 +36,7 @@ export function Select({
           type="button"
           aria-label={ariaLabel}
           className={cn(
-            'flex cursor-default items-center justify-between gap-2 rounded-md bg-(--button-neutral) text-sm shadow-field outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 pointer-coarse:h-9',
+            'flex cursor-default items-center justify-between gap-2 rounded-md bg-(--button-neutral) text-sm text-foreground shadow-field outline-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 pointer-coarse:h-9',
             size === 'sm' ? 'h-6 min-w-20 ps-2 pe-1' : 'h-7 min-w-28 ps-2.5 pe-1.5',
             className,
             inline && '-mx-2 w-auto max-w-full min-w-0 gap-1.5 bg-transparent font-medium shadow-none @lg/settings:max-w-96',

@@ -45,6 +45,7 @@ import {
 } from '@/api/client';
 import { artifactDisplayName, displayName } from '@/lib/files';
 import { formatRelativeTime } from '@/lib/utils';
+import { UserAvatar } from '../users/parts';
 import { askConfirm } from '../ui/ask';
 import { useAuth } from '../auth/AuthGate';
 import { Composer } from '../Composer';
@@ -563,9 +564,7 @@ function MembersPanel({ project }: { project: ProjectSummary }) {
       {failure && <p role="alert" className="pb-1 text-xs text-destructive">{failure.message}</p>}
       {(members ?? []).map((member) => (
         <div key={member.username} className="group flex items-center gap-2.5 rounded-md py-1 pl-1">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-2xs font-medium uppercase text-foreground">
-            {memberLabel(member).slice(0, 1)}
-          </span>
+          <UserAvatar name={memberLabel(member)} className="size-6 text-2xs" />
           <span className="min-w-0 flex-1 truncate text-sm">{memberLabel(member)}</span>
           {member.is_creator && (
             <span className="shrink-0 text-xs text-muted-foreground">{t('projects.creator')}</span>

@@ -41,6 +41,7 @@ import {
   MenuCheck,
   MenuTrigger,
 } from './ui/menu';
+import { Loader } from './ui/spinner';
 
 /** A row's name, and at the right edge its current value when it has one (the
  *  knowledge mode). What a row does is in its tooltip, so the menu stays as
@@ -286,7 +287,7 @@ export function ComposerAddMenu({
           aria-label={t('composer.add')}
           className={cn(buttonVariants({ size: 'icon', variant: 'ghost-muted' }), 'data-[state=open]:bg-pressed', className)}
         >
-          <PlusIcon className={cn(uploading && 'animate-pulse')} />
+          {uploading ? <Loader /> : <PlusIcon />}
         </button>
       </MenuTrigger>
       <MenuPopup align="start" className={'w-60 max-w-[calc(100vw-1.5rem)]'}>

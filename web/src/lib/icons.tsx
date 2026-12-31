@@ -64,18 +64,19 @@ const CLOUD_LOW = 'M3.9 13.5A2.4 2.4 0 0 1 3.7 8.7A3.6 3.6 0 0 1 10.6 8.3A2.6 2.
 const RAYS = 'M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.45 4.45M11.55 11.55L12.6 12.6M12.6 3.4L11.55 4.45M4.45 11.55L3.4 12.6';
 
 /* ── Actions ── */
-export const XIcon = icon('M4 4L12 12M12 4L4 12');
-export const CheckIcon = icon('M3 8.5L6.5 12L13 4.5');
-export const PlusIcon = icon('M8 3V13M3 8H13');
+export const XIcon = icon('M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5');
+export const CheckIcon = icon('M4.5 7.5L7 11.5L11.5 4.5');
+export const PlusIcon = icon('M8 2.5V13.5M2.5 8H13.5');
 export const MinusIcon = icon('M3 8H13');
 export const Trash2Icon = icon('M5.5 4.5H2.5L4 14.5H12L13.5 4.5H10.5M5.5 4.5V1.5H10.5V4.5M5.5 4.5H10.5M6.5 11.5L6 7M9.5 11.5L10 7');
 export const DownloadIcon = icon('M8 2.5V10.5M4.5 7L8 10.5L11.5 7M1.5 10.5V13.5H14.5V10.5');
 export const UploadIcon = icon('M8 10.5V2.5M4.5 6L8 2.5L11.5 6M1.5 10.5V13.5H14.5V10.5');
 export const UploadCloudIcon = icon('M5 12H4.25A2.75 2.75 0 0 1 3.9 6.5A4.25 4.25 0 0 1 12.1 5.9A3.1 3.1 0 0 1 11.75 12H11M8 14.5V8.5M5.75 10.5L8 8.25L10.25 10.5');
-export const RefreshCwIcon = icon('M13.5 2.5V5.5H10.5M13.2 5.5A5.75 5.75 0 0 0 2.4 6.6M2.5 13.5V10.5H5.5M2.8 10.5A5.75 5.75 0 0 0 13.6 9.4');
-export const RotateCcwIcon = icon('M2.5 2.5V5.5H5.5M2.8 5.5A5.75 5.75 0 1 1 2.4 9.4');
-export const RotateCwIcon = icon('M13.5 2.5V5.5H10.5M13.2 5.5A5.75 5.75 0 1 0 13.6 9.4');
-export const Undo2Icon = icon('M5.5 3L2.5 6L5.5 9M2.5 6H10A3.5 3.5 0 0 1 10 13H6');
+export const RefreshCwIcon = icon('M14.2 8A6 6 0 1 1 8.2 2C9.88 2 11.49 2.67 12.69 3.83L14.2 5.33M10.87 5.33H14.2V2');
+export const RotateCcwIcon = icon('M1.8 8A6 6 0 1 0 7.8 2C6.12 2 4.51 2.67 3.31 3.83L1.8 5.33M5.13 5.33H1.8V2');
+export const RotateCwIcon = RefreshCwIcon;
+export const Undo2Icon = icon('M2.5 6.5H12.5A1 1 0 0 1 13.5 7.5V10.5A1 1 0 0 1 12.5 11.5H8.5M5.5 9.5L2.5 6.5L5.5 3.5');
+export const Redo2Icon = icon('M13.5 6.5H3.5A1 1 0 0 0 2.5 7.5V10.5A1 1 0 0 0 3.5 11.5H7.5M10.5 9.5L13.5 6.5L10.5 3.5');
 export const PencilIcon = icon('M11 2.5L13.5 5L5.5 13H3V10.5L11 2.5ZM9 4.5L11.5 7');
 export const SquarePenIcon = icon('M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z');
 export const CopyIcon = icon('M9.5 3.5V1.5H1.5V10.5H4.5M6.5 14.5V5.5H14.5V14.5H6.5Z');
@@ -102,7 +103,9 @@ export const EllipsisIcon = icon('', dot(4, 8, 1) + dot(8, 8, 1) + dot(12, 8, 1)
 export const EllipsisVerticalIcon = icon('', dot(8, 4, 1) + dot(8, 8, 1) + dot(8, 12, 1));
 
 /* ── Arrows ── */
-export const ChevronDownIcon = icon('M4.5 6.5L8 10L11.5 6.5');
+export const ChevronDownIcon = icon('M4.5 6.5L8 9.5L11.5 6.5');
+/** Opens a submenu. */
+export const SubmenuIcon = icon('', 'M6 4L10 8L6 12V4Z');
 export const ChevronRightIcon = icon('M6.5 4.5L10 8L6.5 11.5');
 export const ChevronLeftIcon = icon('M9.5 4.5L6 8L9.5 11.5');
 export const ArrowLeftIcon = icon('M12.5 8H3.5M7 4.5L3.5 8L7 11.5');
@@ -120,9 +123,6 @@ export const InfoIcon = icon(`${CIRCLE}M8 7.5V11`, dot(8, 5.25, 0.65));
 export const HelpCircleIcon = icon(`${CIRCLE}M6.25 6.4A1.75 1.75 0 1 1 8.7 7.95C8.2 8.2 8 8.5 8 9.1`, dot(8, 11, 0.65));
 export const CheckCircle2Icon = icon(`${CIRCLE}M5.5 8.25L7.25 10L10.5 6`);
 export const XCircleIcon = icon(`${CIRCLE}M6 6L10 10M10 6L6 10`);
-export const Loader2Icon = icon('M14 8A6 6 0 1 1 8 2');
-export const LoaderCircleIcon = Loader2Icon;
-export const LoaderIcon = icon('M8 1.5V4M8 12V14.5M1.5 8H4M12 8H14.5M3.4 3.4L5.2 5.2M10.8 10.8L12.6 12.6M12.6 3.4L10.8 5.2M5.2 10.8L3.4 12.6');
 export const ActivityIcon = icon('M1.5 8H4.5L6.5 3L9.5 13L11.5 8H14.5');
 export const GaugeIcon = icon('M2.6 12A6.25 6.25 0 1 1 13.4 12M8 9.25L11 5.75', dot(8, 9.25, 0.9));
 
@@ -133,7 +133,7 @@ export const PauseIcon = icon('M5.5 3V13M10.5 3V13');
 export const CirclePauseIcon = icon(`${CIRCLE}M6.5 6V10M9.5 6V10`);
 export const CircleStopIcon = icon(`${CIRCLE}M6 6H10V10H6V6Z`);
 export const SquareIcon = icon('M3.5 3.5H12.5V12.5H3.5V3.5Z');
-export const MicIcon = icon('M6 4A2 2 0 0 1 10 4V7.5A2 2 0 0 1 6 7.5V4ZM3.5 7.5A4.5 4.5 0 0 0 12.5 7.5M8 12V14.5');
+export const MicIcon = icon('M8 1.5A2 2 0 0 0 6 3.5V8A2 2 0 0 0 10 8V3.5A2 2 0 0 0 8 1.5ZM3.5 7.5V8A4.5 4.5 0 0 0 12.5 8V7.5M8 12.5V14.5');
 export const ImageIcon = icon(`${FRAME}M2.5 11L6 7.5L11.75 13.25M9 10.5L10.5 9L13.5 12${ring(10.5, 5.5, 0.9)}`);
 
 /* ── Files ── */
@@ -195,8 +195,10 @@ export const BlocksIcon = icon('M1.5 4.5H4.5V3.5A2 2 0 0 1 8.5 3.5V4.5H11.5V7.5H
 export const LayersIcon = icon('M8 1.5L14.5 5L8 8.5L1.5 5L8 1.5ZM1.5 8L8 11.5L14.5 8M1.5 11L8 14.5L14.5 11');
 export const ShapesIcon = icon(`M8 1.5L11 6.5H5L8 1.5ZM2.5 9.5H6.5V13.5H2.5V9.5Z${ring(11.5, 11.5, 2)}`);
 export const NetworkIcon = icon('M5.5 1.5H10.5V5.5H5.5V1.5ZM1.5 10.5H6.5V14.5H1.5V10.5ZM9.5 10.5H14.5V14.5H9.5V10.5ZM8 5.5V8M4 10.5V8H12V10.5');
-export const GitBranchIcon = icon(`${ring(5, 4, 1.5)}${ring(5, 12, 1.5)}${ring(11, 4, 1.5)}M5 5.5V10.5M6.5 11.8H8.8A2 2 0 0 0 10.8 9.8V5.5`);
-export const SplitIcon = icon('M8.4 13.5V8.1L2.8 2.5M6.8 2.5H2.8V6.5M13.5 6.5V2.5H9.5M13.5 2.5L10 6');
+export const GitBranchIcon = icon(`${ring(5, 4, 1.5)}${ring(5, 12, 1.5)}${ring(11, 4, 1.5)}M5.23 10.44V5.44M6.55 11.8H8.83A2 2 0 0 0 10.83 9.79L10.8 5.5`);
+/** A chat that goes on from here in one of its own. */
+export const ForkIcon = icon('M8.39 13.5V8.1A0.25 0.25 0 0 0 8.32 7.93L2.78 2.5M6.78 2.5H2.78V6.5M13.5 6.5V2.5H9.5M13.5 2.5L10 6');
+export const ColumnsIcon = icon('M14.5 13.5H1.5V2.5H14.5V13.5ZM8 2.5V13.5');
 export const SigmaIcon = icon('M12 4.5V2.5H4L8.5 8L4 13.5H12V11.5');
 
 /* ── Layout and text ── */

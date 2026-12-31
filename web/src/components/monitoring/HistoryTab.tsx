@@ -2,12 +2,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchHistory, type Live, type Range } from '@/api/monitoring';
-import { cn } from '@/lib/utils';
 import { HistorySkeleton } from './MonitoringSkeleton';
 import { Segmented } from '../ui/segmented';
-import { Empty, Section } from '../users/parts';
+import { Empty, Panel, Section } from '../users/parts';
 import { ChartBoard, type DataFn } from './ChartBoard';
 import { serverColor, serverName, useFmt } from './shared';
+import { Loader } from '../ui/spinner';
+import { Dot } from '../ui/badge';
 
 const SPANS: Record<Range, number> = { '1h': 3600, '6h': 6 * 3600, '24h': 86400, '7d': 7 * 86400 };
 
@@ -64,7 +65,8 @@ export function HistoryTab({ live }: { live: Live | null }) {
         options={(Object.keys(SPANS) as Range[]).map((r) => ({ value: r, label: t(`monitoring.history.ranges.${r}`) }))}
       />
       {data?.available && (
-        <span className={cn('text-2xs text-muted-foreground tabular-nums', q.isFetching && 'animate-pulse')}>
+        <span className={'flex items-center gap-2 text-xs text-muted-foreground tabular-nums'}>
+          {q.isFetching && <Loader className="size-3 text-icon-muted" />}
           {t('monitoring.history.source', { url: data.url })}
           {data.source === 'detected' ? ` · ${t('monitoring.history.detected')}` : ''}
           {data.step ? ` · ${t('monitoring.history.step', { s: data.step })}` : ''}
@@ -73,13 +75,13 @@ export function HistoryTab({ live }: { live: Live | null }) {
     </div>
   );
 
-  if (q.isLoading) return <div className="flex flex-col gap-6">{header}<HistorySkeleton /></div>;
-  if (q.error) return <div className="flex flex-col gap-6">{header}<Empty>{String((q.error as Error).message)}</Empty></div>;
+  if (q.isLoading) return <div className="flex flex-col gap-8">{header}<HistorySkeleton /></div>;
+  if (q.error) return <div className="flex flex-col gap-8">{header}<Empty>{String((q.error as Error).message)}</Empty></div>;
   if (!data?.available) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-8">
         {header}
-        <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+        <div className="rounded-lg bg-card px-5 py-5 text-sm leading-[1.125rem] text-muted-foreground shadow-hairline-muted">
           <p className="font-medium text-foreground">{t('monitoring.history.none')}</p>
           <p className="mt-1">{data?.reason}</p>
           <p className="mt-2">{t('monitoring.history.noneHint')}</p>
@@ -93,10 +95,10 @@ export function HistoryTab({ live }: { live: Live | null }) {
   const unscraped = liveServers.filter((s) => s.status === 'ok' && s.model_name && !models.includes(s.model_name));
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       {header}
       {unscraped.length > 0 && (
-        <p className="rounded-lg border-[0.5px] border-warning/40 bg-warning/5 px-3 py-2 text-xs">
+        <p className="rounded-lg bg-warning-soft px-5 py-3 text-sm leading-[1.125rem]">
           {t('monitoring.history.unscraped', { models: unscraped.map(serverName).join(', ') })}
         </p>
       )}
@@ -110,16 +112,16 @@ export function HistoryTab({ live }: { live: Live | null }) {
         onReset={() => setZoom(null)}
       />
       <Section title={t('monitoring.history.targets')}>
-        <div className="text-xs">
+        <Panel>
           {(data.targets ?? []).map((tg) => (
-            <div key={`${tg.job}-${tg.instance}`} className="flex items-center gap-3 border-b border-border py-1">
-              <span className={cn('size-2 rounded-full', tg.health === 'up' ? 'bg-success' : 'bg-destructive')} title={tg.health} />
+            <div key={`${tg.job}-${tg.instance}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5">
+              <Dot tone={tg.health === 'up' ? 'success' : 'danger'} title={tg.health} />
               <span className="w-40 truncate font-medium">{tg.job}</span>
               <span className="truncate text-muted-foreground">{tg.url}</span>
               {tg.last_error && <span className="truncate text-destructive-foreground">{tg.last_error}</span>}
             </div>
           ))}
-        </div>
+        </Panel>
       </Section>
     </div>
   );

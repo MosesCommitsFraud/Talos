@@ -22,6 +22,7 @@ import { useUi } from '@/state/ui';
 import { runSessionShortcut, SessionMenuPopup, type SessionMenuActions } from '../SessionMenu';
 import { ContextMenu, ContextMenuTrigger, Menu, MenuTrigger } from '../ui/menu';
 import { Skeleton } from '../ui/misc';
+import { askConfirm } from '../ui/ask';
 import { toast } from '../ui/toast';
 import { END_BUTTON, nestForks, ROW, ROW_ACTIVE, RowInput, RowTitle, StatusMark, useHoverShortcuts } from './parts';
 
@@ -33,7 +34,6 @@ function SessionRow({
   projects,
   sections,
   hasForks,
-  nested,
   showPin,
 }: {
   session: Session;
@@ -41,8 +41,6 @@ function SessionRow({
   sections: string[];
   /** Forks are nested under this row, so it gets the caret that folds them. */
   hasForks?: boolean;
-  /** Under a project: the title starts where the project's name does. */
-  nested?: boolean;
   /** Pinned chats have a group of their own, except inside a project. */
   showPin?: boolean;
 }) {
@@ -132,7 +130,8 @@ function SessionRow({
     moveToProject,
     newProject: () => setMode('project'),
     archive: () => void archiveSession(session.id).then(refresh),
-    remove: () => {
+    remove: async () => {
+      if (!(await askConfirm(t('sidebar.deleteChatConfirm', { name: session.name || t('common.untitled') }), { danger: true, action: t('common.delete') }))) return;
       void deleteSession(session.id).then(() => {
         if (isActive) newChat();
         refresh();
@@ -166,7 +165,6 @@ function SessionRow({
     }
   };
 
-  const indent = nested ? 'ps-8' : 'ps-2';
 
   if (mode !== 'idle') {
     const placeholder = { rename: undefined, project: 'sidebar.projectPlaceholder', section: 'sidebar.sectionPlaceholder' }[mode];
@@ -175,7 +173,6 @@ function SessionRow({
         initial={mode === 'rename' ? session.name : ''}
         placeholder={placeholder && t(placeholder)}
         onDone={(value) => void commit(value)}
-        className={indent}
       />
     );
   }
@@ -200,10 +197,10 @@ function SessionRow({
             onDoubleClick={beginRename}
             className={cn(
               'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-              indent,
+              'ps-2',
               // Room for the dots, only while they or the mark are there.
-              mark ? 'pe-7' : 'pe-2 group-hover/row:pe-7 group-data-[state=open]/row:pe-7 group-has-[[data-state=open]]/row:pe-7 [@media(hover:none)]:pe-7',
-              hasForks && (mark ? 'pe-12' : 'pe-7 group-hover/row:pe-12 group-data-[state=open]/row:pe-12 group-has-[[data-state=open]]/row:pe-12 [@media(hover:none)]:pe-12'),
+              mark ? 'pe-7' : 'pe-2 group-hover/row:pe-7 group-has-[:focus-visible]/row:pe-7 group-data-[state=open]/row:pe-7 group-has-[[data-state=open]]/row:pe-7 [@media(hover:none)]:pe-7',
+              hasForks && (mark ? 'pe-12' : 'pe-7 group-hover/row:pe-12 group-has-[:focus-visible]/row:pe-12 group-data-[state=open]/row:pe-12 group-has-[[data-state=open]]/row:pe-12 [@media(hover:none)]:pe-12'),
             )}
           >
             {showPin && pinned && <PinIcon className="size-3 shrink-0 text-icon-muted" />}
@@ -278,7 +275,7 @@ function SessionRow({
   );
 }
 
-/** Chats with their forks nested underneath, joined by a thin rounded line.
+/** Chats with their forks set in underneath, along a thin line.
  *  `limit` caps the top-level rows; forks come along with their chat. */
 export function ChatRows({
   list,
@@ -297,27 +294,20 @@ export function ChatRows({
   const collapsedForks = usePrefs((s) => s.collapsedForks);
   const showForks = usePrefs((s) => s.showForks);
   const { roots, forks } = nestForks(list);
-  const row = { projects, sections, nested, showPin: nested };
-  const line = nested ? 'start-9' : 'start-3';
+  const row = { projects, sections, showPin: nested };
   return (
     <>
       {roots.slice(0, limit).map((root) => {
         const children = showForks ? forks.get(root.id) ?? [] : [];
         return (
-          <div key={root.id} className="flex flex-col gap-0.5">
+          <div key={root.id} className="flex flex-col gap-[3px]">
             <SessionRow session={root} hasForks={children.length > 0} {...row} />
-            {!collapsedForks.includes(root.id) && children.map((fork, index) => (
-              <div key={fork.id} className="relative ps-4">
-                {index < children.length - 1 && (
-                  <span aria-hidden className={cn('pointer-events-none absolute -top-0.5 bottom-0 border-s border-border-strong', line)} />
-                )}
-                <span
-                  aria-hidden
-                  className={cn('pointer-events-none absolute -top-0.5 h-4 w-2 rounded-es-md border-s border-b border-border-strong', line)}
-                />
-                <SessionRow session={fork} {...row} />
+            {children.length > 0 && !collapsedForks.includes(root.id) && (
+              <div className="relative flex flex-col gap-[3px] ps-6">
+                <span aria-hidden className="pointer-events-none absolute start-[15.5px] -top-[3px] bottom-1.5 w-px bg-border-strong" />
+                {children.map((fork) => <SessionRow key={fork.id} session={fork} {...row} />)}
               </div>
-            ))}
+            )}
           </div>
         );
       })}

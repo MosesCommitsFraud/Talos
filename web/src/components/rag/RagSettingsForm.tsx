@@ -24,6 +24,8 @@ import { Button } from '../ui/button';
 import { toastSaved } from '../ui/toast';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
 import { Input, OnOff, Textarea, Tooltip } from '../ui/misc';
+import { Loading } from '../ui/spinner';
+import { Badge, Count } from '../ui/badge';
 
 interface EndpointTest {
   kind: string;
@@ -284,7 +286,7 @@ export function RagSettingsForm({
 
   if (!draft) {
     return (
-      <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      <Loading />
     );
   }
 
@@ -330,9 +332,7 @@ export function RagSettingsForm({
     if (!isOverride(k)) return undefined;
     return (
       <span className="inline-flex items-center gap-1">
-        <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-link">
-          {t('rag.settings.overridden')}
-        </span>
+        <Badge>{t('rag.settings.overridden')}</Badge>
         <button
           type="button"
           onClick={() => resetToInherited(k)}
@@ -926,12 +926,7 @@ export function RagSettingsForm({
                   <span className="inline-flex items-center gap-1.5">
                     {t(`settings.rag.tabs.${k}`)}
                     {count > 0 && (
-                      <span
-                        className="rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-link"
-                        title={t('rag.settings.overridden')}
-                      >
-                        {count}
-                      </span>
+                      <Count title={t('rag.settings.overridden')}>{count}</Count>
                     )}
                   </span>
                 ),

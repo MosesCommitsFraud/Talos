@@ -20,6 +20,7 @@ import { Page, Row, Section } from './parts';
 import { Button } from '../ui/button';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Loading } from '../ui/spinner';
 
 type SortKey = 'size' | 'name' | 'recent';
 
@@ -115,7 +116,7 @@ export function SandboxesPanel() {
   const [sort, setSort] = useState<SortKey>('size');
   const [limit, more] = useLimit(50, query, sort);
 
-  if (isLoading) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (isLoading) return <Page><Loading className="min-h-60" /></Page>;
   if (error || !data) {
     return (
       <Page>
@@ -201,7 +202,7 @@ function UsageBar({ used, quota }: { used: number | null | undefined; quota: num
   return (
     <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-muted" title={`${pct} %`}>
       <span
-        className={cn('block h-full rounded-full', pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-amber-500' : 'bg-primary')}
+        className={cn('block h-full rounded-full', pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-primary')}
         style={{ width: `${pct}%` }}
       />
     </span>
@@ -426,7 +427,7 @@ function FileList({ account, workspace, onDelete, busy }: { account: string; wor
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('size');
   const [limit, more] = useLimit(100, query, sort);
-  if (isLoading || !data) return <p className="border-t px-2.5 py-1.5 text-2xs text-muted-foreground">{t('common.loading')}</p>;
+  if (isLoading || !data) return <Loading />;
   if (data.files.length === 0) return <p className="border-t px-2.5 py-1.5 text-2xs text-muted-foreground">{t('settings.sandboxes.noFiles')}</p>;
   const files = data.files
     .filter((f) => matches(query, f.path))

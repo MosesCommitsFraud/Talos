@@ -21,6 +21,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Textarea } from '../ui/misc';
 import { useActiveRagBase } from './RagBases';
+import { Loader, Loading } from '../ui/spinner';
 
 /** One chunk: rendered markdown by default, switches to a textarea editor that
  *  re-embeds the chunk in place on save. */
@@ -238,7 +239,7 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
         <div className="flex h-full min-h-0">
           {/* File list */}
           <div className={cn('flex w-full shrink-0 flex-col @2xl:w-72 @2xl:border-r @4xl:w-80', selected && '@max-2xl:hidden')}>
-            <div className="border-b px-3 py-2 text-2xs font-semibold tracking-[0.08em] text-foreground/50 uppercase">
+            <div className="border-b px-3 py-2 text-2xs font-medium text-muted-foreground">
               {t('rag.explorer.files', { n: q ? filtered.length : docList.length })}
             </div>
             <div className="border-b p-1.5">
@@ -283,13 +284,13 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
                 so a keyword finds the chunk even when no filename mentions it. */}
             {debounced.length >= 2 && (
               <div className="flex max-h-[45%] min-h-0 flex-col border-t">
-                <div className="flex items-center gap-2 px-3 py-2 text-2xs font-semibold tracking-[0.08em] text-foreground/50 uppercase">
+                <div className="flex items-center gap-2 px-3 py-2 text-2xs font-medium text-muted-foreground">
                   {t('rag.explorer.matches', { n: hits.length })}
-                  {search.isFetching && <RotateCcwIcon className="size-3 animate-spin" />}
+                  {search.isFetching && <Loader className="size-3" />}
                 </div>
                 <div className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
                   {search.isLoading ? (
-                    <p className="px-2 py-1 text-xs text-muted-foreground">{t('common.loading')}</p>
+                    <Loading />
                   ) : hits.length === 0 ? (
                     <p className="px-2 py-1 text-xs text-muted-foreground">{t('rag.explorer.noHits')}</p>
                   ) : (
@@ -358,12 +359,12 @@ export function RagExplorer({ open, onOpenChange }: { open: boolean; onOpenChang
                     onClick={() => void chunks.refetch()}
                     className="shrink-0 text-muted-foreground hover:text-foreground"
                   >
-                    <RotateCcwIcon className={cn('size-3.5', chunks.isFetching && 'animate-spin')} />
+                    {chunks.isFetching ? <Loader className="size-3.5" /> : <RotateCcwIcon className="size-3.5" />}
                   </button>
                 </div>
                 <div className="scroll-fade min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
                   {chunks.isLoading ? (
-                    <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+                    <Loading />
                   ) : (chunks.data?.chunks?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">{t('rag.explorer.noChunks')}</p>
                   ) : (

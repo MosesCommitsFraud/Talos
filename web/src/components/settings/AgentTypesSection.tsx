@@ -8,6 +8,7 @@ import { toastError } from '../ui/toast';
 import { askConfirm } from '../ui/ask';
 import { Button } from '../ui/button';
 import { Input, Textarea } from '../ui/misc';
+import { Loading } from '../ui/spinner';
 
 const NAME_OK = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
@@ -19,7 +20,7 @@ export function AgentTypesSection() {
   const [newName, setNewName] = useState('');
   const [draft, setDraft] = useState<AgentTypeFile | null>(null);
 
-  if (isLoading || !data) return <p className="py-2 text-xs text-muted-foreground">{t('common.loading')}</p>;
+  if (isLoading || !data) return <Loading />;
 
   const startNew = () => {
     const name = newName.trim().toLowerCase();

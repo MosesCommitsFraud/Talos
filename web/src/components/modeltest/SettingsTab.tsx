@@ -37,6 +37,7 @@ import { Button } from '../ui/button';
 import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toastText } from '../ui/toast';
+import { Loader } from '../ui/spinner';
 
 export const GRADE_KEYS: (keyof Grade)[] = [
   'solved',
@@ -124,7 +125,7 @@ export function SettingsTab() {
       {config && (
         <section className="space-y-4">
           <div>
-            <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.grader')}</h2>
+            <h2 className="text-sm leading-4 font-medium text-foreground">{t('modelTest.settings.grader')}</h2>
           </div>
           <FormGrid>
             <Field label={t('modelTest.settings.graderModel')}>
@@ -154,7 +155,7 @@ export function SettingsTab() {
             </span>
           </label>
           <div>
-            <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.limits')}</h2>
+            <h2 className="text-sm leading-4 font-medium text-foreground">{t('modelTest.settings.limits')}</h2>
             <p className="text-sm text-muted-foreground">{t('modelTest.settings.limitsHint')}</p>
           </div>
           <LimitFields schema={config.schema} values={draft} onChange={set} />
@@ -230,7 +231,7 @@ function ClaudeCard({ model }: { model: string }) {
   return (
     <section className="space-y-4 rounded-lg bg-card shadow-hairline-muted p-4">
       <div>
-        <h2 className="text-base font-semibold text-strong">{t('modelTest.settings.claude')}</h2>
+        <h2 className="text-sm leading-4 font-medium text-foreground">{t('modelTest.settings.claude')}</h2>
         <p className="text-sm text-muted-foreground">{t('modelTest.settings.claudeHint')}</p>
       </div>
       {status && !status.cli && <p className="text-sm text-destructive-foreground">{t('modelTest.settings.cliMissing')}</p>}
@@ -435,7 +436,7 @@ function CliRow({ status, onStarted, refresh }: { status: ClaudeStatus; onStarte
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={() => check.mutate()} disabled={check.isPending}>
-            <RefreshCwIcon className={cn('size-4', check.isPending && 'animate-spin')} /> {t('modelTest.settings.checkUpdates')}
+            {check.isPending ? <Loader /> : <RefreshCwIcon />} {t('modelTest.settings.checkUpdates')}
           </Button>
           {cli.source === 'installed' && (
             <Button variant="ghost" size="sm" onClick={() => bundled.mutate()} disabled={bundled.isPending}>

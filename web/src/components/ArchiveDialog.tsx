@@ -7,6 +7,7 @@ import { useChat } from '@/state/chat';
 import { formatRelativeTime } from '@/lib/utils';
 import { Dialog, DialogContent } from './ui/dialog';
 import { Tooltip } from './ui/misc';
+import { Loading } from './ui/spinner';
 
 /** Lists the user's archived chats with restore / open / delete actions.
  *  Archived sessions are excluded from the active list endpoint, so this
@@ -45,7 +46,7 @@ export function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () =>
       <DialogContent title={t('archiveDialog.title')} className="w-[min(640px,94vw)]">
         <div className="min-h-0 space-y-1 p-3">
           {isLoading && (
-            <p className="px-2 py-10 text-center text-sm text-muted-foreground">{t('archiveDialog.loading')}</p>
+            <Loading />
           )}
           {!isLoading && sessions.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-2 py-12 text-center text-sm text-muted-foreground">

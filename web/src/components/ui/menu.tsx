@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu';
-import { CheckIcon, ChevronRightIcon } from '@/lib/icons';
+import { CheckIcon, SubmenuIcon } from '@/lib/icons';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +17,7 @@ function Rows({ className, children }: { className?: string; children?: React.Re
 type RowsProps = { listClassName?: string };
 
 export const itemClass =
-  "flex min-h-7 cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-1 text-sm leading-4 text-foreground outline-none pointer-coarse:min-h-10 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover [&>svg]:pointer-events-none [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-icon-muted data-[highlighted]:[&>svg:not([class*='text-'])]:text-icon data-[variant=destructive]:text-destructive data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current";
+  "flex min-h-7 cursor-default select-none items-center gap-2 rounded-sm ps-3 pe-1.5 py-1 text-sm leading-4 text-foreground outline-none pointer-coarse:min-h-10 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover [&>svg]:pointer-events-none [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-icon-muted data-[highlighted]:[&>svg:not([class*='text-'])]:text-icon data-[variant=destructive]:text-destructive data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current";
 
 /** Marks a menu row that is switched on. The row itself is the control; the
  *  tick keeps its place when off, so rows do not shift. */
@@ -25,8 +25,8 @@ export function MenuCheck({ on }: { on: boolean }) {
   return <CheckIcon className={cn('ms-auto size-4 text-icon', !on && 'invisible')} />;
 }
 
-export const labelClass = 'flex min-h-7 items-center px-2.5 text-2xs font-medium text-faint';
-export const separatorClass = 'my-0.5 h-px bg-border-muted';
+export const labelClass = 'flex min-h-7 items-center ps-3 pe-1.5 text-2xs font-medium text-faint';
+export const separatorClass = '-mx-0.5 my-1 h-px bg-border-muted';
 
 type ItemVariant = 'default' | 'destructive';
 
@@ -63,7 +63,7 @@ export function MenuSeparator({ className, ...props }: DropdownMenu.DropdownMenu
 export function MenuShortcut({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
   return (
     <kbd
-      className={cn('ms-auto ps-4 font-sans text-2xs font-medium text-faint', className)}
+      className={cn('ms-auto me-1.5 ps-4 font-sans text-2xs font-medium text-faint', className)}
       {...props}
     />
   );
@@ -75,7 +75,7 @@ export function MenuSubTrigger({ className, children, ...props }: DropdownMenu.D
   return (
     <DropdownMenu.SubTrigger className={cn(itemClass, 'data-[state=open]:bg-hover', className)} {...props}>
       {children}
-      <ChevronRightIcon className="-me-1 ms-auto" />
+      <SubmenuIcon className="ms-auto" />
     </DropdownMenu.SubTrigger>
   );
 }
@@ -115,7 +115,7 @@ export const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
 export function ContextMenuPopup({ className, children, ...props }: ContextMenuPrimitive.ContextMenuContentProps) {
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Content className={cn(popupClass, className)} {...props}>
+      <ContextMenuPrimitive.Content collisionPadding={8} className={cn(popupClass, className)} {...props}>
         <Rows>{children}</Rows>
       </ContextMenuPrimitive.Content>
     </ContextMenuPrimitive.Portal>
@@ -148,7 +148,7 @@ export function ContextMenuSubTrigger({
   return (
     <ContextMenuPrimitive.SubTrigger className={cn(itemClass, 'data-[state=open]:bg-hover', className)} {...props}>
       {children}
-      <ChevronRightIcon className="-me-1 ms-auto" />
+      <SubmenuIcon className="ms-auto" />
     </ContextMenuPrimitive.SubTrigger>
   );
 }

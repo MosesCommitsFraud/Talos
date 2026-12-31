@@ -13,23 +13,23 @@ export const DATA_ICONS: Record<string, typeof DatabaseIcon> = {
   web: GlobeIcon,
 };
 
-/** One source's round mark: a site's icon, a figure, or a glyph on a disc. */
+/** One source's mark. The tile is the same for all of them, and so is what
+ *  stands on it: a site's icon, a figure or a glyph, 12 px each. */
 export function SourceMark({ entry, className }: { entry: Entry; className?: string }) {
-  const disc = cn('size-4 shrink-0 rounded-full', className);
   const host = entry.type === 'web' ? siteHost(entry.c) : entry.type === 'data' ? dataHost(entry.s) : null;
-  if (host) return <SiteAvatar site={host} className={cn(disc, 'text-[9px]')} />;
-  if (entry.type === 'file' && entry.g.kind === 'image' && entry.g.passages[0].image_url) {
-    return <img src={entry.g.passages[0].image_url} alt="" loading="lazy" className={cn(disc, 'object-cover')} />;
-  }
+  const figure = entry.type === 'file' && entry.g.kind === 'image' ? entry.g.passages[0].image_url : undefined;
   const Icon = entry.type === 'data' ? (DATA_ICONS[entry.s.kind] ?? SparklesIcon) : null;
   return (
-    <span aria-hidden className={cn('flex items-center justify-center bg-background text-icon', disc)}>
-      {Icon ? <Icon className="size-3" /> : <FileTypeIcon path={entry.type === 'file' ? entry.g.label : ''} className="size-3" />}
+    <span aria-hidden className={cn('flex size-4 shrink-0 items-center justify-center rounded-sm bg-background text-icon', className)}>
+      {host ? <SiteAvatar site={host} className="size-3 rounded-[2px] text-[8px]" />
+        : figure ? <img src={figure} alt="" loading="lazy" className="size-3 rounded-[2px] object-cover" />
+        : Icon ? <Icon className="size-3" />
+        : <FileTypeIcon path={entry.type === 'file' ? entry.g.label : ''} className="size-3" />}
     </span>
   );
 }
 
-/** "5 Quellen" under an answer: up to three marks, the first on top, and how
+/** "5 Quellen" under an answer: up to three marks side by side, and how
  *  many there are. */
 export function SourcesChip({ entries, open, onClick }: { entries: Entry[]; open: boolean; onClick: () => void }) {
   const { t } = useTranslation();
@@ -38,14 +38,10 @@ export function SourcesChip({ entries, open, onClick }: { entries: Entry[]; open
       type="button"
       aria-expanded={open}
       onClick={onClick}
-      className={cn('sources-chip group/chip flex h-5 shrink-0 cursor-default items-center gap-1.5 rounded-full ps-0.5 pe-2 text-xs', open && 'is-open')}
+      className={cn('sources-chip group/chip flex h-5 shrink-0 cursor-default items-center gap-1.5 rounded-md ps-0.5 pe-1.5 text-xs', open && 'is-open')}
     >
-      <span className="flex">
-        {entries.slice(0, 3).map((entry, i) => (
-          <span key={entry.key} className={cn('sources-chip-mark relative flex rounded-full', i > 0 && '-ms-[3px]')} style={{ zIndex: 3 - i }}>
-            <SourceMark entry={entry} />
-          </span>
-        ))}
+      <span className="flex gap-0.5">
+        {entries.slice(0, 3).map((entry) => <SourceMark key={entry.key} entry={entry} />)}
       </span>
       <span className="tabular-nums">{t('messages.sourcesCount', { count: entries.length })}</span>
     </button>

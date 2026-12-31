@@ -31,6 +31,8 @@ import { Button } from '../ui/button';
 import { Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toastSaved, toastText } from '../ui/toast';
+import { Loader, Loading } from '../ui/spinner';
+import { Badge, Dot, type DotTone } from '../ui/badge';
 
 /** `#/models`: the model servers. Each one is checked live when the page
  *  opens, and only what a reachable server serves right now is listed — with
@@ -131,7 +133,7 @@ function ModelsPage() {
             <SlidersHorizontalIcon /> {t('settings.models.page.defaultsLink')}
           </Button>
           <Button size="sm" variant="outline" disabled={checkingAny || list.length === 0} onClick={() => list.filter((e) => e.is_enabled).forEach((e) => recheck(e.id))}>
-            <RefreshCwIcon className={cn(checkingAny && 'animate-spin')} /> {t('settings.models.page.checkAll')}
+            {checkingAny ? <Loader /> : <RefreshCwIcon />} {t('settings.models.page.checkAll')}
           </Button>
           <Button size="sm" onClick={() => setAdding(true)} disabled={adding}>
             <PlusIcon /> {t('settings.models.page.add')}
@@ -147,9 +149,9 @@ function ModelsPage() {
             onAdded={refreshList}
           />
         )}
-        {isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+        {isLoading && <Loading />}
         {!isLoading && list.length === 0 && !adding && (
-          <div className="rounded-lg border border-dashed px-6 py-10 text-center">
+          <div className="rounded-lg bg-card px-6 py-12 text-center shadow-hairline-muted">
             <p className="text-sm text-muted-foreground">{t('settings.models.noEndpoints')}</p>
             <Button size="sm" className="mt-3" onClick={() => setAdding(true)}>
               <PlusIcon /> {t('settings.models.page.add')}
@@ -195,23 +197,10 @@ function ModelsPage() {
 
 type Status = 'online' | 'empty' | 'offline' | 'off' | 'checking';
 
-function StatusDot({ status }: { status: Status }) {
-  return (
-    <span
-      className={cn(
-        'mt-1.5 size-2 shrink-0 rounded-full',
-        status === 'online' && 'bg-success',
-        status === 'empty' && 'bg-warning',
-        status === 'offline' && 'bg-destructive',
-        status === 'off' && 'bg-muted-foreground/40',
-        status === 'checking' && 'animate-pulse bg-muted-foreground/60',
-      )}
-    />
-  );
-}
+const STATUS_TONE: Record<Status, DotTone> = { online: 'success', empty: 'warning', offline: 'danger', off: 'off', checking: 'neutral' };
 
-function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground">{children}</span>;
+function StatusDot({ status }: { status: Status }) {
+  return <Dot tone={STATUS_TONE[status]} className="mt-[7px]" />;
 }
 
 function EndpointCard({
@@ -263,9 +252,9 @@ function EndpointCard({
         <div className="min-w-0 basis-44 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-medium text-strong">{e.name}</span>
-            {server && <Chip>{server}</Chip>}
-            {e.model_type === 'image' && <Chip>{t('settings.models.image')}</Chip>}
-            {e.model_type === 'speech' && <Chip>{t('settings.models.speech')}</Chip>}
+            {server && <Badge>{server}</Badge>}
+            {e.model_type === 'image' && <Badge>{t('settings.models.image')}</Badge>}
+            {e.model_type === 'speech' && <Badge>{t('settings.models.speech')}</Badge>}
           </div>
           <div className="truncate font-mono text-xs text-muted-foreground">{e.base_url}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
@@ -276,7 +265,7 @@ function EndpointCard({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button size="sm" variant="ghost" disabled={!e.is_enabled || checking} onClick={onCheck}>
-            <RefreshCwIcon className={cn(checking && 'animate-spin')} />
+            {checking ? <Loader /> : <RefreshCwIcon />}
             <span className="@max-lg:hidden">{t('settings.models.page.check')}</span>
           </Button>
           <OnOff
@@ -307,9 +296,9 @@ function EndpointCard({
                   <div className="truncate font-mono text-sm" title={m.id}>{m.id}</div>
                   {(m.context_length || vision || efforts.length > 0) && (
                     <div className="mt-0.5 flex flex-wrap gap-1">
-                      {m.context_length ? <Chip>{t('settings.models.found.context', { ctx: ctxLabel(m.context_length) })}</Chip> : null}
-                      {vision && <Chip>{t('settings.models.found.vision')}</Chip>}
-                      {efforts.length > 0 && <Chip>{efforts.map((l) => effortName(t, l)).join(' / ')}</Chip>}
+                      {m.context_length ? <Badge>{t('settings.models.found.context', { ctx: ctxLabel(m.context_length) })}</Badge> : null}
+                      {vision && <Badge>{t('settings.models.found.vision')}</Badge>}
+                      {efforts.length > 0 && <Badge>{efforts.map((l) => effortName(t, l)).join(' / ')}</Badge>}
                     </div>
                   )}
                 </div>
@@ -392,7 +381,7 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
         {/* Finding is the quick way; the address is for everything else. */}
         <div className="flex flex-wrap items-center gap-3">
           <Button size="sm" variant="outline" disabled={searching} onClick={() => void discover()}>
-            <SearchIcon className={cn(searching && 'animate-pulse')} />
+            {searching ? <Loader /> : <SearchIcon />}
             {searching ? t('settings.models.searching') : t('settings.models.discover')}
           </Button>
           <span className="text-xs text-muted-foreground">{t('settings.models.page.discoverHint')}</span>
@@ -410,9 +399,9 @@ function AddEndpointCard({ known, onClose, onAdded }: { known: string[]; onClose
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate font-mono text-sm">{base}</span>
                       {item.server && item.server !== 'unknown' && (
-                        <Chip>{SERVER_LABEL[item.server] ?? item.server}{item.version ? ` ${item.version.split('+')[0]}` : ''}</Chip>
+                        <Badge>{SERVER_LABEL[item.server] ?? item.server}{item.version ? ` ${item.version.split('+')[0]}` : ''}</Badge>
                       )}
-                      {item.own_host && <Chip>{t('settings.models.found.ownHost')}</Chip>}
+                      {item.own_host && <Badge>{t('settings.models.found.ownHost')}</Badge>}
                     </div>
                     {infos.map((m) => (
                       <div key={m.id} className="truncate text-xs text-muted-foreground">

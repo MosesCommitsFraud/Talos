@@ -427,6 +427,11 @@
   to { opacity: 1; transform: none; }
 }
 .tooltip-in[data-state$="open"] { animation: popup-in 120ms ease-out; }
+.tooltip-in[data-state="closed"] { animation: popup-out 80ms ease-in forwards; }
+@keyframes popup-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.96); }
+}
 .dialog-in[data-state="open"] { animation: dialog-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .dialog-in[data-state="closed"] { animation: dialog-out 150ms ease-in forwards; }
 @keyframes dialog-in {
@@ -467,6 +472,47 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .shimmer-text, .shimmer-text-muted { animation: none; }
+}
+
+/* ── Spinner ──
+   A raster of 5 by 5 dots, cut out of a layer that turns behind it. Only that
+   layer's rotation is animated, which the compositor does on its own. */
+.spinner {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='%23000' stroke-width='2' stroke-dasharray='2 1' d='M1 2H15M1 5H15M1 8H15M1 11H15M1 14H15'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask: var(--dots);
+  mask: var(--dots);
+}
+.spinner::before {
+  content: '';
+  position: absolute;
+  inset: -21%;
+  background: conic-gradient(
+    color-mix(in srgb, currentColor 100%, transparent) 0 3%,
+    color-mix(in srgb, currentColor 20%, transparent) 4.5%,
+    color-mix(in srgb, currentColor 20%, transparent) 52%,
+    color-mix(in srgb, currentColor 20.2%, transparent) 56%,
+    color-mix(in srgb, currentColor 20.7%, transparent) 60%,
+    color-mix(in srgb, currentColor 21.8%, transparent) 64%,
+    color-mix(in srgb, currentColor 23.6%, transparent) 68%,
+    color-mix(in srgb, currentColor 26.3%, transparent) 72%,
+    color-mix(in srgb, currentColor 30.5%, transparent) 76%,
+    color-mix(in srgb, currentColor 36.9%, transparent) 80%,
+    color-mix(in srgb, currentColor 46.4%, transparent) 84%,
+    color-mix(in srgb, currentColor 55.7%, transparent) 88%,
+    color-mix(in srgb, currentColor 61.1%, transparent) 92%,
+    color-mix(in srgb, currentColor 63.4%, transparent) 96%,
+    currentColor 97% 100%
+  );
+  animation: spinner-turn 1.8s linear infinite;
+}
+.loader { animation: spinner-turn 900ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .loader { animation-duration: 3s; } }
+@keyframes spinner-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner::before { animation: none; }
 }
 
 /* ── Toast ── */
@@ -853,7 +899,6 @@
    marks can be cut in the same colour. */
 .sources-chip { --ground: color-mix(in srgb, var(--foreground) 5%, var(--background)); background: var(--ground); color: var(--muted-foreground); letter-spacing: 0.05px; }
 .sources-chip:hover, .sources-chip.is-open { --ground: color-mix(in srgb, var(--foreground) 9%, var(--background)); color: var(--foreground); }
-.sources-chip-mark { box-shadow: 0 0 0 1.5px var(--ground); }
 .chat-markdown .katex-error { color: var(--destructive-foreground, inherit); }
 .chat-markdown .table-block { width: fit-content; max-width: 100%; margin: 1rem 0; }
 .chat-markdown .table-tray :is(th, td) { max-width: 26rem; vertical-align: top; overflow-wrap: break-word; }

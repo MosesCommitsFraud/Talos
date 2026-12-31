@@ -13,8 +13,10 @@ import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
 import { ShareBar, TRACK, VIZ, VIZ_ORDER } from './charts';
-import { Badge, CardEmpty, KpiChart, UserAvatar, useNum } from './parts';
+import { CardEmpty, KpiChart, UserAvatar, useNum } from './parts';
 import { UserDetail } from './UserDetail';
+import { Loading } from '../ui/spinner';
+import { Badge } from '../ui/badge';
 
 /** Windows the whole area is scoped to. `0` = all time, matching the home
  *  screen's range selector (components/Welcome.tsx). */
@@ -54,7 +56,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className={cn('truncate', idle ? 'text-muted-foreground' : 'text-foreground')}>{name}</span>
-            {row.is_admin && <Badge tone="primary">{t('settings.users.admin')}</Badge>}
+            {row.is_admin && <Badge>{t('settings.users.admin')}</Badge>}
             {row.orphaned && <Badge>{t('users.orphaned')}</Badge>}
           </span>
           <span className="block text-2xs text-muted-foreground">
@@ -72,7 +74,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
             <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(1.5, share * 100)}%`, background: VIZ.tokens }} />
           )}
         </span>
-        <span className={cn('w-12 shrink-0 text-right tabular-nums', idle ? 'text-muted-foreground/60' : 'text-foreground')}>
+        <span className={cn('w-16 shrink-0 text-right whitespace-nowrap tabular-nums', idle ? 'text-muted-foreground/60' : 'text-foreground')}>
           {idle ? '—' : compact(row.total_tokens)}
         </span>
       </span>
@@ -276,7 +278,7 @@ export function UsersWorkspace() {
           </Button>
         </Section>
       ) : (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        <Loading />
       )}
     </AdminPage>
   );

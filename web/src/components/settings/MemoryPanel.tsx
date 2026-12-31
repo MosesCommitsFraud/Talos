@@ -19,6 +19,7 @@ import { Button } from '../ui/button';
 import { toast, toastSaved } from '../ui/toast';
 import { Input, OnOff, Textarea } from '../ui/misc';
 import { Page, Row, Section } from './parts';
+import { Loading } from '../ui/spinner';
 
 const ENABLED_PREF = 'memories_enabled';
 const QUERY_KEY = ['userMemories'];
@@ -96,7 +97,7 @@ export function MemoryRow({ entry, onEdit, onDelete }: { entry: UserMemoryEntry;
   return (
     <div className="group flex items-start gap-2 border-t-[0.5px] border-border py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold tracking-[-0.01em] break-words">{entry.title}</div>
+        <div className="text-sm font-medium tracking-[-0.01em] break-words">{entry.title}</div>
         <p className="mt-0.5 text-sm leading-relaxed break-words text-muted-foreground">{entry.text}</p>
         {entry.updated_at && (
           <p className="mt-1 text-2xs text-muted-foreground/80">{formatRelativeTime(entry.updated_at)}</p>
@@ -200,7 +201,7 @@ export function MemoryPanel() {
           ) : undefined
         }
       >
-        {isLoading && <p className="py-6 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
+        {isLoading && <Loading />}
         {isError && <p role="alert" className="py-6 text-center text-sm text-destructive">{t('settings.memory.loadFailed')}</p>}
         {error && <p role="alert" className="py-2 text-xs text-destructive">{error}</p>}
         {data && entries.length === 0 && editing !== 'new' && (

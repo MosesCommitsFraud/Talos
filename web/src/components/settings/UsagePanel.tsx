@@ -7,6 +7,7 @@ import { Segmented } from '../ui/segmented';
 import { Page, Section } from './parts';
 import { VIZ } from '../users/charts';
 import { KpiChart, RankedRows, UsageDetailList, useNum } from '../users/parts';
+import { Loading } from '../ui/spinner';
 
 /** Settings → Usage: the signed-in user's own token/turn/tool consumption.
  *  The same numbers, and the same layout, as the admin Users page shows for
@@ -65,7 +66,7 @@ export function UsagePanel() {
       </Page>
     );
   }
-  if (!data) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (!data) return <Page><Loading className="min-h-60" /></Page>;
 
   const { tiles, limit } = data;
   // The daily series always ends on today (local), whatever the window.

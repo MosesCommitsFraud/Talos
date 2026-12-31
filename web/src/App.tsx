@@ -13,6 +13,7 @@ import { ComposerDock } from './components/AskUser';
 import { PageBoundary } from './components/PageBoundary';
 import { AuthGate } from './components/auth/AuthGate';
 import { TooltipProvider } from './components/ui/misc';
+import { TitleTips } from './components/ui/title-tips';
 import { QuestionHost } from './components/ui/ask';
 import { Toaster } from './components/ui/toast';
 import { applyDensity, applyLang, applyTheme, usePrefs } from './state/prefs';
@@ -223,6 +224,7 @@ export default function App() {
           <QuestionHost />
           <Toaster />
         </AuthGate>
+        <TitleTips />
       </TooltipProvider>
     </QueryClientProvider>
   );

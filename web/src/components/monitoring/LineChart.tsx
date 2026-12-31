@@ -55,11 +55,9 @@ export function LineChart({
     return () => ro.disconnect();
   }, []);
 
-  const padL = 52;
-  const padR = 8;
+  const padR = 4;
   const padT = 8;
   const padB = 18;
-  const w = width - padL - padR;
   const h = height - padT - padB;
   const span = Math.max(1, end - start);
 
@@ -74,6 +72,10 @@ export function LineChart({
     const steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
     return (steps.find((s) => s * mag >= top) ?? 10) * mag;
   }, [series, yMax, start, end]);
+
+  // The labels stand in a column just wide enough for the longest of them.
+  const padL = Math.min(84, Math.max(28, ...[0, max / 2, max].map((v) => format(v).length * 5.6 + 10)));
+  const w = width - padL - padR;
 
   const x = (t: number) => padL + ((t - start) / span) * w;
   const y = (v: number) => padT + h - (Math.min(v, max) / max) * h;
@@ -164,7 +166,7 @@ export function LineChart({
             />
             {i % 2 === 0 && (
               <text
-                x={padL - 6}
+                x={padL - 8}
                 y={y(g)}
                 textAnchor="end"
                 dominantBaseline="middle"
@@ -196,7 +198,7 @@ export function LineChart({
                 d={p.d}
                 fill="none"
                 stroke={p.color}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 strokeDasharray={p.dashed ? '4 3' : undefined}
                 strokeLinejoin="round"
                 strokeLinecap="round"
@@ -231,7 +233,7 @@ export function LineChart({
         )}
       </svg>
       {!hasData && empty && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center pl-12 text-xs text-muted-foreground">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
           {empty}
         </div>
       )}

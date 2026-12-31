@@ -12,7 +12,6 @@ import {
   MenuItem,
   MenuPopup,
   MenuSeparator,
-  MenuShortcut,
   MenuSub,
   MenuSubPopup,
   MenuSubTrigger,
@@ -39,7 +38,7 @@ const PARTS = {
   },
 };
 
-export const POPUP_CLASS = 'w-56';
+export const POPUP_CLASS = 'w-max min-w-48 max-w-72';
 export const SUB_POPUP_CLASS = 'max-h-72 w-max min-w-40 max-w-60';
 
 /** Pressing an item's key while its menu is open runs that item. Radix closes
@@ -115,7 +114,7 @@ function LabelSubmenu({
   const row = (key: string | undefined, text: string, onSelect: () => void, checked = false) => (
     <Item key={text} data-menu-key={key} onSelect={onSelect}>
       <span className="min-w-0 flex-1 truncate">{text}</span>
-      {checked ? <CheckIcon /> : key && <MenuShortcut>{key}</MenuShortcut>}
+      {checked && <CheckIcon />}
     </Item>
   );
   const offset = current ? 1 : 0;
@@ -163,9 +162,8 @@ export function SessionMenuPopup({
     onSelect: () => void,
     extra?: { variant?: 'destructive'; disabled?: boolean },
   ) => (
-    <Item data-menu-key={key} onSelect={onSelect} {...extra}>
+    <Item data-menu-key={key} aria-keyshortcuts={key.toUpperCase()} onSelect={onSelect} {...extra}>
       <span className="min-w-0 flex-1 truncate">{text}</span>
-      <MenuShortcut>{key.toUpperCase()}</MenuShortcut>
     </Item>
   );
   return (

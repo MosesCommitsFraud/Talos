@@ -97,7 +97,7 @@ export function CompareTab() {
 
       {questions.length > 0 && (
         <section>
-          <h3 className="mb-2 text-sm font-semibold text-strong">{t('modelTest.compare.perQuestion')}</h3>
+          <h3 className="mb-2 text-sm font-medium text-strong">{t('modelTest.compare.perQuestion')}</h3>
           <div className="table-tray scroll-x">
             <table className="w-full">
               <thead>

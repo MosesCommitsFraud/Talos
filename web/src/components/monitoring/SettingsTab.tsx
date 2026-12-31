@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchAppSettings, saveAppSettings } from '@/api/client';
 import { refreshServers, type Live } from '@/api/monitoring';
-import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Field, FormGrid, Input } from '../ui/misc';
 import { toastText } from '../ui/toast';
-import { Section } from '../users/parts';
+import { Panel, Section } from '../users/parts';
 import { Roles } from './LiveTab';
 import { serverName } from './shared';
+import { Loader } from '../ui/spinner';
+import { Dot } from '../ui/badge';
 
 const KEYS = ['monitoring_prometheus_url', 'monitoring_docker_url', 'monitoring_extra_targets'] as const;
 type Key = (typeof KEYS)[number];
@@ -64,6 +65,7 @@ export function SettingsTab({ live, onRefreshed }: { live: Live | null; onRefres
   return (
     <div className="flex flex-col gap-8">
       <Section title={t('monitoring.settings.sources')}>
+        <div className="rounded-lg bg-card p-5 shadow-hairline-muted">
         <FormGrid>
           <Field
             label={t('monitoring.settings.prometheus')}
@@ -85,40 +87,36 @@ export function SettingsTab({ live, onRefreshed }: { live: Live | null; onRefres
             <Input value={draft.monitoring_extra_targets} onChange={set('monitoring_extra_targets')} placeholder="http://gpu1:8005, http://gpu2:8000" />
           </Field>
         </FormGrid>
-        <Button size="sm" className="mt-4" onClick={() => save.mutate()} disabled={save.isPending || !settings.data}>
+        <Button size="sm" className="mt-5" onClick={() => save.mutate()} disabled={save.isPending || !settings.data}>
           {t('common.save')}
         </Button>
+        </div>
       </Section>
 
       <Section
         title={t('monitoring.settings.found')}
         action={
           <Button size="sm" variant="outline" onClick={() => rescan.mutate()} disabled={rescan.isPending}>
-            <RefreshCwIcon className={cn(rescan.isPending && 'animate-spin')} />
+            {rescan.isPending ? <Loader /> : <RefreshCwIcon />}
             {t('monitoring.settings.rescan')}
           </Button>
         }
       >
-        <p className="mb-2 text-xs text-muted-foreground">{t('monitoring.settings.foundHint')}</p>
-        <div className="text-xs">
+        <p className="-mt-2 mb-4 text-sm leading-[1.125rem] text-muted-foreground">{t('monitoring.settings.foundHint')}</p>
+        <Panel>
           {(live?.servers ?? []).map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-1.5">
-              <span
-                className={cn(
-                  'size-2 rounded-full',
-                  s.status === 'ok' ? 'bg-success' : s.status === 'down' ? 'bg-destructive' : 'bg-muted-foreground/40',
-                )}
-              />
+            <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5">
+              <Dot tone={s.status === 'ok' ? 'success' : s.status === 'down' ? 'danger' : 'neutral'} />
               <span className="w-56 truncate font-medium">{s.root}</span>
               <span className="w-40 truncate">{s.status === 'ok' ? serverName(s) : t(`monitoring.status.${s.status}`)}</span>
               <Roles server={s} />
-              <span className="ml-auto text-muted-foreground">
+              <span className="ms-auto text-xs text-muted-foreground">
                 {s.sources.map((src) => t(`monitoring.settings.sourceKinds.${src}`, { defaultValue: src })).join(', ')}
                 {s.error ? ` · ${s.error}` : ''}
               </span>
             </div>
           ))}
-        </div>
+        </Panel>
       </Section>
     </div>
   );

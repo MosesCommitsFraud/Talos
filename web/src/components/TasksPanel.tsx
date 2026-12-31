@@ -4,7 +4,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
-  LoaderIcon,
 } from '@/lib/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { stopBgTask } from '@/api/client';
@@ -19,6 +18,7 @@ import { Collapse } from './ui/collapse';
 import { PaneEmpty } from './PaneEmpty';
 import { ToolLabel } from './ToolLabel';
 import { Tooltip } from './ui/misc';
+import { Spinner } from './ui/spinner';
 
 /* Two sections, Running and Finished, of rows like those of the Sources tab:
  * the state as a small disc, the name, and under it in grey what the task is
@@ -144,7 +144,7 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
               className="flex size-6 shrink-0 items-center justify-center rounded-sm text-icon hover:bg-hover disabled:opacity-50"
             >
               {stopping ? (
-                <LoaderIcon className="size-3.5 animate-spin" />
+                <Spinner className="size-3.5" />
               ) : (
                 <svg viewBox="0 0 12 12" aria-hidden="true" className="size-2.5">
                   <rect width="12" height="12" rx="3" fill="currentColor" />

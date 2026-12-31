@@ -1,14 +1,17 @@
-import { CheckIcon, TriangleAlertIcon } from '@/lib/icons';
+import { CheckIcon, Redo2Icon, TriangleAlertIcon } from '@/lib/icons';
 import { create } from 'zustand';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { Button } from './button';
 
 /** How long a toast stays before it fades out. Short: these confirm a switch
  *  the reader just flipped, and the state they describe is already visible
  *  behind them. A failure stays longer: it has to be read, not just noticed. */
 const TOAST_MS = 3000;
 const TOAST_ERROR_MS = 7000;
+/** With something to press, it waits for the hand to get there. */
+const TOAST_ACTION_MS = 5000;
 
 export type ToastTone = 'success' | 'error';
 
@@ -22,6 +25,8 @@ export interface Toast {
   params?: Record<string, unknown>;
   raw?: boolean;
   tone: ToastTone;
+  /** One thing to do about it: bringing back what just went. */
+  action?: { labelKey: string; run: () => void };
 }
 
 interface ToastState {
@@ -49,6 +54,10 @@ export const useToasts = create<ToastState>((set) => ({
 export const toast = (messageKey: string, params?: Record<string, unknown>) =>
   useToasts.getState().push({ messageKey, params, tone: 'success' });
 
+/** Confirm something that can still be brought back. */
+export const toastAction = (messageKey: string, action: NonNullable<Toast['action']>) =>
+  useToasts.getState().push({ messageKey, tone: 'success', action });
+
 /** Say that something did not work, by i18n key. */
 export const toastError = (messageKey: string, params?: Record<string, unknown>) =>
   useToasts.getState().push({ messageKey, params, tone: 'error' });
@@ -66,9 +75,18 @@ function ToastRow({ item }: { item: Toast }) {
   const { t } = useTranslation();
   const dismiss = useToasts((s) => s.dismiss);
   useEffect(() => {
-    const id = setTimeout(() => dismiss(item.id), item.tone === 'error' ? TOAST_ERROR_MS : TOAST_MS);
+    const id = setTimeout(() => dismiss(item.id), item.tone === 'error' ? TOAST_ERROR_MS : item.action ? TOAST_ACTION_MS : TOAST_MS);
     return () => clearTimeout(id);
-  }, [item.id, item.tone, dismiss]);
+  }, [item.id, item.tone, item.action, dismiss]);
+  if (item.action) {
+    const { labelKey, run } = item.action;
+    return (
+      <div className="pointer-events-auto flex max-w-[min(20rem,calc(100vw-2rem))] items-center gap-2 rounded-lg bg-layer-1 py-2 ps-3.5 pe-2 text-sm font-medium text-foreground shadow-floating animate-toast-in">
+        <span className="min-w-0 break-words">{t(item.messageKey, item.params)}</span>
+        <Button size="sm" variant="secondary" onClick={() => { dismiss(item.id); run(); }}><Redo2Icon />{t(labelKey)}</Button>
+      </div>
+    );
+  }
   const Icon = item.tone === 'error' ? TriangleAlertIcon : CheckIcon;
   return (
     <button

@@ -16,6 +16,8 @@ import { useUi } from '@/state/ui';
 import { TurnBody } from '../Messages';
 import { FoldedSources } from '../SourcesPane';
 import { Dialog, DialogContent } from '../ui/dialog';
+import { Loading } from '../ui/spinner';
+import { Badge } from '../ui/badge';
 
 /** One rendered message plus the snapshot-level facts the chat store has no
  *  field for — currently only whether it was still streaming when filed. */
@@ -52,12 +54,7 @@ function formatSize(bytes?: number): string {
 function PartialBadge() {
   const { t } = useTranslation();
   return (
-    <span
-      title={t('tickets.viewer.partialHint')}
-      className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] text-link"
-    >
-      {t('tickets.viewer.partial')}
-    </span>
+    <Badge title={t('tickets.viewer.partialHint')}>{t('tickets.viewer.partial')}</Badge>
   );
 }
 
@@ -99,7 +96,7 @@ function ArtifactStrip({
   if (artifacts.length === 0) return null;
   return (
     <section className="border-t px-5 py-4">
-      <h3 className="mb-2 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+      <h3 className="mb-2 text-[10px] font-medium text-muted-foreground">
         {t('tickets.viewer.artifacts', { count: artifacts.length })}
       </h3>
       <div className="flex flex-wrap gap-2">
@@ -252,7 +249,7 @@ export function TranscriptViewer({
         )}
 
         <div className="space-y-3 px-5 py-4">
-          {isLoading && <p className="py-10 text-center text-sm text-muted-foreground">{t('common.loading')}</p>}
+          {isLoading && <Loading />}
           {data?.transcript.length === 0 && (
             <p className="py-10 text-center text-sm text-muted-foreground">{t('tickets.viewer.empty')}</p>
           )}
@@ -260,7 +257,7 @@ export function TranscriptViewer({
             block.kind === 'user' ? (
               <div key={block.item.msg.id} className="flex flex-col items-end gap-1">
                 <SnapshotAttachments msg={block.item.msg} />
-                <span className="px-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                <span className="px-1 text-[10px] font-medium text-muted-foreground">
                   {t('tickets.viewer.roleUser')}
                   {block.item.msg.createdAt && ` · ${formatRelativeTime(new Date(block.item.msg.createdAt).toISOString())}`}
                 </span>
@@ -270,7 +267,7 @@ export function TranscriptViewer({
               </div>
             ) : (
               <div key={block.items[0]?.msg.id ?? i} className="flex flex-col gap-1">
-                <span className="flex items-center gap-1.5 px-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                <span className="flex items-center gap-1.5 px-1 text-[10px] font-medium text-muted-foreground">
                   {t('tickets.viewer.roleAssistant')}
                   {block.items[0]?.msg.createdAt &&
                     ` · ${formatRelativeTime(new Date(block.items[0].msg.createdAt).toISOString())}`}

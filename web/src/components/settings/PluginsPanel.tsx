@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Field, FormGrid, Input } from '../ui/misc';
 import { Select } from '../ui/select';
 import { PluginPage, type ToolResult } from './PluginPage';
+import { Loading } from '../ui/spinner';
 
 type Variable = { name: string; secret: boolean; set: boolean; value: string; preset: string };
 type Plugin = {
@@ -74,7 +75,7 @@ export function PluginsPanel() {
     queryFn: () => request<Overview>(''),
     refetchInterval: 10_000,
   });
-  if (isLoading) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (isLoading) return <Page><Loading className="min-h-60" /></Page>;
   if (!data) return <Page><Trouble error={error} /></Page>;
   if (!data.available) return <Page><p className="text-sm text-muted-foreground">{t('settings.plugins.unavailable')}</p></Page>;
   return (

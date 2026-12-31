@@ -63,18 +63,3 @@ export function StatusDisc({ state, count, animate = false, className }: { state
   );
 }
 
-const BADGE_TONE: Record<Exclude<TaskState, 'ahead'>, string> = {
-  running: 'bg-foreground/[0.07] text-foreground',
-  done: 'bg-foreground/[0.05] text-muted-foreground',
-  failed: 'bg-destructive/10 text-destructive-foreground',
-  stopped: 'bg-foreground/[0.05] text-muted-foreground',
-};
-
-/** The state spelled out, as a small grey pill at the end of a task row. */
-export function StatusBadge({ state, children, className }: { state: Exclude<TaskState, 'ahead'>; children: React.ReactNode; className?: string }) {
-  return (
-    <span className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full px-2 text-2xs font-medium whitespace-nowrap', BADGE_TONE[state], className)}>
-      {children}
-    </span>
-  );
-}

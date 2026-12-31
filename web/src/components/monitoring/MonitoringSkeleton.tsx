@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { CHART_HEIGHT } from './ChartBoard';
 import { CHARTS } from './metrics';
 import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
 import { CALL_COLS, CALL_HEADS, SERVER_COLS, SERVER_HEADS } from './shared';
@@ -19,7 +20,7 @@ const w = (i: number) => WIDTHS[i % WIDTHS.length];
 
 /** A chart frame: y labels, dashed grid lines, x labels, and a flat line where
  *  the data will be. Same height as the real chart, so nothing moves. */
-export function ChartSkeleton({ height = 170 }: { height?: number }) {
+export function ChartSkeleton({ height = CHART_HEIGHT }: { height?: number }) {
   return (
     <div aria-hidden className="relative" style={{ height }}>
       <div className="absolute inset-y-0 left-0 flex w-[44px] flex-col justify-between pt-1 pb-[18px]">
@@ -44,11 +45,11 @@ export function ChartSkeleton({ height = 170 }: { height?: number }) {
 function ChartGrid() {
   const { t } = useTranslation();
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-6 @2xl:grid-cols-2">
-      {CHARTS.map((def) => (
-        <section key={def.id} className="min-w-0">
-          <div className="mb-1 flex min-h-7 items-center">
-            <h2 className="text-sm font-semibold text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
+    <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+      {CHARTS.map((def, i) => (
+        <section key={def.id} className={cn('min-w-0 rounded-lg bg-card p-4 shadow-hairline-muted', i === CHARTS.length - 1 && i % 2 === 0 && '@2xl:col-span-2')}>
+          <div className="mb-3 flex min-h-6 items-center">
+            <h2 className="text-sm leading-4 font-medium text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
           </div>
           <ChartSkeleton />
         </section>
@@ -59,8 +60,8 @@ function ChartGrid() {
 
 function SectionHead({ title }: { title: string }) {
   return (
-    <div className="mb-1.5 flex min-h-6 items-center">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+    <div className="mb-3 flex min-h-6 items-center">
+      <h2 className="text-sm leading-4 font-medium text-foreground">{title}</h2>
     </div>
   );
 }
@@ -96,8 +97,8 @@ export function LiveSkeleton() {
       <div className="@container/stats overflow-hidden rounded-lg bg-card shadow-hairline-muted">
         <dl className="-mt-px -ml-px grid grid-cols-2 @lg/stats:grid-cols-4">
           {stats.map((k, i) => (
-            <div key={k} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-5 py-3">
-              <dt className="truncate text-2xs text-muted-foreground">{t(`monitoring.live.${k}`)}</dt>
+            <div key={k} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-4 py-4 @sm/stats:px-5">
+              <dt className="mb-1 truncate text-xs leading-4 text-muted-foreground">{t(`monitoring.live.${k}`)}</dt>
               {/* line box of the 15px value, so the tile keeps its height */}
               <dd className="flex h-[1.375em] items-center text-lg">
                 <Bar className={cn('h-3.5', i % 3 === 2 ? 'w-20' : 'w-10')} />
@@ -126,9 +127,9 @@ export function LiveSkeleton() {
 export function ListSkeleton({ rows = 8 }: { rows?: number }) {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-label={t('monitoring.transport.connecting')} className="flex flex-col">
+    <div role="status" aria-label={t('monitoring.transport.connecting')} className="divide-y-[0.5px] divide-border rounded-lg bg-card px-5 shadow-hairline-muted">
       {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className="flex items-center gap-4 border-b border-border py-2">
+        <div key={r} className="flex items-center gap-4 py-3.5">
           <Bar className="w-16 shrink-0" />
           <Bar className={cn('flex-1', r % 2 ? 'max-w-md' : 'max-w-sm')} />
           <Bar className="ml-auto w-12 shrink-0" />

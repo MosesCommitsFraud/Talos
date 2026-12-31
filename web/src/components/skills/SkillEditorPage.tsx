@@ -8,7 +8,6 @@ import {
   FileTextIcon,
   ImageIcon,
   Link2Icon,
-  Loader2Icon,
   MessageSquareIcon,
   PlayIcon,
   SparklesIcon,
@@ -55,6 +54,7 @@ import {
   slugify,
 } from './skillTemplate';
 import { startSkillChat } from './startSkillChat';
+import { Loader, Loading, Spinner } from '../ui/spinner';
 
 type Tab = 'idea' | 'brief' | 'source' | 'files' | 'test';
 
@@ -123,7 +123,7 @@ function Readiness({ checks }: { checks: SkillCheck[] }) {
   const errors = checks.filter((c) => c.level === 'error').length;
   const warns = checks.filter((c) => c.level === 'warn').length;
   const score = errors ? 0.2 : Math.max(0.35, 1 - warns * 0.15);
-  const tone = errors ? 'bg-destructive-foreground' : warns > 1 ? 'bg-amber-500' : 'bg-primary';
+  const tone = errors ? 'bg-destructive-foreground' : warns > 1 ? 'bg-warning' : 'bg-primary';
   const label = errors ? t('skillEditor.ready.blocked') : warns ? t('skillEditor.ready.almost') : t('skillEditor.ready.good');
   return (
     <div>
@@ -476,7 +476,7 @@ export function SkillEditorPage({
             {t('skillEditor.save')}
           </Button>
           <Button size="sm" onClick={() => void save(true)} disabled={blocked || saving || drafting || pendingEdit}>
-            {saving && <Loader2Icon className="animate-spin" />}
+            {saving && <Loader />}
             {t('skillEditor.saveOn')}
           </Button>
         </>
@@ -558,7 +558,7 @@ export function SkillEditorPage({
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={() => void draft()} disabled={!canDraft}>
-                    {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+                    {drafting ? <Spinner className="text-current" /> : <SparklesIcon />}
                     {t(drafting ? (webSearch ? 'skillEditor.researching' : 'skillEditor.drafting') : 'skillEditor.draft')}
                   </Button>
                   <Button variant="ghost" onClick={() => void toChat()} disabled={drafting || saving}>
@@ -572,7 +572,7 @@ export function SkillEditorPage({
             {tab === 'brief' && (
               <>
                 {!editName && briefIsEmpty(brief) && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg bg-card px-5 py-4 shadow-hairline-muted">
                     <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
                     <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('skillEditor.chatOffer')}</p>
                     <Button size="sm" variant="outline" onClick={() => void toChat()}>
@@ -629,7 +629,7 @@ export function SkillEditorPage({
                           <span
                             className={cn(
                               'tabular-nums',
-                              descLen && (descLen < DESC_GOOD[0] || descLen > DESC_GOOD[1]) ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
+                              descLen && (descLen < DESC_GOOD[0] || descLen > DESC_GOOD[1]) ? 'text-warning' : 'text-muted-foreground',
                             )}
                           >
                             {t('skillEditor.descChars', { count: descLen })}
@@ -756,7 +756,7 @@ export function SkillEditorPage({
                   </Section>
                   <div className="min-w-0">
                     {!openFile && (
-                      <div className="flex h-full min-h-40 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm text-muted-foreground">
+                      <div className="flex h-full min-h-40 items-center justify-center rounded-lg bg-card shadow-hairline-muted px-4 text-center text-sm text-muted-foreground">
                         {t('skillEditor.files.pick')}
                       </div>
                     )}
@@ -780,7 +780,7 @@ export function SkillEditorPage({
                           </Button>
                         </div>
                         {!current.loaded ? (
-                          <p className="py-6 text-sm text-muted-foreground">{t('common.loading')}</p>
+                          <Loading />
                         ) : current.binary ? (
                           <p className="rounded-lg bg-card shadow-hairline-muted px-4 py-6 text-sm text-muted-foreground">
                             {t('skillEditor.files.binary', { size: current.size })}
@@ -814,17 +814,17 @@ export function SkillEditorPage({
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <Button size="sm" onClick={() => void runTest()} disabled={testing || !parsed?.description || (!should.trim() && !shouldNot.trim())}>
-                      {testing ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
+                      {testing ? <Spinner className="text-current" /> : <PlayIcon />}
                       {testing ? t('skillEditor.test.running') : t('skillEditor.test.run')}
                     </Button>
                     {results && !testing && (
-                      <span className={cn('text-sm tabular-nums', passed === results.length ? 'text-primary' : 'text-amber-600 dark:text-amber-400')}>
+                      <span className={cn('text-sm tabular-nums', passed === results.length ? 'text-primary' : 'text-warning')}>
                         {t('skillEditor.test.score', { ok: passed, total: results.length })}
                       </span>
                     )}
                     {results && !testing && passed < results.length && (
                       <Button size="sm" variant="outline" className="ms-auto" onClick={() => void sharpen()} disabled={!canDraft}>
-                        {drafting ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
+                        {drafting ? <Spinner className="text-current" /> : <SparklesIcon />}
                         {t('skillEditor.test.sharpen')}
                       </Button>
                     )}
@@ -836,11 +836,11 @@ export function SkillEditorPage({
                       <div key={i} className="flex items-start gap-3 border-t-[0.5px] border-border py-2.5 first:border-t-0">
                         <span
                           className={cn(
-                            'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full',
-                            r.ok ? 'bg-primary/15 text-link' : 'bg-destructive/15 text-destructive-foreground',
+                            'mt-0.5 flex size-4 shrink-0 items-center justify-center',
+                            r.ok ? 'text-success' : 'text-destructive',
                           )}
                         >
-                          {r.ok ? <CheckIcon className="size-3" /> : <XIcon className="size-3" />}
+                          {r.ok ? <CheckIcon /> : <XIcon />}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm text-foreground">{r.prompt}</div>

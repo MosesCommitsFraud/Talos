@@ -121,8 +121,8 @@ export function StatGrid({ stats, columns = 4, className }: {
         )}
       >
         {stats.map((s) => (
-          <div key={s.label} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-3 py-3 @sm/stats:px-5">
-            <dt className="text-2xs text-muted-foreground">{s.label}</dt>
+          <div key={s.label} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-4 py-4 @sm/stats:px-5">
+            <dt className="mb-1 text-xs leading-4 text-muted-foreground">{s.label}</dt>
             <dd
               className={cn(
                 'text-lg leading-snug font-semibold tracking-[-0.01em] tabular-nums',
@@ -151,8 +151,8 @@ export function Section({ title, action, children, className }: {
 }) {
   return (
     <section className={cn('min-w-0', className)}>
-      <div className="mb-1.5 flex min-h-6 items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+      <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="text-sm leading-4 font-medium text-foreground">{title}</h2>
         {action}
       </div>
       {children}
@@ -163,15 +163,28 @@ export function Section({ title, action, children, className }: {
 /** A caption inside a section, for its second list ("Authored skills"). */
 export function SubLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('text-2xs font-medium tracking-wide text-muted-foreground uppercase', className)}>
+    <div className={cn('text-2xs font-medium text-muted-foreground', className)}>
       {children}
     </div>
   );
 }
 
-/** A quiet line standing in for a list that has nothing in it. */
+/** A card of rows that divide themselves with a hairline. */
+export function Panel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('divide-y-[0.5px] divide-border overflow-hidden rounded-lg bg-card px-5 text-sm shadow-hairline-muted', className)}>
+      {children}
+    </div>
+  );
+}
+
+/** Stands in for a list that has nothing in it. */
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="py-1 text-xs text-muted-foreground">{children}</p>;
+  return (
+    <div className="flex min-h-24 items-center justify-center rounded-lg bg-card px-5 py-6 text-center text-sm text-balance text-muted-foreground shadow-hairline-muted">
+      {children}
+    </div>
+  );
 }
 
 /** Horizontal bar list — the top-N breakdown used for tools, skills, modes.
@@ -509,31 +522,17 @@ export function Rhythm({ hours, weekday, label, color }: {
   );
 }
 
-/** Avatar disc with the account's initial. */
+/** A small tile standing for an account. */
 export function UserAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-link',
+        'flex shrink-0 items-center justify-center rounded-md bg-layer-3 font-medium text-muted-foreground',
         className,
       )}
     >
       {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
-/** A small label after a name: role, state. */
-export function Badge({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'primary' | 'muted' }) {
-  return (
-    <span
-      className={cn(
-        'shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium',
-        tone === 'primary' ? 'bg-primary/12 text-link' : 'bg-muted text-muted-foreground',
-      )}
-    >
-      {children}
     </span>
   );
 }

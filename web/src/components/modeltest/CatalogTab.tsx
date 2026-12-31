@@ -19,6 +19,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
 import { Field, FormGrid, Input, OnOff, Textarea } from '../ui/misc';
 import { toastText } from '../ui/toast';
+import { Badge } from '../ui/badge';
 
 const FLAG_KEYS = ['rag', 'db', 'web', 'deep_research'] as const;
 
@@ -112,12 +113,12 @@ export function CatalogTab() {
       </div>
 
       {total === 0 && (
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t('modelTest.catalog.empty')}</p>
+        <p className="rounded-lg bg-card p-6 text-sm shadow-hairline-muted text-muted-foreground">{t('modelTest.catalog.empty')}</p>
       )}
 
       {groups.map(([cat, questions]) => (
         <section key={cat}>
-          <h2 className="mb-2 text-sm font-semibold text-strong">
+          <h2 className="mb-2 text-sm font-medium text-strong">
             {cat} <span className="font-normal text-muted-foreground">· {questions.length}</span>
           </h2>
           <ul className="divide-y overflow-hidden rounded-lg bg-card shadow-hairline-muted">
@@ -136,9 +137,7 @@ export function CatalogTab() {
                     <span className="line-clamp-2">{q.prompt}</span>
                     <span className="mt-1 flex flex-wrap gap-1.5 text-2xs text-muted-foreground">
                       {FLAG_KEYS.filter((k) => q.flags[k]).map((k) => (
-                        <span key={k} className="rounded-full bg-foreground/5 px-1.5">
-                          {t(`modelTest.q.${k}`)}
-                        </span>
+                        <Badge key={k}>{t(`modelTest.q.${k}`)}</Badge>
                       ))}
                       {q.follow_ups.length > 0 && <span>+{q.follow_ups.length} {t('modelTest.q.followUpsShort')}</span>}
                       {q.attachments.length > 0 && (
@@ -280,7 +279,7 @@ function QuestionDialog({
           <Field label={t('modelTest.q.attachments')} hint={isNew ? t('modelTest.q.attachAfterSave') : undefined}>
             <div className="flex flex-wrap items-center gap-2">
               {q.attachments.map((a) => (
-                <span key={a.name} className="inline-flex items-center gap-1 rounded-full bg-foreground/5 px-2 py-0.5 text-sm">
+                <span key={a.name} className="inline-flex h-6 items-center gap-1.5 rounded-sm bg-layer-2 px-2 text-xs">
                   <PaperclipIcon className="size-3.5" /> {a.name}
                   <button type="button" aria-label={t('common.delete')} onClick={() => detach.mutate(a.name)}>
                     <XIcon className="size-3.5" />

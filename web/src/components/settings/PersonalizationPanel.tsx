@@ -43,7 +43,7 @@ export function PersonalizationPanel() {
         </Row>
         <div className="space-y-2 border-t-[0.5px] border-border py-3">
           <div className="space-y-0.5">
-            <div className="text-sm font-semibold tracking-[-0.01em]">{t('settings.personalization.instructions')}</div>
+            <div className="text-sm font-medium tracking-[-0.01em]">{t('settings.personalization.instructions')}</div>
           </div>
           <Textarea
             className="min-h-[220px] w-full text-sm leading-relaxed"

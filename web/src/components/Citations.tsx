@@ -196,7 +196,7 @@ export function CitationLink({ c }: { c: Citation }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex h-6 items-center gap-0.5 rounded-full px-2 text-2xs font-medium text-link transition-colors hover:bg-primary/10"
+      className="inline-flex h-6 items-center gap-0.5 rounded-sm px-2 text-2xs font-medium text-link transition-colors hover:bg-primary/10"
     >
       {t('messages.openSource')} <ArrowUpRightIcon className="size-3" />
     </a>
@@ -234,7 +234,7 @@ export function PassageNav({
   // `children` may be components that render nothing (a source without a link),
   // so the row is always laid out and collapses on its own when it is empty.
   const btn =
-    'flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
+    'flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
   return (
     <div className="-mx-1.5 mt-2 flex items-center gap-0.5 border-t-[0.5px] border-border px-0.5 pt-1.5 empty:hidden has-[>span:only-child:empty]:hidden">
       {count > 1 && (
@@ -294,7 +294,7 @@ function CitationPill({ cites }: { cites: Citation[] }) {
           // composer: it reads as a pointer and not as another word.
           className="cite-chip mx-0.5 inline-flex h-[18px] max-w-[13rem] -translate-y-px cursor-default items-center gap-1 rounded-sm bg-(--inline-code) px-[5px] align-middle text-xs leading-[18px] font-normal text-muted-foreground not-italic hover:bg-pressed hover:text-foreground"
         >
-          <CitationAvatar c={first} className={first.kind === 'web' ? 'size-3 rounded-full' : 'size-3'} />
+          <CitationAvatar c={first} className="size-3 rounded-[2px]" />
           <span className="truncate">{first.kind === 'web' ? siteHost(first) : siteLabel(first)}</span>
           {cites.length > 1 && <span className="shrink-0 tabular-nums opacity-70">+{cites.length - 1}</span>}
         </button>

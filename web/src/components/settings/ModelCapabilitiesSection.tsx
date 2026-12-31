@@ -13,6 +13,7 @@ import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
 import { ModelIcon } from '../ModelIcon';
 import { effortName } from '../EffortPicker';
+import { Loader } from '../ui/spinner';
 
 export type CapabilityMap = Record<string, PinnedModelCapabilities>;
 
@@ -174,7 +175,7 @@ function ModelRow({
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{model}</span>
         <Button size="sm" variant="outline" disabled={measuring} onClick={() => void measure()}>
-          <RefreshCwIcon className={measuring ? 'animate-spin' : undefined} />
+          {measuring ? <Loader /> : <RefreshCwIcon />}
           {measuring ? t('settings.models.caps.measuring') : t('settings.models.caps.measure')}
         </Button>
       </div>

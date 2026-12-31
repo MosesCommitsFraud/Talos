@@ -18,6 +18,7 @@ import { Button } from '../ui/button';
 import { Row, Section } from './parts';
 import { Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Loader } from '../ui/spinner';
 
 const newRepo = (isDefault: boolean): GitRepoConfig => ({
   url: '',
@@ -83,7 +84,7 @@ function RepoStatus({ repo, live, dirty }: { repo: GitRepoConfig; live?: GitSync
       )}
     >
       <Button size="sm" variant="outline" disabled={!saved || running || sync.isPending} onClick={() => sync.mutate()}>
-        <RefreshCwIcon className={running ? 'size-3.5 animate-spin' : 'size-3.5'} />
+        {running ? <Loader className="size-3.5" /> : <RefreshCwIcon className="size-3.5" />}
         {t('settings.mcp.git.syncNow')}
       </Button>
     </Row>
@@ -286,7 +287,7 @@ function FolderMappings({
         ))}
         <div className="flex items-center gap-1">
           <Button size="sm" variant="ghost" disabled={probe.state === 'loading'} onClick={() => probe.run(repo, true)}>
-            <RefreshCwIcon className={probe.state === 'loading' ? 'size-3.5 animate-spin' : 'size-3.5'} />
+            {probe.state === 'loading' ? <Loader className="size-3.5" /> : <RefreshCwIcon className="size-3.5" />}
             {t('settings.mcp.git.detect')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => onChange([...repo.mappings, { folder: '', base: 'default' }])}>

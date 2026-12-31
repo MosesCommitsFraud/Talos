@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchSearchProviders, type SearchProvider } from '@/api/client';
 import { Textarea } from '../ui/misc';
 import { BoolRow, Page, SaveBar, Section, SelectRow, TextRow, useSettingsDraft } from './parts';
+import { Loading } from '../ui/spinner';
 
 /** Search provider, leak guard and domain rules. */
 export function WebPanel() {
@@ -11,7 +12,7 @@ export function WebPanel() {
   // The providers and their fields come from the backend registry
   // (src/search_providers.py), so a new provider needs no change here.
   const { data: providers = [] } = useQuery({ queryKey: ['search-providers'], queryFn: fetchSearchProviders });
-  if (!s.ready) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (!s.ready) return <Page><Loading className="min-h-60" /></Page>;
   const providerId = String(s.value('web_search_provider') || 'searxng');
   const provider = providers.find((p) => p.id === providerId);
   const providerLabel = (p: SearchProvider) =>
@@ -48,7 +49,7 @@ export function WebPanel() {
           />
         ))}
         {missing && provider && (
-          <p className="text-xs text-amber-600">{t('settings.web.providerIncomplete', { provider: provider.label })}</p>
+          <p className="text-xs text-warning">{t('settings.web.providerIncomplete', { provider: provider.label })}</p>
         )}
         <TextRow
           s={s} k="searxng_url"

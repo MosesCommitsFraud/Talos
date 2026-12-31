@@ -25,6 +25,8 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, OnOff, Textarea } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Loading } from '../ui/spinner';
+import { Badge } from '../ui/badge';
 
 /** Shared query for the knowledge-base catalogue. Counts come from Qdrant and
  *  are cached server-side for 30s, so polling here is cheap; the interval keeps
@@ -131,7 +133,7 @@ function AccessEditor({
     );
   return (
     <div className="space-y-2">
-      <span className="text-sm font-semibold">{t('rag.access.title')}</span>
+      <span className="text-sm font-medium">{t('rag.access.title')}</span>
       <Select
         className="w-full text-sm"
         value={restricted ? 'restricted' : 'all'}
@@ -145,7 +147,7 @@ function AccessEditor({
         <div className="space-y-1.5 rounded-md bg-card shadow-hairline-muted p-2.5">
           <p className="text-xs text-muted-foreground/80">{t('rag.access.hint')}</p>
           {accounts.isLoading ? (
-            <p className="text-xs text-muted-foreground">{t('common.loading', 'Loading…')}</p>
+            <Loading />
           ) : regular.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t('rag.access.noUsers')}</p>
           ) : (
@@ -243,7 +245,7 @@ function BaseFormDialog({
       >
         <div className="space-y-4 px-5 py-4">
           <label className="block space-y-1.5">
-            <span className="text-sm font-semibold">{t('rag.bases.name')}</span>
+            <span className="text-sm font-medium">{t('rag.bases.name')}</span>
             <Input
               autoFocus
               value={form.name}
@@ -256,7 +258,7 @@ function BaseFormDialog({
             )}
           </label>
           <label className="block space-y-1.5">
-            <span className="text-sm font-semibold">{t('rag.bases.description')}</span>
+            <span className="text-sm font-medium">{t('rag.bases.description')}</span>
             <Textarea
               className="min-h-[72px] w-full"
               value={form.description}
@@ -269,7 +271,7 @@ function BaseFormDialog({
           </label>
           <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
             <label className="block space-y-1.5">
-              <span className="text-sm font-semibold">{t('rag.bases.language')}</span>
+              <span className="text-sm font-medium">{t('rag.bases.language')}</span>
               {/* Drives keyword-search stemming and stopwords, so it is a
                   choice from the languages that stemmer supports. An older
                   free-text value stays selectable rather than being dropped. */}
@@ -293,7 +295,7 @@ function BaseFormDialog({
             </label>
             {!editing && (
               <label className="block space-y-1.5">
-                <span className="text-sm font-semibold">{t('rag.bases.id')}</span>
+                <span className="text-sm font-medium">{t('rag.bases.id')}</span>
                 <Input
                   value={form.id}
                   placeholder={t('rag.bases.idPlaceholder')}
@@ -375,18 +377,10 @@ function DeleteDialog({
   );
 }
 
-function Chip({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
-  return (
-    <span title={title} className={cn('inline-flex max-w-full shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground', className)}>
-      {children}
-    </span>
-  );
-}
-
 /** A notice above a list: amber, one line of text and its action. */
 function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-400">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-[0.5px] border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning">
       <span className="flex min-w-0 flex-1 basis-56 items-start gap-3">
         <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
         <span className="min-w-0">{children}</span>
@@ -401,7 +395,7 @@ function MiniRagBinding({ base }: { base: RagBase }) {
   const { t } = useTranslation();
   if (!base.connection) {
     return (
-      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400" title={t('rag.mini.orphaned')}>
+      <span className="inline-flex items-center gap-1 text-warning" title={t('rag.mini.orphaned')}>
         <AlertTriangleIcon className="size-3.5 shrink-0" />
         {t('rag.mini.orphanedShort', { defaultValue: 'Database removed' })}
       </span>
@@ -410,7 +404,7 @@ function MiniRagBinding({ base }: { base: RagBase }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
       <span className="min-w-0 truncate">{t('rag.mini.database', { name: base.connection.name })}</span>
-      {!base.connection.enabled && <Chip>{t('rag.mini.disabled')}</Chip>}
+      {!base.connection.enabled && <Badge>{t('rag.mini.disabled')}</Badge>}
     </span>
   );
 }
@@ -566,19 +560,19 @@ function BaseRow({
               <span className="truncate text-sm font-medium text-strong group-hover:underline group-hover:underline-offset-2">
                 {base.name}
               </span>
-              {base.language && <Chip className="font-mono uppercase">{base.language}</Chip>}
-              {isDefault && <Chip>{t('rag.bases.defaultBadge')}</Chip>}
+              {base.language && <Badge>{base.language.toUpperCase()}</Badge>}
+              {isDefault && <Badge>{t('rag.bases.defaultBadge')}</Badge>}
               {base.access?.restricted && (
-                <Chip title={t('rag.access.badgeHint', { users: base.access.users.join(', ') || '—' })}>
+                <Badge title={t('rag.access.badgeHint', { users: base.access.users.join(', ') || '—' })}>
                   <LockIcon className="size-3" />
                   <span aria-label={t('rag.access.badge', { n: base.access.users.length })}>{base.access.users.length}</span>
-                </Chip>
+                </Badge>
               )}
               {(base.override_count ?? 0) > 0 && (
-                <Chip className="bg-primary/10 text-link" title={t('rag.bases.overridesHint')}>
+                <Badge title={t('rag.bases.overridesHint')}>
                   <SlidersHorizontalIcon className="size-3" />
                   {base.override_count}
-                </Chip>
+                </Badge>
               )}
             </span>
             {description && <span className="block truncate text-xs text-muted-foreground">{description}</span>}
@@ -676,7 +670,7 @@ export function RagOverview({
   return (
     <div className="flex flex-col gap-8">
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <>
           <Section
@@ -686,7 +680,7 @@ export function RagOverview({
             {bases.map(row)}
           </Section>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-8">
             {legacyCount > 0 && <LegacySqlBanner count={legacyCount} minis={minis} />}
             <Section title={t('rag.mini.title')} hint={t('rag.mini.intro')} padded={minis.length === 0}>
               {minis.length === 0 ? (

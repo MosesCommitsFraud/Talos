@@ -74,7 +74,7 @@ export const ADMIN_SEARCH_INDEX: IndexPlace[] = [
   { page: 'personalization', cards: [{ rows: ['settings.personalization.enabled', 'settings.personalization.instructions'] }] },
   {
     page: 'shortcuts',
-    cards: [{ rows: ['search', 'toggle_sidebar', 'new_session', 'star_session', 'delete_session', 'admin_panel', 'cancel'].map((k) => `settings.shortcuts.labels.${k}`) }],
+    cards: [{ rows: ['search', 'toggle_sidebar', 'new_session', 'dictate', 'star_session', 'delete_session', 'admin_panel', 'cancel'].map((k) => `settings.shortcuts.labels.${k}`) }],
   },
   {
     page: 'account',

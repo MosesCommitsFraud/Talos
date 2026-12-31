@@ -9,6 +9,7 @@ import {
   ShapesIcon,
   SlidersHorizontalIcon,
   SquarePenIcon,
+  UserIcon,
 } from '@/lib/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,7 @@ import { KeybindingPill } from '../ui/kbd';
 import { Tooltip } from '../ui/misc';
 import { toast, toastError } from '../ui/toast';
 import { AccountMenu, type AccountActions } from './AccountMenu';
-import { compareSessions, END_BUTTON, GROUP, HEADER, nestForks, ON_HEAD_HOVER, ROW, ROW_ACTIVE, RowInput } from './parts';
+import { compareSessions, END_BUTTON, GROUP, GroupHeader, MORE_ROW, nestForks, ON_HEAD_HOVER, ROW, ROW_ACTIVE, RowInput } from './parts';
 import { holdPeek, releasePeek } from './peek';
 import { ProjectRow } from './ProjectRow';
 import { SectionHeader } from './SectionHeader';
@@ -40,6 +41,10 @@ import { ChatRows } from './SessionRow';
 /** Chats rendered before the list asks for "show more": keeps the DOM small for
  *  users with hundreds of chats while the common case needs no click. */
 const CHAT_PAGE = 30;
+
+/** The fixed groups fold like sections do. The colon keeps them apart from a
+ *  section someone gave the same name. */
+const FOLD = { projects: ':projects', pinned: ':pinned', chats: ':chats' };
 
 /** One of the rows at the top: an icon, a name, and its shortcut on hover. */
 function NavRow({
@@ -65,10 +70,10 @@ function NavRow({
       className={cn(
         'group/nav gap-2 px-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:shrink-0',
         ROW,
-        active && ROW_ACTIVE,
+        active ? ROW_ACTIVE : 'text-faint',
       )}
     >
-      <span className={cn('flex text-icon-muted group-hover/nav:text-icon', active && 'text-icon')}>{icon}</span>
+      <span className="flex">{icon}</span>
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {shortcut && (
         <span className="hidden group-hover/nav:flex group-focus-visible/nav:flex">
@@ -117,6 +122,8 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
   useMoveStoredProjects();
   const storedSections = usePrefs((s) => s.sections);
   const collapsedSections = usePrefs((s) => s.collapsedSections);
+  const toggleFold = usePrefs((s) => s.toggleSectionCollapsed);
+  const activeId = useChat((s) => s.sessionId);
   const sectionSort = usePrefs((s) => s.sectionSort);
   const collapsedForks = usePrefs((s) => s.collapsedForks);
   const listGroup = usePrefs((s) => s.listGroup);
@@ -215,6 +222,9 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
     // A section just created has to be on screen, whatever the list was set to.
     setListOptions({ listGroup: 'section', showEmptySections: true });
   };
+  const folded = (key: string) => collapsedSections.includes(key);
+  // Folded away, a group still shows the chat that is open.
+  const inView = (key: string, list: typeof active) => (folded(key) ? list.filter((s) => s.id === activeId) : list);
   const accountLabel = auth?.display_name || auth?.username || t('sidebar.user');
 
   return (
@@ -243,7 +253,7 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
         </div>
       )}
 
-      <div className={cn('flex shrink-0 flex-col gap-0.5 px-2 pb-3', peeking && 'pt-2')}>
+      <div className={cn('flex shrink-0 flex-col gap-[3px] px-2 pb-4', peeking && 'pt-2')}>
         <NavRow
           icon={<SquarePenIcon />}
           label={t('sidebar.newChat')}
@@ -277,20 +287,24 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
       <div className="scroll-fade scroll-bare min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4">
         {listedProjects.length > 0 && (
           <div className={GROUP}>
-            <div className={HEADER}>
-              <span className="flex-1 truncate">{t('sidebar.projects')}</span>
+            <GroupHeader
+              label={t('sidebar.projects')}
+              count={listedProjects.length}
+              folded={folded(FOLD.projects)}
+              onToggle={() => toggleFold(FOLD.projects)}
+            >
               <Tooltip label={t('sidebar.newProject')}>
                 <button
                   type="button"
                   onClick={() => setCreateProjectOpen(true)}
                   aria-label={t('sidebar.newProject')}
-                  className={cn(END_BUTTON, '-me-1', ON_HEAD_HOVER)}
+                  className={cn(END_BUTTON, ON_HEAD_HOVER)}
                 >
                   <PlusIcon />
                 </button>
               </Tooltip>
-            </div>
-            {listedProjects.map((project) => (
+            </GroupHeader>
+            {!folded(FOLD.projects) && listedProjects.map((project) => (
               <ProjectRow
                 key={project.id}
                 project={project}
@@ -311,8 +325,8 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
         )}
         {pinned.length > 0 && (
           <div className={GROUP}>
-            <div className={HEADER}>{t('sidebar.pinned')}</div>
-            <ChatRows list={pinned} projects={projectOptions} sections={sectionNames} />
+            <GroupHeader label={t('sidebar.pinned')} count={pinned.length} folded={folded(FOLD.pinned)} onToggle={() => toggleFold(FOLD.pinned)} />
+            <ChatRows list={inView(FOLD.pinned, pinned)} projects={projectOptions} sections={sectionNames} />
           </div>
         )}
         {listedSections.map((name) => {
@@ -321,38 +335,32 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
           return (
             <div key={name} className={GROUP}>
               <SectionHeader name={name} members={members} sortMode={mode} listMenu={listMenu} />
-              {!collapsedSections.includes(name) && (
-                <ChatRows list={members} projects={projectOptions} sections={sectionNames} />
-              )}
+              <ChatRows list={inView(name, members)} projects={projectOptions} sections={sectionNames} />
             </div>
           );
         })}
         {(rows.length > 0 || listedSections.length === 0) && (
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-[3px]">
             {/* Without a section on screen this is the only way to the filter
                 menu, so it stays even when a filter has emptied the list. */}
-            <div className={HEADER}>
-              <span className="flex-1 truncate">{t('sidebar.chats')}</span>
+            <GroupHeader label={t('sidebar.chats')} count={rows.length} folded={folded(FOLD.chats)} onToggle={() => toggleFold(FOLD.chats)}>
               <ListOptionsMenu
                 {...listMenu}
                 sortMode={sortMode}
                 onSortChange={setSortMode}
-                className={cn('-me-1', !unreadOnly && ON_HEAD_HOVER)}
+                className={cn(!unreadOnly && ON_HEAD_HOVER)}
               />
-            </div>
-            <ChatRows list={rows} projects={projectOptions} sections={sectionNames} limit={visibleCount} />
-            {hiddenCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setVisibleCount((n) => n + CHAT_PAGE)}
-                className="flex h-7 items-center rounded-md px-2 text-left text-xs text-faint hover:text-foreground"
-              >
+            </GroupHeader>
+            <ChatRows list={inView(FOLD.chats, rows)} projects={projectOptions} sections={sectionNames} limit={visibleCount} />
+            {hiddenCount > 0 && !folded(FOLD.chats) && (
+              <button type="button" onClick={() => setVisibleCount((n) => n + CHAT_PAGE)} className={MORE_ROW}>
                 {t('sidebar.showMoreChats', { count: Math.min(hiddenCount, CHAT_PAGE) })}
               </button>
             )}
-            {rows.length === 0 && pinned.length === 0 && (
-              <div className="flex h-7 items-center px-2 text-xs text-faint">
-                {t(unreadOnly ? 'sidebar.noUnreadChats' : 'sidebar.noChats')}
+            {rows.length === 0 && pinned.length === 0 && listedProjects.length === 0 && !folded(FOLD.chats) && (
+              <div className="flex flex-col items-center gap-1 px-3 py-7 text-center text-balance">
+                <span className="text-sm leading-4 font-medium text-muted-foreground">{t(unreadOnly ? 'sidebar.noUnreadChats' : 'sidebar.noChats')}</span>
+                {!unreadOnly && <span className="text-xs leading-4 text-faint">{t('sidebar.noChatsHint')}</span>}
               </div>
             )}
           </div>
@@ -374,9 +382,7 @@ function SidebarBody({ onOpenPalette, account, onOpenTicketDialog, onToggle, pee
                 aria-label={t('sidebar.account')}
                 className={cn('group/account min-w-0 flex-1 gap-2 px-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring', ROW, 'w-auto')}
               >
-                <span className="keycap flex size-4 shrink-0 items-center justify-center rounded-sm text-[0.625rem] leading-none font-semibold">
-                  {accountLabel.slice(0, 1).toUpperCase()}
-                </span>
+                <UserIcon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{accountLabel}</span>
                 <ChevronDownIcon className="size-3.5 shrink-0 rotate-180 text-icon-muted opacity-0 group-hover/account:opacity-100 group-data-[state=open]/account:opacity-100" />
               </button>

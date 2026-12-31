@@ -33,8 +33,8 @@ export function Section({ title, hint, action, padded, children }: { title: stri
   return (
     <section>
       {(!repeatsPageTitle || action || hint) && (
-        <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pb-4">
-          <div className="min-w-0 max-w-[70ch]">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-4">
+          <div className="max-w-[70ch] min-w-[min(100%,15rem)] flex-1">
             <h2 className={cn('text-sm leading-4 font-medium text-foreground', repeatsPageTitle && 'sr-only')}>{title}</h2>
             {hint && <p className={cn('text-sm leading-[1.125rem] text-muted-foreground', !repeatsPageTitle && 'mt-1')}>{hint}</p>}
           </div>

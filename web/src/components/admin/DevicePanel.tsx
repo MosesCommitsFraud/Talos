@@ -6,6 +6,8 @@ import { AdminTabs } from './AdminShell';
 import { buttonVariants } from '../ui/button';
 import { Textarea } from '../ui/misc';
 import { SearchInput } from '../ui/search';
+import { Empty } from '../users/parts';
+import { Loader } from '../ui/spinner';
 
 const Terminal = lazy(() => import('./DeviceTerminal'));
 const base = '/api/admin/device';
@@ -48,7 +50,7 @@ export function DevicePanel() {
   const wrongOrigin = personal && status.origin !== location.origin;
   const ready = personal && !wrongOrigin && status.ready;
   return <section className="space-y-4 text-sm">
-    {!current && <p className="text-muted-foreground">{t('admin.device.locked')}</p>}
+    {!current && <Empty>{t('admin.device.locked')}</Empty>}
     {tabs.length > 1 && <AdminTabs value={current} onChange={setTab} label={t('admin.device.files')}
       options={tabs.map(key => ({ value: key, label: t('admin.device.' + key) }))} />}
     {status.account && current !== 'share' && <p>{t('admin.device.account')} · <strong>{status.account}</strong></p>}
@@ -181,7 +183,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
               ))}
             </nav>
             <button className={icon} disabled={busy} title={t('admin.device.refresh')} onClick={() => load(path)}>
-              <RefreshCwIcon size={16} className={busy ? 'animate-spin' : ''} />
+              {busy ? <Loader /> : <RefreshCwIcon />}
             </button>
             <input ref={upload} hidden type="file" onChange={event => {
               const file = event.target.files?.[0];

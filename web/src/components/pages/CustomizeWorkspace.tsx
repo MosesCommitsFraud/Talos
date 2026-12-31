@@ -37,8 +37,9 @@ import { McpServersPanel } from '../settings/McpServersPanel';
 import { SkillChatStart, type SkillEditorTarget } from '../skills/SkillEditor';
 import { SkillEditorPage } from '../skills/SkillEditorPage';
 import { AdminPage } from '../admin/AdminShell';
-import { Badge } from '../users/parts';
 import { EmptyState, Page } from './parts';
+import { Loading } from '../ui/spinner';
+import { Badge, Status } from '../ui/badge';
 
 type Tab = 'skills' | 'connectors';
 
@@ -101,9 +102,9 @@ function SkillDialog({
                 <div className="flex items-center gap-1.5">
                   <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-strong">{skill.name}</h2>
                   {skill.bundled && <Badge>{t('settings.skills.bundled')}</Badge>}
-                  <Badge tone={skill.enabled ? 'primary' : 'muted'}>
+                  <Status tone={skill.enabled ? 'success' : 'off'} className="ms-1">
                     {t(skill.enabled ? 'customize.skillOn' : 'customize.skillOff')}
-                  </Badge>
+                  </Status>
                 </div>
                 {skill.description && (
                   <p className="mt-1 text-sm leading-snug text-muted-foreground">{skill.description}</p>
@@ -135,11 +136,11 @@ function SkillDialog({
             </header>
             <div className="scroll-fade min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {isError && <p className="text-sm text-destructive-foreground">{t('customize.skillLoadFailed')}</p>}
-              {!data && !isError && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
+              {!data && !isError && <Loading />}
               {data && (body ? <Markdown text={body} /> : <p className="text-sm text-muted-foreground">{t('customize.skillEmpty')}</p>)}
               {data && data.file_paths.length > 0 && (
                 <section className="mt-6 border-t-[0.5px] border-border pt-3">
-                  <h3 className="text-sm font-semibold text-foreground">
+                  <h3 className="text-sm font-medium text-foreground">
                     {t('settings.skills.files', { count: data.file_paths.length })}
                   </h3>
                   <ul className="selectable mt-1.5 space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -346,7 +347,7 @@ export function SkillsLibrary({ onEdit }: { onEdit: (target: SkillEditorTarget) 
         <div className="ml-auto">{addButtons}</div>
       </div>
       {error && <p className="mb-2 text-xs text-destructive-foreground">{error}</p>}
-      {isLoading && <p className="py-10 text-sm text-muted-foreground">{t('common.loading')}</p>}
+      {isLoading && <Loading />}
       {!isLoading && skills.length === 0 && (
         <EmptyState
           icon={<BookOpenIcon />}

@@ -239,7 +239,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
                   type="button"
                   aria-label={t('palette.clear')}
                   onClick={() => { setQuery(''); setSelected(0); inputRef.current?.focus(); }}
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
                   <XIcon className="size-3.5" />
                 </button>
@@ -264,7 +264,7 @@ export function CommandPalette({ open, onClose, onOpenSettings, onOpenRag, onOpe
                 const base = flat.findIndex((e) => e.id === group.items[0]?.id);
                 return (
                   <div key={group.key}>
-                    <div className="px-2 pt-3 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{group.label}</div>
+                    <div className="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground">{group.label}</div>
                     {group.items.map((entry, i) => {
                       const index = base + i;
                       const active = index === clampedSelected;

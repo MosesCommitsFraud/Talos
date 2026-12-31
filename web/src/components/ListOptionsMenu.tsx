@@ -1,4 +1,4 @@
-import { ListFilterIcon } from '@/lib/icons';
+import { SlidersHorizontalIcon } from '@/lib/icons';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -125,13 +125,13 @@ export function ListOptionsMenu({
             // button writes its own open/closed state into that attribute.
             className={cn(END_BUTTON, className)}
           >
-            <ListFilterIcon />
+            <SlidersHorizontalIcon />
           </button>
         </MenuTrigger>
       </Tooltip>
       <MenuPopup
         align="start"
-        className={cn(POPUP_CLASS, 'w-max min-w-56')}
+        className={cn(POPUP_CLASS, 'min-w-56')}
         onCloseAutoFocus={(event) => {
           if (!newSectionPending.current) return;
           newSectionPending.current = false;

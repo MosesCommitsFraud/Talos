@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDownIcon, FolderMinusIcon, PencilIcon, PlusIcon } from '@/lib/icons';
+import { PlusIcon } from '@/lib/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setSessionSection } from '@/api/client';
@@ -17,7 +17,7 @@ import {
   ContextMenuTrigger,
 } from '../ui/menu';
 import { Tooltip } from '../ui/misc';
-import { END_BUTTON, HEADER, ON_HEAD_HOVER, RowInput } from './parts';
+import { END_BUTTON, GroupHeader, ON_HEAD_HOVER, RowInput } from './parts';
 
 /** A section's own block header: name and fold caret, its sort order, and a plus
  *  for a new chat inside it. Renamed or removed from its context menu. Like a project it has no row of its own on the
@@ -73,18 +73,8 @@ export function SectionHeader({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className={HEADER}>
-          <button
-            type="button"
-            onClick={() => toggle(name)}
-            aria-expanded={!collapsed}
-            className="flex h-full min-w-0 flex-1 items-center gap-1 text-left hover:text-muted-foreground"
-          >
-            <span className="min-w-0 truncate">{name}</span>
-            <ChevronDownIcon className={cn('size-3.5 shrink-0', collapsed ? '-rotate-90' : ON_HEAD_HOVER)} />
-            {collapsed && members.length > 0 && <span className="tabular-nums">{members.length}</span>}
-          </button>
-          <div className="-me-1 flex shrink-0 items-center gap-0.5">
+        <div>
+          <GroupHeader label={name} count={members.length} folded={collapsed} onToggle={() => toggle(name)}>
             <ListOptionsMenu
               {...listMenu}
               sortMode={sortMode}
@@ -102,18 +92,16 @@ export function SectionHeader({
                 <PlusIcon />
               </button>
             </Tooltip>
-          </div>
+          </GroupHeader>
         </div>
       </ContextMenuTrigger>
       <ContextMenuPopup>
-        <ContextMenuItem onSelect={() => setRenaming(true)}>
-          <PencilIcon /> {t('sidebar.renameSection')}
-        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => setRenaming(true)}>{t('sidebar.renameSection')}</ContextMenuItem>
         <ContextMenuSeparator />
         {/* Deletes the section only — its chats move back to the flat list. */}
         <ContextMenuItem onSelect={() => void setSection(null)}>
-          <FolderMinusIcon /> {t('sidebar.deleteSection')}
-          <span className="ms-auto ps-2 text-2xs text-muted-foreground">{t('sidebar.deleteSectionHint')}</span>
+          {t('sidebar.deleteSection')}
+          <span className="ms-auto ps-4 text-xs text-faint">{t('sidebar.deleteSectionHint')}</span>
         </ContextMenuItem>
       </ContextMenuPopup>
     </ContextMenu>

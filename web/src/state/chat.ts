@@ -5,6 +5,7 @@ import { documentFileName, isPreviewable, samePath } from '@/lib/files';
 import { timestampMs } from '@/lib/utils';
 import { queryClient } from '@/lib/queryClient';
 import i18n from '@/i18n';
+import { toastAction } from '@/components/ui/toast';
 import { StreamSmoother } from '@/lib/streamSmoother';
 import { usePrefs } from './prefs';
 import { switchDockLayout, useUi } from './ui';
@@ -693,6 +694,21 @@ export function coldLoadMessage(m: HistoryMessage, sessionId: string): UiMessage
   });
 }
 
+/** Gives the user's messages the row ids the server stored them under, newest
+ *  first. Only those: a turn with tools is several bubbles here and one row
+ *  there, so the two lists do not line up as a whole. */
+export function withUserIds(messages: UiMessage[], ids: Array<string | undefined>): UiMessage[] {
+  let at = ids.length;
+  const out = messages.slice();
+  for (let i = out.length - 1; i >= 0 && at > 0; i -= 1) {
+    if (out[i].role !== 'user' || out[i].queuedMidTurn) continue;
+    at -= 1;
+    const dbId = ids[at];
+    if (dbId && dbId !== out[i].dbId) out[i] = { ...out[i], dbId };
+  }
+  return out;
+}
+
 declare global {
   interface Window { __talosChat?: typeof useChat }
 }
@@ -1326,15 +1342,12 @@ export const useChat = create<ChatState>((set, get) => {
       // sessions are marked stale for their next open.
       void queryClient.invalidateQueries({ queryKey: ['artifacts', sid] });
       // Quiet re-sync: the stream only reports the assistant row id; pull
-      // history once so the user message gets its db id too (enables
-      // edit/delete without a manual reload).
+      // history once so the user message gets its db id too, which rewinding
+      // and forking at it need.
       try {
         const detail = await fetchSession(sid);
-        const hist = (detail.history ?? []).filter((m) => m.role === 'user' || m.role === 'assistant');
-        const msgs = get().runtimes[sid]?.messages ?? [];
-        if (hist.length === msgs.length) {
-          writeRuntime(sid, () => ({ messages: msgs.map((m, i) => ({ ...m, dbId: hist[i]?.metadata?._db_id ?? m.dbId })) }));
-        }
+        const ids = (detail.history ?? []).filter((m) => m.role === 'user').map((m) => m.metadata?._db_id as string | undefined);
+        writeRuntime(sid, (rt) => ({ messages: withUserIds(rt.messages, ids) }));
       } catch { /* best-effort */ }
     } catch (err) {
       // Aborted or failed mid-reveal: keep the text that actually arrived.
@@ -1556,9 +1569,22 @@ export const useChat = create<ChatState>((set, get) => {
     const idx = messages.findIndex((m) => m.id === msgId);
     if (idx < 0) return;
     const dropped = messages.slice(idx).map((m) => m.dbId).filter((id): id is string => !!id);
-    pendingRewinds.set(sessionId, [...(pendingRewinds.get(sessionId) ?? []), ...dropped]);
+    const before = pendingRewinds.get(sessionId) ?? [];
+    const rewound = [...before, ...dropped];
+    pendingRewinds.set(sessionId, rewound);
     writeRuntime(sessionId, () => ({ messages: messages.slice(0, idx) }));
     set({ composerPrefill: prefillFrom(messages[idx]) });
+    toastAction('messages.rewound', {
+      labelKey: 'messages.redo',
+      run: () => {
+        // Only while nothing followed it: the next message makes it final.
+        if (pendingRewinds.get(sessionId) !== rewound) return;
+        if (before.length) pendingRewinds.set(sessionId, before);
+        else pendingRewinds.delete(sessionId);
+        writeRuntime(sessionId, () => ({ messages }));
+        if (get().sessionId === sessionId) set({ composerPrefill: { text: '', attachments: [] } });
+      },
+    });
   },
 
   forkFrom: async (msgId) => {

@@ -5,10 +5,11 @@ import type { Call, Live, Point, Server } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
 import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
 import { Segmented } from '../ui/segmented';
-import { Badge, Empty, Section, StatGrid } from '../users/parts';
+import { Empty, Panel, Section, StatGrid } from '../users/parts';
 import { ChartBoard, type DataFn } from './ChartBoard';
 import { Sparkline } from './LineChart';
 import { CALL_COLS, CALL_HEADS, ROLE_ORDER, SERVER_COLS, SERVER_HEADS, hostOf, serverColor, serverName, useFmt } from './shared';
+import { Badge, Dot, Status } from '../ui/badge';
 
 
 function num(v: unknown): number | null {
@@ -26,15 +27,7 @@ function sum(servers: Server[], key: keyof Point): number | null {
 
 function StatusDot({ status }: { status: Server['status'] }) {
   const { t } = useTranslation();
-  return (
-    <span
-      title={t(`monitoring.status.${status}`)}
-      className={cn(
-        'inline-block size-2 shrink-0 rounded-full',
-        status === 'ok' ? 'bg-success' : status === 'down' ? 'bg-destructive' : 'bg-muted-foreground/40',
-      )}
-    />
-  );
+  return <Dot tone={status === 'ok' ? 'success' : status === 'down' ? 'danger' : 'neutral'} title={t(`monitoring.status.${status}`)} />;
 }
 
 export function Roles({ server }: { server: Server }) {
@@ -44,7 +37,7 @@ export function Roles({ server }: { server: Server }) {
   return (
     <span className="flex flex-wrap gap-1">
       {roles.map((r) => (
-        <Badge key={r} tone={r === 'main' ? 'primary' : 'muted'}>
+        <Badge key={r}>
           {t(`monitoring.roles.${r}`)}
         </Badge>
       ))}
@@ -79,10 +72,8 @@ function ServerTable({ servers }: { servers: Server[] }) {
                       <StatusDot status={s.status} />
                       {s.sleep_state && s.sleep_state !== 'awake' && <Badge>{t('monitoring.live.sleeping')}</Badge>}
                     </span>
-                    <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-                      <span className="truncate">{hostOf(s)}</span>
-                      <Roles server={s} />
-                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{hostOf(s)}</span>
+                    <span className="mt-1.5 block empty:hidden"><Roles server={s} /></span>
                   </span>
                 </FigureLead>
                 {ok ? (
@@ -143,7 +134,7 @@ function ServerDetails({ server: s }: { server: Server }) {
     rows.push([t('monitoring.details.specAccept'), `${f.pct(now?.spec_accept)} · ${t('monitoring.details.sinceStart')} ${f.pct(tot.spec_accept)}`]);
   }
   return (
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 border-b-[0.5px] border-border bg-muted/30 px-4 py-3 text-xs @lg/table:grid-cols-[12rem_minmax(0,1fr)] @lg/table:px-7">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 border-b-[0.5px] border-border bg-layer-1 px-4 py-4 text-xs @lg/table:grid-cols-[12rem_minmax(0,1fr)] @lg/table:px-11">
       {rows.map(([k, v]) => (
         <Fragment key={k}>
           <dt className="text-muted-foreground @max-lg/table:mt-1">{k}</dt>
@@ -175,7 +166,7 @@ function CallsTable({ calls, now }: { calls: Call[]; now: number }) {
           </Figure>
           <Figure col={1} className="truncate" title={c.endpoint}>{c.model}</Figure>
           <Figure col={2}>
-            <Badge tone={c.phase === 'generating' ? 'primary' : 'muted'}>{t(`monitoring.live.phases.${c.phase}`)}</Badge>
+            <Status tone="neutral" busy={c.phase === 'generating'}>{t(`monitoring.live.phases.${c.phase}`)}</Status>
           </Figure>
           <Figure col={3}>{f.secs(Math.max(c.elapsed, now - c.started))}</Figure>
           <Figure col={4}>{f.secs(c.ttft)}</Figure>
@@ -194,9 +185,9 @@ function UsersTable({ live }: { live: Live }) {
   if (!live.users.length) return <Empty>{t('monitoring.live.noUsers')}</Empty>;
   const max = Math.max(1, ...live.users.map((u) => u.running + u.finished));
   return (
-    <div className="grid grid-cols-[minmax(6.5rem,auto)_minmax(1rem,1fr)_auto_auto] items-center gap-x-3 text-xs">
+    <Panel className="grid grid-cols-[minmax(6.5rem,auto)_minmax(1rem,1fr)_auto_auto] items-center gap-x-4">
       {live.users.map((u) => (
-        <div key={u.user} className="col-span-4 grid h-7 grid-cols-subgrid items-center">
+        <div key={u.user} className="col-span-4 grid min-h-11 grid-cols-subgrid items-center py-2">
           <span className="max-w-48 truncate" title={u.models.join(', ')}>
             {u.user === '(inkognito)' ? (
               <span className="italic text-muted-foreground">{t('monitoring.live.incognito')}</span>
@@ -206,7 +197,7 @@ function UsersTable({ live }: { live: Live }) {
               u.user
             )}
           </span>
-          <span className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <span className="flex h-1.5 overflow-hidden rounded-[2px] bg-layer-3" aria-hidden>
             <span className="block h-full bg-primary" style={{ width: `${(u.running / max) * 100}%` }} />
             <span
               className="block h-full"
@@ -221,7 +212,7 @@ function UsersTable({ live }: { live: Live }) {
           <span className="text-right tabular-nums text-muted-foreground">{t('monitoring.live.chars', { v: f.compact(u.chars) })}</span>
         </div>
       ))}
-    </div>
+    </Panel>
   );
 }
 
@@ -302,11 +293,11 @@ export function LiveTab({ live }: { live: Live }) {
         }
       />
 
-      <Section title={t('monitoring.live.users')} action={<span className="text-2xs text-muted-foreground">{t('monitoring.live.usersHint')}</span>}>
+      <Section title={t('monitoring.live.users')} action={<span className="text-xs text-muted-foreground">{t('monitoring.live.usersHint')}</span>}>
         <UsersTable live={live} />
       </Section>
 
-      <Section title={t('monitoring.live.calls')} action={<span className="text-2xs text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
+      <Section title={t('monitoring.live.calls')} action={<span className="text-xs text-muted-foreground">{t('monitoring.live.callsHint')}</span>}>
         <CallsTable calls={live.calls} now={live.now} />
       </Section>
     </div>

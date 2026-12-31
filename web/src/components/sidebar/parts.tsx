@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@/api/types';
 import type { SortMode } from '@/state/prefs';
 import { cn, timestampMs } from '@/lib/utils';
+import { Spinner } from '../ui/spinner';
 
 /** One row of the sidebar: 28 px, muted until the pointer is on it. */
 export const ROW =
   'relative flex h-7 w-full items-center rounded-md text-sm leading-4 text-muted-foreground hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground has-[[data-state=open]]:bg-hover has-[[data-state=open]]:text-foreground pointer-coarse:h-10';
 export const ROW_ACTIVE = 'bg-pressed text-foreground hover:bg-pressed data-[state=open]:bg-pressed has-[[data-state=open]]:bg-pressed';
-/** Rows of one group stand 2 px apart, groups 18 px. */
-export const GROUP = 'mb-[1.125rem] flex flex-col gap-0.5';
-/** A group's name, quieter than its rows. */
-export const HEADER = 'group/head flex h-7 shrink-0 items-center px-2 text-xs font-medium text-faint';
+/** Rows of one group stand 3 px apart, groups 18 px. */
+export const GROUP = 'mb-[1.125rem] flex flex-col gap-[3px]';
+/** A group's name, quieter than its rows. All of it folds the group. */
+export const HEADER =
+  'group/head relative flex h-7 shrink-0 items-center rounded-md text-sm leading-4 text-faint hover:bg-hover hover:text-muted-foreground has-[[data-state=open]]:bg-hover pointer-coarse:h-10';
+/** The rest of a long list, or of what is folded away. */
+export const MORE_ROW =
+  'flex h-7 w-full items-center rounded-md px-2 text-left text-sm leading-4 font-medium text-faint outline-none hover:bg-hover hover:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:h-10';
 /** The small square buttons at a row's or a header's end. */
 export const END_BUTTON =
   'flex size-5 shrink-0 items-center justify-center rounded-sm text-icon-muted outline-none hover:bg-hover hover:text-icon focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-hover aria-expanded:text-icon pointer-coarse:size-8 [&_svg]:size-4';
@@ -43,7 +48,7 @@ export function RowInput({
       autoFocus
       value={draft}
       placeholder={placeholder}
-      onFocus={(e) => e.target.select()}
+      onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => finish(draft.trim())}
       onKeyDown={(e) => {
@@ -51,10 +56,40 @@ export function RowInput({
         if (e.key === 'Escape') finish(null);
       }}
       className={cn(
-        'h-7 w-full shrink-0 rounded-md bg-background px-2 text-sm text-foreground shadow-field outline-1 -outline-offset-1 outline-ring placeholder:text-faint',
+        // Written in the row itself, no field drawn round it.
+        'h-7 w-full shrink-0 rounded-md bg-pressed px-2 text-sm font-medium text-foreground outline-none placeholder:font-normal placeholder:text-faint pointer-coarse:h-10',
         className,
       )}
     />
+  );
+}
+
+/** The head of a group: its name, which folds and unfolds it, how many are in
+ *  there while it is folded, and the group's own buttons at the end. */
+export function GroupHeader({ label, count, folded, onToggle, children }: {
+  label: string;
+  count: number;
+  folded: boolean;
+  onToggle: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={HEADER}>
+      <button
+        type="button"
+        aria-expanded={!folded}
+        onClick={onToggle}
+        className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md ps-2 pe-1 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        <span className="min-w-0 truncate">{label}</span>
+        {folded && count > 0 && (
+          <span className="flex h-3.5 min-w-3.5 shrink-0 items-center justify-center rounded-full bg-layer-3 px-1 text-[0.625rem] leading-none text-faint tabular-nums">
+            {count}
+          </span>
+        )}
+      </button>
+      {children && <div className="flex shrink-0 items-center gap-0.5 pe-1">{children}</div>}
+    </div>
   );
 }
 
@@ -108,17 +143,15 @@ export function useHoverShortcuts(run: (key: string) => boolean, enabled: boolea
 export type RowStatus = 'working' | 'awaiting' | 'unread';
 
 /** The mark at a row's end: accent when something finished or is unread, yellow
- *  when a chat waits for the user, an open ring while it is being answered. It
- *  stands still on purpose; movement belongs to the chat itself. */
+ *  when a chat waits for the user, the spinner while it is being answered. */
 export function StatusMark({ status, label }: { status: RowStatus; label: string }) {
+  if (status === 'working') return <Spinner className="size-3.5" label={label} />;
   return (
-    <svg viewBox="0 0 8 8" role="img" aria-label={label} className="size-[7px] shrink-0 overflow-visible">
-      {status === 'working' ? (
-        <circle cx="4" cy="4" r="3.4" fill="none" strokeWidth="1.2" className="stroke-icon-muted" />
-      ) : (
-        <circle cx="4" cy="4" r="4" className={status === 'awaiting' ? 'fill-warning' : 'fill-primary'} />
-      )}
-    </svg>
+    <span
+      role="img"
+      aria-label={label}
+      className={cn('size-[7px] shrink-0 rounded-full', status === 'awaiting' ? 'bg-warning' : 'bg-primary')}
+    />
   );
 }
 

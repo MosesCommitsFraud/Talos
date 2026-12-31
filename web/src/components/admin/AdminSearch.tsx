@@ -602,7 +602,7 @@ export function AdminSearch({ pages, icons, admin }: {
         return (
           <div key={hit.id}>
             {first && (
-              <div className={cn('px-2 pb-1 text-xs font-medium text-faint', i === 0 ? 'pt-1.5' : 'pt-3')}>
+              <div className={cn('px-2 pb-1 text-xs text-faint', i === 0 ? 'pt-1.5' : 'pt-3')}>
                 {t(`admin.searchGroups.${hit.group}`)}
               </div>
             )}
@@ -619,8 +619,8 @@ export function AdminSearch({ pages, icons, admin }: {
                 i === shown ? 'bg-hover text-strong' : 'text-foreground',
               )}
             >
-              <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">{hit.icon}</span>
-              <span className="min-w-0 flex-1 pt-px">
+              <span className="flex h-[1.125rem] w-4 shrink-0 items-center justify-center text-icon-muted [&_svg]:size-4">{hit.icon}</span>
+              <span className="min-w-0 flex-1">
                 <span className="block truncate">
                   <Mark text={hit.title} words={words} />
                 </span>
@@ -693,7 +693,7 @@ export function AdminSearch({ pages, icons, admin }: {
                     setValue('');
                     inputRef.current?.focus();
                   }}
-                  className="flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <XIcon className="size-3.5" />
                 </button>
@@ -720,7 +720,7 @@ export function AdminSearch({ pages, icons, admin }: {
               setValue('');
               inputRef.current?.focus();
             }}
-            className="flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <XIcon className="size-3.5" />
           </button>
@@ -733,9 +733,8 @@ export function AdminSearch({ pages, icons, admin }: {
         )}
       </label>
       {open && typed && (
-        <div className={cn(panel, 'pop-in absolute top-8 left-0 z-50 w-[24rem]')}>
+        <div className={cn(panel, 'popup-in absolute inset-x-0 top-8 z-50')}>
           {results}
-          {hits.length > 0 && footer}
         </div>
       )}
     </div>

@@ -15,7 +15,7 @@ export type SkillEditorTarget = { mode: 'new' } | { mode: 'edit'; name: string }
 
 export const CHECK_ICON = {
   error: <XCircleIcon className="size-3.5 shrink-0 text-destructive-foreground" />,
-  warn: <AlertTriangleIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />,
+  warn: <AlertTriangleIcon className="size-3.5 shrink-0 text-warning" />,
   info: <InfoIcon className="size-3.5 shrink-0 text-muted-foreground" />,
 };
 

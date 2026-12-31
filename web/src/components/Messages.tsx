@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon, PinIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon } from '@/lib/icons';
+import { CheckIcon, CopyIcon, PinIcon, ScanSearchIcon, ForkIcon, Undo2Icon } from '@/lib/icons';
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
@@ -597,7 +597,7 @@ function ForkAction({ msg }: { msg: UiMessage }) {
   };
   return (
     <ActionIcon label={t('messages.forkHere')} onClick={() => void fork()}>
-      <Share2Icon />
+      <ForkIcon />
     </ActionIcon>
   );
 }
@@ -605,7 +605,7 @@ function ForkAction({ msg }: { msg: UiMessage }) {
 /** Someone else's chat in a shared project: only they write in it. */
 const useReadOnlyChat = () => useChat((s) => !!s.sessionId && !!s.readOnlyChats[s.sessionId]);
 
-function UserActions({ msg }: { msg: UiMessage }) {
+function UserActions({ msg, newest }: { msg: UiMessage; newest: boolean }) {
   const { t } = useTranslation();
   const rewindTo = useChat((s) => s.rewindTo);
   const streaming = useChat((s) => s.streaming);
@@ -615,12 +615,12 @@ function UserActions({ msg }: { msg: UiMessage }) {
   return (
     <>
       <CopyAction text={msg.content} />
+      {canBranch && <ForkAction msg={msg} />}
       {canBranch && !streaming && (
-        <ActionIcon label={t('messages.rewind')} onClick={() => rewindTo(msg.id)}>
-          <RotateCcwIcon />
+        <ActionIcon label={t(newest ? 'messages.undo' : 'messages.rewind')} onClick={() => rewindTo(msg.id)}>
+          <Undo2Icon />
         </ActionIcon>
       )}
-      {canBranch && <ForkAction msg={msg} />}
     </>
   );
 }
@@ -1098,6 +1098,7 @@ export function Messages() {
       blocks.push({ kind: 'turn', turn });
     }
   }
+  const lastUser = blocks.map((b) => b.kind).lastIndexOf('user');
 
   return (
    <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1140,8 +1141,8 @@ export function Messages() {
               {/* In the gap to the next block, which is there anyway: nothing
                   moves when the pointer brings it up. */}
               <div className="absolute end-0 top-full flex h-7 items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+                <UserActions msg={block.msg} newest={index === lastUser} />
                 <MessageTime ts={block.msg.createdAt} />
-                <UserActions msg={block.msg} />
               </div>
             </div>
           ) : (

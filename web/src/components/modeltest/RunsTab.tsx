@@ -26,17 +26,27 @@ import { cn } from '@/lib/utils';
 import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
 import { askConfirm } from '../ui/ask';
 import { Markdown } from '../Markdown';
-import { StatusBadge, type TaskState } from '../TaskRow';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogSection } from '../ui/dialog';
 import { Field, FormGrid, Input, OnOff } from '../ui/misc';
 import { Select } from '../ui/select';
 import { toastText } from '../ui/toast';
 import { GRADE_KEYS, LimitFields } from './SettingsTab';
+import { Status } from '../ui/badge';
 
 const LIVE: RunStatus[] = ['queued', 'running', 'grading'];
 
-function badgeState(status: string): Exclude<TaskState, 'ahead'> {
+function RunStatus({ status, className }: { status: string; className?: string }) {
+  const { t } = useTranslation();
+  const state = stateOf(status);
+  return (
+    <Status tone={state === 'failed' ? 'danger' : state === 'done' ? 'success' : 'neutral'} busy={state === 'running'} className={className}>
+      {t(`modelTest.status.${status}`)}
+    </Status>
+  );
+}
+
+function stateOf(status: string): 'running' | 'done' | 'failed' | 'stopped' {
   if (status === 'running' || status === 'grading' || status === 'queued') return 'running';
   if (status === 'done' || status === 'graded' || status === 'answered') return 'done';
   if (status === 'failed') return 'failed';
@@ -79,9 +89,7 @@ export function RunsTab({ onOpenSettings }: { onOpenSettings: () => void }) {
               >
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 truncate font-medium text-strong">{r.label}</span>
-                  <StatusBadge state={badgeState(r.status)} className="ml-auto shrink-0">
-                    {t(`modelTest.status.${r.status}`)}
-                  </StatusBadge>
+                  <RunStatus status={r.status} className="ms-auto" />
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{r.model}</div>
                 <div className="text-xs text-muted-foreground">
@@ -192,7 +200,7 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
 
       <div className="rounded-lg bg-card shadow-hairline-muted p-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <StatusBadge state={badgeState(run.status)}>{t(`modelTest.status.${run.status}`)}</StatusBadge>
+          <RunStatus status={run.status} />
           <span>{t('modelTest.runs.progress', { asked: p.asked, total: p.total, graded: p.graded })}</span>
           {run.current_question && (
             <span className="text-muted-foreground">
@@ -204,7 +212,7 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
           <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
         </div>
         {run.grader_paused_until && (
-          <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
+          <p className="mt-2 text-sm text-warning">
             {t('modelTest.runs.graderPaused', { time: fmtTime(run.grader_paused_until) })}
           </p>
         )}
@@ -235,7 +243,7 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
       </div>
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-strong">{t('modelTest.runs.assessment')}</h3>
+        <h3 className="mb-2 text-sm font-medium text-strong">{t('modelTest.runs.assessment')}</h3>
         {run.assessment ? (
           <div className="rounded-lg bg-card shadow-hairline-muted p-4 text-sm">
             <Markdown text={run.assessment} />
@@ -250,7 +258,7 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
       )}
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-strong">{t('modelTest.runs.results')}</h3>
+        <h3 className="mb-2 text-sm font-medium text-strong">{t('modelTest.runs.results')}</h3>
         <ResultsTable rows={run.results} onOpen={setOpenResult} />
       </section>
 
@@ -279,7 +287,7 @@ function ResultsTable({ rows, onOpen }: { rows: ResultRow[]; onOpen: (id: number
           <FigureRow key={r.id} onClick={() => onOpen(r.id)}>
             <FigureLead className="truncate font-mono">{r.question_id}</FigureLead>
             <Figure col={1}>{r.run_no}</Figure>
-            <Figure col={2}><StatusBadge state={badgeState(r.status)}>{t(`modelTest.status.${r.status}`)}</StatusBadge></Figure>
+            <Figure col={2}><RunStatus status={r.status} /></Figure>
             <Figure col={3}>{num(r.metrics['Antwortzeit [s]'])}</Figure>
             <Figure col={4}>{num(r.metrics['Tokens/s'])}</Figure>
             <Figure col={5}>

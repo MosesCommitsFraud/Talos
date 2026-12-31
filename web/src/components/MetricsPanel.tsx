@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
 import { PaneEmpty } from './PaneEmpty';
 import { BarList, StatGrid, useHoverTip, useNum } from './users/parts';
+import { Loading } from './ui/spinner';
 
 /* Admin pane in the right dock: the open chat's turn metrics as charts. Same
  * rows as the CSV export (src/turn_metrics_export.py) plus their `detail` —
@@ -258,7 +259,7 @@ export function MetricsPane() {
         {isError ? (
           <p className="py-8 text-center text-sm text-destructive-foreground">{(error as Error).message}</p>
         ) : !data ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t('common.loading')}</p>
+          <Loading />
         ) : !total ? (
           <PaneEmpty>{t('metrics.empty')}</PaneEmpty>
         ) : (

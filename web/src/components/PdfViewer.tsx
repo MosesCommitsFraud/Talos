@@ -5,7 +5,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
-  LoaderCircleIcon,
   Maximize2Icon,
   PrinterIcon,
   RotateCwIcon,
@@ -16,6 +15,7 @@ import {
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer as PdfTextLayer } from 'pdfjs-dist';
 import { Button } from './ui/button';
 import { Tooltip } from './ui/misc';
+import { Loader } from './ui/spinner';
 
 type PdfViewerProps = {
   blob: Blob;
@@ -413,7 +413,7 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
               className={`h-7 w-32 rounded-md bg-background ps-7 pe-6 text-xs shadow-field outline-none focus-visible:outline-2 focus-visible:outline-ring`}
             />
             <button type="button" onClick={() => void findNext()} disabled={!query.trim() || searching} aria-label={t('preview.findNext')} className="absolute right-0 top-0 flex size-7 items-center justify-center text-muted-foreground disabled:opacity-40">
-              {searching ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : <ChevronDownIcon className="size-3.5" />}
+              {searching ? <Loader className="size-3.5" /> : <ChevronDownIcon className="size-3.5" />}
             </button>
             <span className="sr-only" aria-live="polite">{noResults ? t('preview.noResults') : searchResultPage ? t('preview.matchOnPage', { page: searchResultPage }) : ''}</span>
           </div>
@@ -430,7 +430,7 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto scroll-smooth px-3 pt-px pb-8">
-        {loading && <div className="flex h-full items-center justify-center"><LoaderCircleIcon className="size-5 animate-spin text-muted-foreground" /></div>}
+        {loading && <div className="flex h-full items-center justify-center"><Loader className="size-4.5 text-icon-muted" /></div>}
         <div className="flex min-w-max flex-col items-center gap-4">
           {document && firstViewport && Array.from({ length: document.numPages }, (_, index) => (
             <PageCanvas

@@ -5,9 +5,10 @@ import { fetchUserPref, saveUserPref } from '@/api/client';
 import { KeybindingPill } from '../ui/kbd';
 import { toast } from '../ui/toast';
 import { Page, Row, Section } from './parts';
+import { Loading } from '../ui/spinner';
 
 const KEYBIND_KEYS = [
-  'search', 'toggle_sidebar', 'new_session', 'star_session',
+  'search', 'toggle_sidebar', 'new_session', 'dictate', 'star_session',
   'delete_session', 'admin_panel', 'cancel',
 ];
 
@@ -88,7 +89,7 @@ export function ShortcutsPanel() {
     onSuccess: () => toast('toasts.shortcutSaved'),
     onSettled: () => qc.invalidateQueries({ queryKey: ['userPref', 'keybinds'] }),
   });
-  if (!isSuccess) return <Page><p className="text-sm text-muted-foreground">{t('common.loading')}</p></Page>;
+  if (!isSuccess) return <Page><Loading className="min-h-60" /></Page>;
   return (
     <Page>
       <Section title={t('settings.shortcuts.title')}>

@@ -5,19 +5,48 @@ import { CheckIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
 /* ── Tooltip ── */
-export const TooltipProvider = TooltipPrimitive.Provider;
+/** How long the pointer rests before a tip shows, and for how long after one
+ *  has closed the next one opens at once. */
+export const TIP_DELAY = 600;
+export const TIP_SKIP = 300;
+export const TIP = 'tooltip-in pointer-events-none z-[90] max-w-80 rounded-sm bg-popover px-1.5 py-1 text-2xs font-medium tracking-[0.05px] break-words text-foreground tabular-nums shadow-floating select-none';
+
+export const TooltipProvider = ({ children }: { children: React.ReactNode }) => (
+  <TooltipPrimitive.Provider delayDuration={TIP_DELAY} skipDelayDuration={TIP_SKIP}>{children}</TooltipPrimitive.Provider>
+);
 
 export function Tooltip({ label, children, side = 'bottom', open, onOpenChange }: { label: React.ReactNode; children: React.ReactNode; side?: 'top' | 'bottom' | 'left' | 'right'; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   return (
-    <TooltipPrimitive.Root delayDuration={400} open={open} onOpenChange={onOpenChange}>
+    <TooltipPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side={side}
-          sideOffset={6}
-          className="tooltip-in z-[90] max-w-80 origin-[var(--radix-tooltip-content-transform-origin)] rounded-sm bg-popover px-1.5 py-1 text-2xs font-medium text-foreground shadow-floating"
+          sideOffset={4}
+          collisionPadding={8}
+          className={cn(TIP, 'origin-[var(--radix-tooltip-content-transform-origin)]')}
         >
           {label}
+        </TooltipPrimitive.Content>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
+  );
+}
+
+/** Something a control has to say right now, over it until it is settled. Comes
+ *  and goes with its content, not with the pointer. */
+export function Notice({ content, children }: { content: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <TooltipPrimitive.Root open>
+      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Content
+          side="top"
+          sideOffset={8}
+          collisionPadding={8}
+          className="z-[90] max-w-[min(22.5rem,calc(100vw-1rem))] rounded-lg bg-popover px-2.5 py-2 text-foreground shadow-floating"
+        >
+          {content}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>
@@ -132,7 +161,7 @@ export function Field({ label, hint, className, children }: {
 export function FormGrid({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="@container/form">
-      <div className={cn('grid grid-cols-1 max-w-2xl gap-x-4 gap-y-3 @lg/form:grid-cols-2', className)} {...props} />
+      <div className={cn('grid grid-cols-1 max-w-2xl gap-x-4 gap-y-5 @lg/form:grid-cols-2', className)} {...props} />
     </div>
   );
 }

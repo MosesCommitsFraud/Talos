@@ -52,7 +52,7 @@ function TextFace({ sessionId, file }: { sessionId: string; file: SessionFile })
   const kind = previewKind(file.name, file.mime);
   const { data, isError } = useArtifactText(sessionId, file, true);
   if (isError) return <Glyph file={file} />;
-  if (data === undefined) return <div className="size-full animate-pulse bg-muted" />;
+  if (data === undefined) return <div className="size-full bg-layer-2" />;
   let body: React.ReactNode;
   if (kind === 'markdown') {
     body = <div className="text-lg leading-relaxed text-strong"><Markdown text={data} /></div>;
@@ -102,7 +102,7 @@ function SheetFace({ sessionId, file }: { sessionId: string; file: SessionFile }
     staleTime: 60_000,
   });
   if (isError) return <Glyph file={file} />;
-  if (!data) return <div className="size-full animate-pulse bg-muted" />;
+  if (!data) return <div className="size-full bg-layer-2" />;
   return (
     <div className="size-full overflow-hidden bg-card">
       <div className="w-[200%] origin-top-left scale-50 p-4"><MiniGrid rows={data} /></div>

@@ -17,11 +17,13 @@ import {
   type UserPrivileges,
 } from '@/api/client';
 import { cn } from '@/lib/utils';
+import { UserAvatar } from '../users/parts';
 import { askConfirm, askText } from '../ui/ask';
 import { Button } from '../ui/button';
 import { toast, toastError, toastText } from '../ui/toast';
 import { Page, Row, Section } from './parts';
 import { Field, FormGrid, Input, OnOff } from '../ui/misc';
+import { Badge } from '../ui/badge';
 
 /* Mirrors the legacy admin panel's privilege keys (static/js/admin.js);
    labels come from i18n at settings.users.priv.<key>. */
@@ -151,7 +153,7 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
       {readOnly && (
         <p className="pt-1.5 pb-1 text-xs text-muted-foreground">{t('settings.users.adminReadOnly')}</p>
       )}
-      <div className="pt-1 pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.features')}</div>
+      <div className="pt-1 pb-0.5 text-2xs font-medium text-muted-foreground">{t('settings.users.features')}</div>
       {PRIV_KEYS.map((key) => (
         <MiniRow key={key} label={t(`settings.users.priv.${key}`)}>
           <OnOff
@@ -162,7 +164,7 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
           />
         </MiniRow>
       ))}
-      <div className="pt-2 pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.tools')}</div>
+      <div className="pt-2 pb-0.5 text-2xs font-medium text-muted-foreground">{t('settings.users.tools')}</div>
       {TOOL_PRIV_KEYS.map((key) => (
         <MiniRow key={key} label={t(`settings.users.priv.${key}`)} hint={t(`settings.users.privHint.${key}`)}>
           <OnOff
@@ -173,7 +175,7 @@ function PrivilegesPanel({ user, onSaved, readOnly }: {
           />
         </MiniRow>
       ))}
-      <div className="pt-2 pb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">{t('settings.users.limits')}</div>
+      <div className="pt-2 pb-0.5 text-2xs font-medium text-muted-foreground">{t('settings.users.limits')}</div>
       <MiniRow
         label={t('settings.users.dailyLimit')}
         hint={readOnly ? t('settings.users.noLimit') : t('settings.users.dailyLimitHint')}
@@ -252,13 +254,11 @@ function UserRow({ user, currentUser, adminCount, onChanged }: {
         className="flex cursor-pointer flex-wrap items-center gap-3 py-2.5"
         onClick={() => setOpen((v) => !v)}
       >
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-link">
-          {(user.display_name || user.username).slice(0, 1).toUpperCase()}
-        </div>
+        <UserAvatar name={user.display_name || user.username} className="size-7 text-xs" />
         <div className="min-w-0 flex-1">
           <span className="truncate text-sm">{user.display_name || user.username}</span>
           {user.is_admin
-            && <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-link">{t('settings.users.admin')}</span>}
+            && <Badge className="ms-2 align-[1px]">{t('settings.users.admin')}</Badge>}
           <div className="truncate text-[10px] text-muted-foreground">
             {user.display_name ? user.username : t('settings.users.manageHint')}
           </div>

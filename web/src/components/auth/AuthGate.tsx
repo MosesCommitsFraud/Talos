@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { fetchAuthStatus, UNAUTHENTICATED_EVENT, type AuthStatus } from '@/api/client';
 import { syncPrefsForUser } from '@/state/prefs';
 import { LoginScreen } from './LoginScreen';
+import { Loader } from '../ui/spinner';
 
 const AUTH_QUERY_KEY = ['auth', 'status'] as const;
 
@@ -52,7 +53,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <Loader className="size-5 text-icon-muted" />
       </div>
     );
   }

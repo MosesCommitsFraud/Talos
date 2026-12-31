@@ -13,6 +13,7 @@ import { HtmlPreview } from './HtmlPreview';
 import { CsvView, WorkbookView, type Sheet } from './SheetView';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
+import { Loading } from './ui/spinner';
 
 /** Map a code-file extension to a markdown fence language so the shared Markdown
  *  renderer highlights it (and inherits the current theme). */
@@ -736,7 +737,7 @@ export function PreviewContent({ preview }: { preview: PreviewFile | null }) {
         </div>
       )}
       <div ref={selectionRoot} onClickCapture={captureElement} onPointerDown={startDragSelection} onPointerMove={moveDragSelection} onPointerUp={finishDragSelection} onPointerCancel={finishDragSelection} className={`min-h-0 flex-1 overflow-auto ${!editing && (loaded?.kind === 'markdown' || loaded?.kind === 'text' || loaded?.kind === 'code') ? 'scroll-fade [--fade:20px]' : ''} ${markMode ? 'talos-mark-mode cursor-crosshair select-none' : ''}`}>
-      {loading && <p className="px-4 py-6 text-center text-xs text-muted-foreground">{t('common.loading')}</p>}
+      {loading && <Loading />}
       {error && (
         <div className="px-4 py-6 text-center">
           <p className="text-xs text-destructive-foreground">{t('preview.error')}</p>

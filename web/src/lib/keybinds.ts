@@ -9,6 +9,7 @@ export const DEFAULT_KEYBINDS: Record<string, string> = {
   search: 'mod+k',
   toggle_sidebar: 'mod+b',
   new_session: 'ctrl+alt+n',
+  dictate: 'mod+shift+m',
 };
 
 /** The user's keybinds over the defaults. Shares the Settings panel's query,
