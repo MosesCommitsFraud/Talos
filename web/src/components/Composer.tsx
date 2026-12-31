@@ -17,6 +17,7 @@ import { fetchCapabilities, uploadFiles, type UploadedFile } from '@/api/client'
 import { useChat } from '@/state/chat';
 import { usePrefs } from '@/state/prefs';
 import { useUi } from '@/state/ui';
+import { beforeReload } from '@/lib/newVersion';
 import { cn } from '@/lib/utils';
 import { useDictation, type DictationStatus, type Heard } from '@/lib/useDictation';
 import { matchesBinding, useKeybinds } from '@/lib/keybinds';
@@ -185,8 +186,23 @@ function PrimaryAction({
   );
 }
 
-/** What stood in the box, unsent, when the chat was left for another page. */
-let unsent: { text: string; pending: UploadedFile[] } | null = null;
+const KEPT = 'talos:unsent';
+
+/** What stood in the box, unsent, when the chat was left for another page or
+ *  the page reloaded for a new version. */
+type Unsent = { text: string; pending: UploadedFile[] };
+let unsent: Unsent | null = null;
+let shown: { current: Unsent } | null = null;
+try {
+  unsent = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null');
+  sessionStorage.removeItem(KEPT);
+} catch { /* storage disabled: nothing was kept */ }
+beforeReload.add(() => {
+  const kept = shown?.current ?? unsent;
+  try {
+    if (kept && (kept.text || kept.pending.length > 0)) sessionStorage.setItem(KEPT, JSON.stringify(kept));
+  } catch { /* storage disabled */ }
+});
 
 export function Composer() {
   const { t, i18n } = useTranslation();
@@ -217,7 +233,8 @@ export function Composer() {
   useEffect(() => { held.current = { text, pending }; });
   useEffect(() => {
     unsent = null;
-    return () => { unsent = held.current; };
+    shown = held;
+    return () => { unsent = held.current; shown = null; };
   }, []);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);

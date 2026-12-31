@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type * as React from 'react';
 import { fetchAuthStatus, UNAUTHENTICATED_EVENT, type AuthStatus } from '@/api/client';
+import { reloadIfOutdated } from '@/lib/newVersion';
 import { syncPrefsForUser } from '@/state/prefs';
 import { LoginScreen } from './LoginScreen';
 import { Loader } from '../ui/spinner';
@@ -69,6 +70,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         onAuthenticated={() => {
           // Refetch everything: queries that 401ed pre-login are stale.
           qc.invalidateQueries();
+          // The server restarted, perhaps with an update.
+          void reloadIfOutdated();
         }}
       />
     );

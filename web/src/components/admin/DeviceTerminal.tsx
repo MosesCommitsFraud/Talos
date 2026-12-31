@@ -42,6 +42,9 @@ export default function DeviceTerminal() {
         term.onData(data => socket.send(JSON.stringify({ data })));
         term.onResize(size => socket.send(JSON.stringify(size)));
         observer.observe(host.current);
+        // The device starts with a size of its own, also when fitting changes nothing.
+        fit.fit();
+        socket.send(JSON.stringify({ cols: term.cols, rows: term.rows }));
         term.focus();
       } else if (ready) term.write(new Uint8Array(data));
     };
@@ -62,6 +65,9 @@ export default function DeviceTerminal() {
       <Button variant="outline" onClick={connect}>
         {t('admin.device.connect')}
       </Button>}
-    <div ref={host} hidden={!active} className="h-[55vh] rounded-lg bg-black p-3" />
+    {/* The padding stands outside: the fit counts the whole height of its host. */}
+    <div hidden={!active} className="rounded-lg bg-black p-3">
+      <div ref={host} className="h-[55vh] overflow-hidden" />
+    </div>
   </div>;
 }
