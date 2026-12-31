@@ -1,9 +1,10 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DownloadIcon, Maximize2Icon, Minimize2Icon, PanelRightIcon, PlusIcon, XIcon } from '@/lib/icons';
+import { DownloadIcon, GlobeIcon, Maximize2Icon, Minimize2Icon, PanelRightIcon, PlusIcon, XIcon } from '@/lib/icons';
 import { downloadPreviewFile } from '@/api/client';
 import { startDrag } from '@/lib/drag';
 import { displayName } from '@/lib/files';
+import { groundEntries } from '@/lib/turnSources';
 import { lazyNamed } from '@/lib/lazyNamed';
 import { useBgTasks } from '@/lib/useBgTasks';
 import { useNarrowWindow } from '@/lib/useNarrowWindow';
@@ -12,7 +13,7 @@ import { useSlide } from '@/lib/useSlide';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
 import { usePrefs } from '@/state/prefs';
-import { DOCK_PANES, useUi, type DockTab } from '@/state/ui';
+import { DOCK_PANES, useUi, type DockPane, type DockTab } from '@/state/ui';
 import { useAuth } from './auth/AuthGate';
 import { FileTypeIcon } from './FileTypeIcon';
 import { Button } from './ui/button';
@@ -26,6 +27,7 @@ const ContextPane = lazyNamed(() => import('./ContextPane'), 'ContextPane');
 const FilesPane = lazyNamed(() => import('./FilesPane'), 'FilesPane');
 const MetricsPane = lazyNamed(() => import('./MetricsPanel'), 'MetricsPane');
 const PreviewContent = lazyNamed(() => import('./PreviewPanel'), 'PreviewContent');
+const SourcesPane = lazyNamed(() => import('./SourcesPane'), 'SourcesPane');
 const TasksPane = lazyNamed(() => import('./TasksPanel'), 'TasksPane');
 
 const MIN_WIDTH = 340;
@@ -176,7 +178,7 @@ function useRow(slot: React.RefObject<HTMLElement | null>, wanted: number): { ti
   return row;
 }
 
-/** The card right of the chat: the open file, the chat's files, its background
+/** The card right of the chat: the open file, an answer's sources, the chat's files, its background
  *  tasks, for admins its metrics, and what fills the context window. One of
  *  them at a time, each a tab that can be closed; the "+" brings back what is
  *  not open. Its left edge resizes it; spread out, the open file covers the
@@ -188,6 +190,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
   const dock = useUi((s) => s.dock);
   const setDock = useUi((s) => s.setDock);
   const preview = useUi((s) => s.preview);
+  const ground = useUi((s) => s.turnSources);
   const panes = useUi((s) => s.dockPanes);
   const closeTab = useUi((s) => s.closeDockTab);
   const wantsFullscreen = useUi((s) => s.previewFullscreen);
@@ -213,6 +216,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
 
   const tab: DockTab | null =
     dock === 'preview' ? (preview ? 'preview' : null)
+    : dock === 'sources' ? (ground && !previewOnly ? 'sources' : null)
     : previewOnly || !sessionId || (dock === 'metrics' && !isAdmin) ? null
     : dock;
   const { tight, width: cardWidth } = useRow(slot, dragWidth ?? width);
@@ -261,7 +265,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
   const shownTab = tab ?? held.current.tab;
   const shownPreview = tab ? preview : held.current.preview;
   const lies = tab ? over : held.current.over;
-  const names: Record<Exclude<DockTab, 'preview'>, TabEntry> = {
+  const names: Record<DockPane, TabEntry> = {
     files: { value: 'files', label: t('dock.files'), count: outputs.length + inputs.length },
     tasks: { value: 'tasks', label: t('dock.tasks'), count: tasks.length },
     context: { value: 'context', label: t('dock.context') },
@@ -273,6 +277,12 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
       value: 'preview' as const,
       label: displayName(shownPreview.name),
       icon: <FileTypeIcon path={shownPreview.name} mime={shownPreview.mime} className="size-4 shrink-0" />,
+    }] : []),
+    ...(ground && !previewOnly ? [{
+      value: 'sources' as const,
+      label: t('messages.sources'),
+      icon: <GlobeIcon className="size-4 shrink-0 text-icon" />,
+      count: groundEntries(ground).length,
     }] : []),
     ...panes.filter((p) => allowed.includes(p)).map((p) => names[p]),
   ];
@@ -371,6 +381,7 @@ export function RightDock({ previewOnly }: { previewOnly?: boolean }) {
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl"><PreviewContent preview={shownPreview} /></div>
             ) : (
               <div key={shownTab} role="tabpanel" className="scroll-fade min-h-0 flex-1 overflow-y-auto">
+                {shownTab === 'sources' && <SourcesPane />}
                 {shownTab === 'files' && sessionId && <FilesPane sessionId={sessionId} />}
                 {shownTab === 'tasks' && <TasksPane />}
                 {shownTab === 'context' && <ContextPane />}

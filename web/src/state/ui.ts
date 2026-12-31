@@ -1,3 +1,4 @@
+import type { TurnGround } from '@/lib/turnSources';
 import { create } from 'zustand';
 import type { ArtifactSelection } from '@/api/types';
 
@@ -39,10 +40,11 @@ export type SettingsPage = Exclude<AppView, 'chat' | 'projects' | 'artifacts' | 
 export const MAIN_ADMIN_PAGES: readonly SettingsPage[] = ['device', 'plugins'];
 
 /** The tabs of the card right of the chat. */
-export type DockTab = 'preview' | 'files' | 'tasks' | 'metrics' | 'context';
-/** Those that are not a file: opened from the "+" beside the tabs, closed like
+export type DockTab = 'preview' | 'sources' | 'files' | 'tasks' | 'metrics' | 'context';
+/** Those that belong to every chat: opened from the "+" beside the tabs, closed like
  *  any other, and the same in every chat. */
-export type DockPane = Exclude<DockTab, 'preview'>;
+export type DockPane = Exclude<DockTab, 'preview' | 'sources'>;
+const isPane = (tab: DockTab): tab is DockPane => tab !== 'preview' && tab !== 'sources';
 export const DOCK_PANES: readonly DockPane[] = ['files', 'tasks', 'context', 'metrics'];
 
 const PANES_KEY = 'talos-dock-panes';
@@ -151,6 +153,9 @@ interface UiState {
   lastDock: DockTab;
   /** The open tabs besides the file, in their order. */
   dockPanes: DockPane[];
+  /** The answer whose sources have a tab, opened from the chip under it. */
+  turnSources: TurnGround | null;
+  openSources: (ground: TurnGround) => void;
   /** Closes a tab. The one beside it takes over; with the last one the card
    *  closes. */
   closeDockTab: (tab: DockTab) => void;
@@ -225,26 +230,28 @@ export const useUi = create<UiState>((set, get) => ({
   dock: null,
   setDock: (dock) => set(dock === 'preview' ? { dock } : { dock, previewFullscreen: false }),
   toggleDock: () => {
-    const { dock, lastDock, preview, dockPanes, setDock } = get();
-    const there = lastDock === 'preview' ? !!preview : dockPanes.includes(lastDock);
+    const { dock, lastDock, preview, turnSources, dockPanes, setDock } = get();
+    const there = lastDock === 'preview' ? !!preview : lastDock === 'sources' ? !!turnSources : dockPanes.includes(lastDock);
     if (dock) setDock(null);
     else setDock(there ? lastDock : dockPanes[0] ?? 'files');
   },
   lastDock: 'files',
   dockPanes: storedPanes(),
   closeDockTab: (tab) => {
-    const { dock, preview, dockPanes, closePreview, setDock } = get();
+    const { dock, preview, turnSources, dockPanes, closePreview, setDock } = get();
     if (tab === 'preview') {
       closePreview();
       return;
     }
     if (dock === tab) {
-      const row: DockTab[] = [...(preview ? ['preview' as const] : []), ...dockPanes];
+      const row: DockTab[] = [...(preview ? ['preview' as const] : []), ...(turnSources ? ['sources' as const] : []), ...dockPanes];
       const at = row.indexOf(tab);
       setDock(row[at + 1] ?? row[at - 1] ?? null);
     }
-    set({ dockPanes: dockPanes.filter((p) => p !== tab) });
+    set(tab === 'sources' ? { turnSources: null } : { dockPanes: dockPanes.filter((p) => p !== tab) });
   },
+  turnSources: null,
+  openSources: (turnSources) => { set({ turnSources }); get().setDock('sources'); },
   previewFullscreen: false,
   setPreviewFullscreen: (previewFullscreen) => set({ previewFullscreen }),
   lightbox: null,
@@ -316,6 +323,8 @@ interface DockSnapshot {
   dock?: DockTab;
   fullscreen?: boolean;
   preview?: PreviewFile;
+  /** For as long as the page lives; the chat has them again after a reload. */
+  sources?: TurnGround;
   /** How the open panes were stored while several could be open at once. */
   tasks?: boolean;
   metrics?: boolean;
@@ -325,7 +334,8 @@ interface DockSnapshot {
 const dockOf = (snapshot: DockSnapshot): DockTab | null => {
   const dock = snapshot.dock
     ?? (snapshot.preview ? 'preview' : snapshot.tasks ? 'tasks' : snapshot.metrics ? 'metrics' : null);
-  return dock === 'preview' && !snapshot.preview ? null : dock;
+  if ((dock === 'preview' && !snapshot.preview) || (dock === 'sources' && !snapshot.sources)) return null;
+  return dock;
 };
 
 /** This page's layouts, complete. The stored copy below is the same minus what
@@ -354,6 +364,8 @@ function writeDockLayout(id: string, snapshot: DockSnapshot | null) {
     delete all[id];
     if (snapshot) {
       const stored: DockSnapshot = { ...snapshot };
+      delete stored.sources;
+      if (stored.dock === 'sources') delete stored.dock;
       // A document draft is held in the page, not in a file: after a reload
       // there is nothing to load it from, so only its panes are kept.
       if (stored.preview && /^(streaming-)?document:/.test(stored.preview.path)) {
@@ -382,6 +394,7 @@ export function switchDockLayout(from: string | null, to: string | null, adopt =
   if (from) {
     const snapshot: DockSnapshot = {};
     if (s.preview && !s.preview.streaming) snapshot.preview = s.preview;
+    if (s.turnSources) snapshot.sources = s.turnSources;
     if (s.dock && (s.dock !== 'preview' || snapshot.preview)) snapshot.dock = s.dock;
     if (snapshot.dock === 'preview' && s.previewFullscreen) snapshot.fullscreen = true;
     writeDockLayout(from, Object.keys(snapshot).length > 0 ? snapshot : null);
@@ -393,6 +406,7 @@ export function switchDockLayout(from: string | null, to: string | null, adopt =
     dock,
     dockBefore: null,
     preview: next.preview ?? null,
+    turnSources: next.sources ?? null,
     previewFullscreen: dock === 'preview' && !!next.fullscreen,
   });
 }
@@ -416,7 +430,7 @@ useUi.subscribe((s, before) => {
   if (s.dock && s.dock !== before.dock) useUi.setState({ lastDock: s.dock });
   // And whatever is shown has a tab.
   const { dock, dockPanes } = s;
-  if (dock && dock !== 'preview' && !dockPanes.includes(dock)) useUi.setState({ dockPanes: [...dockPanes, dock] });
+  if (dock && isPane(dock) && !dockPanes.includes(dock)) useUi.setState({ dockPanes: [...dockPanes, dock] });
   if (dockPanes !== before.dockPanes) {
     try {
       localStorage.setItem(PANES_KEY, JSON.stringify(dockPanes));

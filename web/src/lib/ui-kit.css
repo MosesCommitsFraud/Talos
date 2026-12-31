@@ -39,6 +39,8 @@ body { overflow-x: clip; }
 }
 /* Wide tables scroll inside their own wrapper instead of stretching the view. */
 .t-scroll { overflow-x: auto; max-width: 100%; }
+/* Room for the hairline and shadow of a table's plate. */
+.t-scroll:has(> table) { margin: 0 -1px; padding: 0 1px 2px; }
 /* Flush with the chat text; 2px keeps focus rings and shadows inside. */
 #talos-root { padding: 2px; }
 :where(h1, h2, h3, h4) { margin: 0 0 6px; font-weight: 600; line-height: 1.5; }
@@ -349,12 +351,18 @@ body { overflow-x: clip; }
 .t-stepper > input::-webkit-outer-spin-button, .t-stepper > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* ── Tables ── */
-:where(table), .t-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-:where(th), .t-table th { text-align: left; font-size: 13px; font-weight: 520; color: var(--talos-muted); padding: 6px 10px; border-bottom: 0.5px solid var(--talos-border-strong); white-space: nowrap; }
-:where(td), .t-table td { padding: 7px 10px; border-bottom: 0.5px solid var(--talos-border); font-variant-numeric: tabular-nums; }
-:where(tr:last-child td), .t-table tbody tr:last-child td { border-bottom: 0; }
+/* As in an answer's text: the rows on a plate of the page's colour, the head
+   on the card around it. One ground for all cells, painted once. */
+:where(table), .t-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 18px; }
+:where(th), .t-table th { text-align: left; font-size: 13px; font-weight: 520; color: var(--talos-muted); padding: 7px 12px; white-space: nowrap; }
+:where(td), .t-table td { padding: 9px 12px; font-variant-numeric: tabular-nums; }
+:where(tbody tr + tr > *), .t-table tbody tr + tr > * { border-top: 0.5px solid var(--talos-border); }
+:where(tbody), .t-table tbody { position: relative; isolation: isolate; }
+:where(tbody)::before, .t-table tbody::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 4px; background: var(--talos-page);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--talos-fg) 12%, transparent), 0 1px 3px rgb(0 0 0 / 6%);
+}
 .t-table .num, :where(td.num, th.num) { text-align: right; }
-:where(th, td):first-child, .t-table :is(th, td):first-child { padding-left: 0; }
 
 /* ── Charts (talos.chart) ── */
 .t-chart { position: relative; width: 100%; min-width: 0; }

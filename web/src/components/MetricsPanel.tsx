@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchSessionMetrics, type TurnMetricsRow } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
+import { PaneEmpty } from './PaneEmpty';
 import { BarList, StatGrid, useHoverTip, useNum } from './users/parts';
 
 /* Admin pane in the right dock: the open chat's turn metrics as charts. Same
@@ -36,7 +37,7 @@ function Legend({ series, totals, format }: { series: Series[]; totals?: number[
 
 /** Vertical stacked bars, one per turn. Segments stack bottom-up in series
  *  order with a 1px surface gap; the hover bubble lists every part. */
-function StackedBars({ bars, series, format, height = 'h-32', scaleMax }: {
+function StackedBars({ bars, series, format, height = 'h-24', scaleMax }: {
   bars: Bar[];
   series: Series[];
   format: (n: number) => string;
@@ -49,13 +50,13 @@ function StackedBars({ bars, series, format, height = 'h-32', scaleMax }: {
   const max = scaleMax || Math.max(...bars.map((b) => b.values.reduce((a, v) => a + v, 0)), 1);
   return (
     <div className="relative" onMouseLeave={clear}>
-      <div className={cn('flex items-end gap-1', height)}>
+      <div className={cn('flex items-end gap-0.5', height)}>
         {bars.map((b) => {
           const sum = b.values.reduce((a, v) => a + v, 0);
           return (
             <div
               key={b.label}
-              className="flex min-w-1 flex-1 flex-col-reverse justify-start self-stretch"
+              className="flex max-w-10 min-w-1 flex-1 flex-col-reverse justify-start self-stretch"
               onMouseEnter={(e) =>
                 show({
                   x: e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2,
@@ -74,7 +75,7 @@ function StackedBars({ bars, series, format, height = 'h-32', scaleMax }: {
                   b.values[i] > 0 ? (
                     <div
                       key={s.key}
-                      className="border-t border-background first:border-t-0 last:rounded-t-[3px]"
+                      className="border-t border-layer-1 first:border-t-0 last:rounded-t-[1px]"
                       style={{ height: `${(b.values[i] / max) * 100}%`, minHeight: 2, background: s.color }}
                     />
                   ) : null,
@@ -94,9 +95,9 @@ function StackedBars({ bars, series, format, height = 'h-32', scaleMax }: {
 function TurnAxis({ labels }: { labels: string[] }) {
   const step = Math.ceil(labels.length / 12);
   return (
-    <div className="mt-1 flex gap-1 text-[10px] text-muted-foreground tabular-nums">
+    <div className="mt-1 flex gap-0.5 text-[10px] text-faint tabular-nums">
       {labels.map((l, i) => (
-        <span key={l} className="min-w-1 flex-1 truncate text-center">
+        <span key={l} className="max-w-10 min-w-1 flex-1 truncate text-center">
           {i % step === 0 || i === labels.length - 1 ? l : ''}
         </span>
       ))}
@@ -143,10 +144,10 @@ function spread(values: number[], format: (n: number) => string, t: (k: string) 
 
 function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg bg-card shadow-hairline-muted p-3">
-      <h3 className="text-xs font-medium">{title}</h3>
-      {hint && <p className="mt-0.5 text-2xs text-muted-foreground">{hint}</p>}
-      <div className="mt-3">{children}</div>
+    <section>
+      <h3 className="flex h-5 items-center text-xs text-muted-foreground">{title}</h3>
+      <div className="mt-1 rounded-md bg-layer-1 px-2.5 pt-2.5 pb-2 shadow-hairline-muted">{children}</div>
+      {hint && <p className="mt-1.5 text-2xs text-faint">{hint}</p>}
     </section>
   );
 }
@@ -253,13 +254,13 @@ export function MetricsPane() {
         : t('metrics.splitEstimated');
 
   return (
-    <section className="space-y-3 p-3 pb-8" aria-label={t('metrics.title')}>
+    <section className="space-y-3.5 px-3.5 pt-4 pb-8" aria-label={t('metrics.title')}>
         {isError ? (
           <p className="py-8 text-center text-sm text-destructive-foreground">{(error as Error).message}</p>
         ) : !data ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{t('common.loading')}</p>
         ) : !total ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t('metrics.empty')}</p>
+          <PaneEmpty>{t('metrics.empty')}</PaneEmpty>
         ) : (
           <>
             <StatGrid
@@ -319,7 +320,7 @@ export function MetricsPane() {
                 bars={turns.map((r) => ({ label: label(r), title: title(r), values: inValues(r) }))}
                 series={inSeries}
                 format={num}
-                height="h-24"
+                height="h-16"
               />
               <Legend series={inSeries} totals={inValues(total)} format={compact} />
             </Card>
@@ -330,7 +331,7 @@ export function MetricsPane() {
                   bars={turns.map((r) => ({ label: label(r), title: title(r), values: [r['Tokens/s'] ?? 0] }))}
                   series={single(t('metrics.kpi.tps'), 'var(--viz-answer)')}
                   format={(n) => `${num(n)} t/s`}
-                  height="h-20"
+                  height="h-14"
                 />
               </Card>
             )}
@@ -344,7 +345,7 @@ export function MetricsPane() {
                   bars={turns.map((r) => ({ label: label(r), title: title(r), values: firstValues(r) }))}
                   series={firstSeries}
                   format={secs}
-                  height="h-24"
+                  height="h-16"
                 />
                 {td?.first_token && <Legend series={firstSeries} totals={firstValues(total)} format={secs} />}
               </Card>
@@ -356,7 +357,7 @@ export function MetricsPane() {
                   bars={turns.map((r) => ({ label: label(r), title: title(r), values: [r['TTFT [s]'] ?? 0] }))}
                   series={single(t('metrics.kpi.ttft'), 'var(--viz-wait)')}
                   format={secs}
-                  height="h-20"
+                  height="h-14"
                 />
               </Card>
             )}
@@ -369,7 +370,7 @@ export function MetricsPane() {
                 bars={turns.map((r) => ({ label: label(r), title: title(r), values: [r['Kontext-Tokens']] }))}
                 series={single(t('metrics.contextTitle'), 'color-mix(in srgb, var(--primary) 70%, transparent)')}
                 format={(n) => (ctxMax ? `${compact(n)} (${Math.round((n / ctxMax) * 100)} %)` : compact(n))}
-                height="h-20"
+                height="h-14"
                 scaleMax={ctxMax || undefined}
               />
               {ctxRows.length > 0 && (
@@ -388,12 +389,13 @@ export function MetricsPane() {
 
             {/* The same numbers as a table — the readable fallback for every
                 chart above (and what the CSV export holds). */}
-            <Card title={t('metrics.tableTitle')}>
-              <div className="scroll-x">
-                <table className="w-full text-2xs tabular-nums">
-                  <thead className="text-muted-foreground">
-                    <tr className="text-right [&>th]:px-1.5 [&>th]:pb-1 [&>th]:font-normal">
-                      <th className="text-left">#</th>
+            <section>
+              <h3 className="flex h-5 items-center text-xs text-muted-foreground">{t('metrics.tableTitle')}</h3>
+              <div className="table-tray scroll-x mt-1">
+                <table className="w-full">
+                  <thead>
+                    <tr className="[&>th]:px-2! [&>th]:text-end [&>th]:text-2xs">
+                      <th className="text-start!">#</th>
                       <th>{t('metrics.thinking')}</th>
                       <th>{t('metrics.answer')}</th>
                       <th>{t('metrics.toolCalls')}</th>
@@ -407,9 +409,9 @@ export function MetricsPane() {
                       <tr
                         key={String(r.Turn)}
                         title={r.Frage}
-                        className={cn('border-t-[0.5px] border-border text-right [&>td]:px-1.5 [&>td]:py-1', r === total && 'font-medium')}
+                        className={cn('text-2xs [&>td]:px-2! [&>td]:py-1.5! [&>td]:text-end', r === total && 'font-medium')}
                       >
-                        <td className="text-left">{r === total ? t('metrics.total') : r.Turn}</td>
+                        <td className="text-start!">{r === total ? t('metrics.total') : r.Turn}</td>
                         <td>{num(r.detail.reasoning_tokens)}</td>
                         <td>{num(r.detail.answer_tokens)}</td>
                         <td>{num(r.detail.tool_call_tokens)}</td>
@@ -421,7 +423,7 @@ export function MetricsPane() {
                   </tbody>
                 </table>
               </div>
-            </Card>
+            </section>
           </>
         )}
     </section>

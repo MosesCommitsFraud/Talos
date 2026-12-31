@@ -10,6 +10,9 @@ import { Markdown } from './Markdown';
 import { PdfViewer } from './PdfViewer';
 import { Select } from './ui/select';
 import { HtmlPreview } from './HtmlPreview';
+import { CsvView, WorkbookView, type Sheet } from './SheetView';
+import { Button } from './ui/button';
+import { cn } from '@/lib/utils';
 
 /** Map a code-file extension to a markdown fence language so the shared Markdown
  *  renderer highlights it (and inherits the current theme). */
@@ -30,7 +33,7 @@ type Loaded =
   // both views are available without a second fetch.
   | { kind: 'html'; text: string; url: string }
   | { kind: 'csv'; rows: string[][] }
-  | { kind: 'excel'; sheets: { name: string; rows: string[][]; startRow: number; startCol: number }[] }
+  | { kind: 'excel'; sheets: Sheet[] }
   | { kind: 'word'; blob: Blob }
   | { kind: 'presentation'; slides: PresentationSlide[] }
   | { kind: 'pdf'; blob: Blob }
@@ -694,7 +697,7 @@ export function PreviewContent({ preview }: { preview: PreviewFile | null }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {editableDocument && !loading && !error && (
-        <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
+        <div className="flex h-11 shrink-0 items-center gap-1 bg-layer-1 px-3">
           {saveError && <span className="mr-auto text-xs text-destructive-foreground">{t('preview.saveError')}</span>}
           {!editing && versions.length > 1 && (
             <Select
@@ -712,24 +715,24 @@ export function PreviewContent({ preview }: { preview: PreviewFile | null }) {
             />
           )}
           {!editing && viewedVersion !== 'current' && (
-            <button type="button" onClick={() => void restore()} disabled={saving} className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium hover:bg-accent disabled:opacity-60"><RotateCcwIcon className="size-3.5" />{t('preview.restoreVersion')}</button>
+            <Button variant="outline" onClick={() => void restore()} disabled={saving}><RotateCcwIcon />{t('preview.restoreVersion')}</Button>
           )}
           {editing ? (
             <>
-              <button type="button" onClick={() => setEditing(false)} disabled={saving} className="rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent">{t('common.cancel')}</button>
-              <button type="button" onClick={() => void save()} disabled={saving} className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-60">{saving ? t('common.loading') : t('common.save')}</button>
+              <Button variant="ghost-muted" onClick={() => setEditing(false)} disabled={saving} className="ms-auto">{t('common.cancel')}</Button>
+              <Button onClick={() => void save()} disabled={saving}>{saving ? t('common.loading') : t('common.save')}</Button>
             </>
           ) : (
-            viewedVersion === 'current' && <button type="button" onClick={() => { setDraft(editableText ?? ''); setSaveError(false); setEditing(true); }} className="ml-auto rounded-md px-2.5 py-1 text-xs font-medium hover:bg-accent">{t('common.edit')}</button>
+            viewedVersion === 'current' && <Button variant="outline" onClick={() => { setDraft(editableText ?? ''); setSaveError(false); setEditing(true); }} className="ms-auto">{t('common.edit')}</Button>
           )}
         </div>
       )}
       {!loading && !error && !editing && loaded && loaded.kind !== 'html' && (
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-card px-2">
-          <button type="button" aria-pressed={markMode} onClick={() => setMarkMode((value) => !value)} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${markMode ? 'bg-primary/10 text-link' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
-            <MousePointer2Icon className="size-3.5" />{t('preview.markElement')}
-          </button>
-          {selectionCandidates.length > 0 && <span className="ml-auto text-xs text-muted-foreground">{selectionCandidates.length > 1 ? `${selectionCandidates.length} ${t('preview.selectedElements')}` : t('preview.selectedElement')}</span>}
+        <div className="flex h-11 shrink-0 items-center gap-1 bg-layer-1 px-3">
+          <Button variant="ghost-muted" aria-pressed={markMode} onClick={() => setMarkMode((value) => !value)} className={cn('-ms-1.5', markMode && 'bg-layer-3 text-foreground')}>
+            <MousePointer2Icon />{t('preview.markElement')}
+          </Button>
+          {selectionCandidates.length > 0 && <span className="ms-auto text-xs text-faint tabular-nums">{selectionCandidates.length > 1 ? `${selectionCandidates.length} ${t('preview.selectedElements')}` : t('preview.selectedElement')}</span>}
         </div>
       )}
       <div ref={selectionRoot} onClickCapture={captureElement} onPointerDown={startDragSelection} onPointerMove={moveDragSelection} onPointerUp={finishDragSelection} onPointerCancel={finishDragSelection} className={`min-h-0 flex-1 overflow-auto ${!editing && (loaded?.kind === 'markdown' || loaded?.kind === 'text' || loaded?.kind === 'code') ? 'scroll-fade [--fade:20px]' : ''} ${markMode ? 'talos-mark-mode cursor-crosshair select-none' : ''}`}>
@@ -775,6 +778,9 @@ function WordDocument({ blob, markMode, onBoxCandidate, committedTargets }: { bl
     const frame = frameRef.current;
     const doc = frame?.contentDocument;
     if (!frame || !doc) return;
+    // The stage's own colours, for a document that cannot see the app's.
+    const app = getComputedStyle(document.documentElement);
+    const paper = { ground: app.getPropertyValue('--layer-1'), shadow: app.getPropertyValue('--elevation-raised') };
     setError(false);
     setPage({ cur: 1, total: 0 });
     // Fresh, reset-free document for docx-preview to own.
@@ -824,7 +830,7 @@ function WordDocument({ blob, markMode, onBoxCandidate, committedTargets }: { bl
           window.dispatchEvent(new Event('talos-selection-layout'));
         };
         const style = idoc.createElement('style');
-        style.textContent = '.talos-selection-candidate{outline:2px solid #3d87cb;outline-offset:2px}.talos-selection-committed{outline:2px solid #3d87cb;outline-offset:2px;box-shadow:0 0 0 3px rgb(61 135 203 / 18%)}';
+        style.textContent = `body{margin:0}.docx-wrapper{background:${paper.ground}!important;padding:1px 12px 32px!important}.docx-wrapper>section.docx{box-shadow:${paper.shadow}!important;border-radius:8px;margin-bottom:16px!important}` + '.talos-selection-candidate{outline:2px solid #3d87cb;outline-offset:2px}.talos-selection-committed{outline:2px solid #3d87cb;outline-offset:2px;box-shadow:0 0 0 3px rgb(61 135 203 / 18%)}';
         idoc.head.appendChild(style);
         pages().forEach((section, pageIndex) => {
           section.querySelectorAll<HTMLElement>('td, th, p, h1, h2, h3, h4, h5, h6, li, img, table').forEach((element, elementIndex) => {
@@ -882,11 +888,11 @@ function WordDocument({ blob, markMode, onBoxCandidate, committedTargets }: { bl
   }, [committedTargets]);
 
   return (
-    <div className="relative h-full bg-muted/40">
+    <div className="relative h-full bg-layer-1">
       {error && <p className="px-4 py-6 text-center text-xs text-destructive-foreground">{t('preview.error')}</p>}
       <iframe ref={frameRef} title="Word document" className="block h-full w-full border-0" />
       {page.total > 0 && (
-        <div className="pointer-events-none absolute bottom-3 left-3 rounded-full border bg-background/90 px-2.5 py-1 text-2xs font-medium tabular-nums text-muted-foreground shadow-sm backdrop-blur">
+        <div className="pointer-events-none absolute end-3 bottom-3 flex h-7 items-center rounded-lg bg-background px-2.5 text-xs tabular-nums text-muted-foreground shadow-raised">
           {t('preview.pageOf', { cur: page.cur, total: page.total, defaultValue: '{{cur}} / {{total}}' })}
         </div>
       )}
@@ -898,13 +904,13 @@ function PreviewBody({ loaded, preview, markMode, onBoxCandidate, committedTarge
   if (loaded.kind === 'markdown') {
     // Markdown stays a plain, pageless reader — it isn't a Word document. Only
     // real Office files (.docx/.xlsx/.pptx) get the paper-page / grid treatment.
-    return <div className="p-4"><Markdown text={loaded.text} /></div>;
+    return <div className="px-5 pt-4 pb-10"><Markdown text={loaded.text} /></div>;
   }
   if (loaded.kind === 'text') {
-    return <pre className="whitespace-pre-wrap break-words p-4 font-mono text-sm leading-relaxed">{loaded.text}</pre>;
+    return <pre className="selectable whitespace-pre-wrap break-words px-5 py-4 font-mono text-sm leading-5">{loaded.text}</pre>;
   }
   if (loaded.kind === 'code') {
-    return <div className="p-4"><Markdown text={'```' + loaded.lang + '\n' + loaded.text + '\n```'} /></div>;
+    return <div className="code-page"><Markdown text={'```' + loaded.lang + '\n' + loaded.text + '\n```'} /></div>;
   }
   if (loaded.kind === 'html') {
     // `sandbox` without allow-same-origin puts the page in an opaque origin: its
@@ -914,20 +920,20 @@ function PreviewBody({ loaded, preview, markMode, onBoxCandidate, committedTarge
     return <HtmlPreview text={loaded.text} url={loaded.url} name={preview.name} />;
   }
   if (loaded.kind === 'csv') {
-    return <div className="min-h-full bg-muted/40 p-3"><SpreadsheetGrid rows={loaded.rows} sheet="CSV" startRow={0} startCol={0} /></div>;
+    return <CsvView rows={loaded.rows} />;
   }
   if (loaded.kind === 'excel') {
-    return <ExcelView sheets={loaded.sheets} />;
+    return <WorkbookView sheets={loaded.sheets} />;
   }
   if (loaded.kind === 'word') {
     return <WordDocument blob={loaded.blob} markMode={markMode} onBoxCandidate={onBoxCandidate} committedTargets={committedTargets} />;
   }
   if (loaded.kind === 'presentation') {
     return (
-      <div className="space-y-5 bg-muted/40 p-4">
+      <div className="flex min-h-full flex-col gap-4 bg-layer-1 px-3 pt-px pb-8">
         {loaded.slides.map((slide, index) => (
           <figure key={index} data-slide={index + 1} data-artifact-element={`slide-${index + 1}`} className="mx-auto w-full max-w-4xl">
-            <section className="flex aspect-video w-full flex-col overflow-auto rounded-lg border bg-white p-8 text-slate-900 shadow-sm ring-1 ring-black/5">
+            <section className="flex aspect-video w-full flex-col overflow-auto rounded-lg bg-white p-8 text-[#161616] shadow-raised">
               <div className="space-y-3">
                 {slide.texts.map((element, i) => i === 0
                   ? <h2 key={element.id} data-artifact-element={`slide-${index + 1}-shape-${element.id}`} title={element.name} className="text-2xl font-semibold leading-tight">{element.text}</h2>
@@ -935,7 +941,7 @@ function PreviewBody({ loaded, preview, markMode, onBoxCandidate, committedTarge
               </div>
               {slide.images.length > 0 && <div className="mt-5 grid grid-cols-2 gap-3">{slide.images.map((element) => <img key={element.id} src={element.src} alt={element.name} data-artifact-element={`slide-${index + 1}-shape-${element.id}`} className="max-h-64 w-full object-contain" />)}</div>}
             </section>
-            <figcaption className="mt-1.5 text-center text-2xs font-medium text-muted-foreground">{index + 1} / {loaded.slides.length}</figcaption>
+            <figcaption className="mt-1.5 text-center text-xs text-faint tabular-nums">{index + 1} / {loaded.slides.length}</figcaption>
           </figure>
         ))}
       </div>
@@ -951,89 +957,11 @@ function PreviewBody({ loaded, preview, markMode, onBoxCandidate, committedTarge
     );
   }
   return (
-    <div className="flex h-full items-center justify-center bg-muted/40 p-4">
-      <img src={loaded.url} alt={preview.name} data-artifact-element="image" className="max-h-full max-w-full rounded-md object-contain shadow-sm" />
+    <div className="flex h-full items-center justify-center bg-layer-1 px-3 pb-3">
+      <img src={loaded.url} alt={preview.name} data-artifact-element="image" className="max-h-full max-w-full rounded-md object-contain" />
     </div>
   );
 }
-
-function ExcelView({ sheets }: { sheets: { name: string; rows: string[][]; startRow: number; startCol: number }[] }) {
-  const [active, setActive] = useState(0);
-  const sheet = sheets[active];
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-muted/40">
-      <div className="min-h-0 flex-1 overflow-auto p-3">
-        {sheet && sheet.rows.length > 0 ? <SpreadsheetGrid rows={sheet.rows} sheet={sheet.name} startRow={sheet.startRow} startCol={sheet.startCol} /> : (
-          <p className="px-1 py-4 text-xs text-muted-foreground">—</p>
-        )}
-      </div>
-      {/* Sheet tabs pinned to the bottom, like a spreadsheet app. */}
-      {sheets.length > 1 && (
-        <div className="flex shrink-0 gap-1 overflow-x-auto border-t bg-card px-2 py-1.5">
-          {sheets.map((s, i) => (
-            <button
-              key={s.name}
-              type="button"
-              onClick={() => setActive(i)}
-              className={`shrink-0 rounded-md px-2.5 py-1 text-xs transition-colors ${
-                i === active ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60'
-              }`}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Spreadsheet column label for a 0-based index: 0→A, 25→Z, 26→AA, … */
-function columnLabel(index: number): string {
-  let label = '';
-  let n = index + 1;
-  while (n > 0) {
-    const rem = (n - 1) % 26;
-    label = String.fromCharCode(65 + rem) + label;
-    n = Math.floor((n - 1) / 26);
-  }
-  return label;
-}
-
-/** A real spreadsheet grid — A/B/C column headers, a row-number gutter, sticky
- *  headers and gridlines — so .xlsx/.csv artifacts read like a spreadsheet app
- *  rather than a plain HTML table. Every row is data (no header row is stolen),
- *  matching how a sheet actually looks. */
-function SpreadsheetGrid({ rows, sheet, startRow, startCol }: { rows: string[][]; sheet: string; startRow: number; startCol: number }) {
-  if (rows.length === 0) return <p className="px-1 py-4 text-xs text-muted-foreground">—</p>;
-  const cols = rows.reduce((n, r) => Math.max(n, r.length), 0);
-  const colIdx = Array.from({ length: cols }, (_, i) => i);
-  return (
-    <div className="inline-block min-w-full overflow-hidden rounded-md border bg-card shadow-sm">
-      <table data-sheet={sheet} data-artifact-element={`table-${sheet}`} className="border-collapse text-sm tabular-nums">
-        <thead>
-          <tr>
-            <th className="sticky left-0 top-0 z-20 w-11 border border-border/70 bg-muted" />
-            {colIdx.map((i) => (
-              <th key={i} className="sticky top-0 z-10 min-w-[84px] border border-border/70 bg-muted px-2 py-1 text-center text-xs font-medium text-muted-foreground">{columnLabel(i + startCol)}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, ri) => (
-            <tr key={ri}>
-              <th className="sticky left-0 z-10 border border-border/70 bg-muted px-2 py-1 text-center text-xs font-normal text-muted-foreground">{ri + startRow + 1}</th>
-              {colIdx.map((ci) => (
-                <td key={ci} data-sheet={sheet} data-cell={`${columnLabel(ci + startCol)}${ri + startRow + 1}`} data-artifact-element={`${sheet}!${columnLabel(ci + startCol)}${ri + startRow + 1}`} className="max-w-[28rem] truncate border border-border/60 px-2 py-1 align-top" title={r[ci] ?? ''}>{r[ci] ?? ''}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 
 /** Minimal RFC-4180-ish parser: handles quoted fields, escaped quotes and the
  *  chosen separator inside quotes. Good enough for previewing agent output. */

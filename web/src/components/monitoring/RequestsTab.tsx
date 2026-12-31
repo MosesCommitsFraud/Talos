@@ -485,7 +485,7 @@ export function RequestsTab({ live }: { live: Live }) {
                 </FigureRow>
               ))}
               {listed.length > limit && (
-                <button type="button" className="mt-2 cursor-pointer text-xs text-primary" onClick={() => setLimit((l) => l + 200)}>
+                <button type="button" className="h-8 w-full text-xs text-muted-foreground hover:bg-hover hover:text-foreground" onClick={() => setLimit((l) => l + 200)}>
                   {t('monitoring.requests.more', { n: listed.length - limit })}
                 </button>
               )}

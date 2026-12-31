@@ -264,38 +264,35 @@ function ResultsTable({ rows, onOpen }: { rows: ResultRow[]; onOpen: (id: number
   const num = (v: unknown, digits = 0) =>
     typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: digits }) : '–';
   return (
-    <div className="overflow-hidden rounded-lg bg-card shadow-hairline-muted">
-      <FigureTable
-        at="xl"
-        inset="px-4"
-        cols="@xl/table:grid-cols-[minmax(5.5rem,1fr)_2.5rem_5.5rem_3rem_3.5rem_3.5rem_4.5rem_2rem]"
-        heads={(['question', 'run', 'status', 'time', 'tps', 'tools', 'solved', 'score'] as const).map((k, i) => ({
-          label: t(`modelTest.cols.${k}`),
-          left: [0, 1, 2, 6].includes(i),
-        }))}
-      >
-        {rows.map((r) => {
-          const failed = r.metrics['Fehlerhafte Tool-Calls'];
-          const note = r.grade?.note || r.grade_error || r.notes.join(' · ');
-          return (
-            <FigureRow key={r.id} onClick={() => onOpen(r.id)}>
-              <FigureLead className="truncate font-mono">{r.question_id}</FigureLead>
-              <Figure col={1}>{r.run_no}</Figure>
-              <Figure col={2}><StatusBadge state={badgeState(r.status)}>{t(`modelTest.status.${r.status}`)}</StatusBadge></Figure>
-              <Figure col={3}>{num(r.metrics['Antwortzeit [s]'])}</Figure>
-              <Figure col={4}>{num(r.metrics['Tokens/s'])}</Figure>
-              <Figure col={5}>
-                {num(r.metrics['Tool-Calls'])}
-                {typeof failed === 'number' && failed > 0 && <span className="text-destructive-foreground"> ({failed}✗)</span>}
-              </Figure>
-              <Figure col={6}>{r.grade?.solved ?? '–'}</Figure>
-              <Figure col={7}>{r.grade?.score ?? '–'}</Figure>
-              {note && <span className="col-span-full line-clamp-2 text-muted-foreground">{note}</span>}
-            </FigureRow>
-          );
-        })}
-      </FigureTable>
-    </div>
+    <FigureTable
+      at="xl"
+      cols="@xl/table:grid-cols-[minmax(5.5rem,1fr)_2.5rem_5.5rem_3rem_3.5rem_3.5rem_4.5rem_2rem]"
+      heads={(['question', 'run', 'status', 'time', 'tps', 'tools', 'solved', 'score'] as const).map((k, i) => ({
+        label: t(`modelTest.cols.${k}`),
+        left: [0, 1, 2, 6].includes(i),
+      }))}
+    >
+      {rows.map((r) => {
+        const failed = r.metrics['Fehlerhafte Tool-Calls'];
+        const note = r.grade?.note || r.grade_error || r.notes.join(' · ');
+        return (
+          <FigureRow key={r.id} onClick={() => onOpen(r.id)}>
+            <FigureLead className="truncate font-mono">{r.question_id}</FigureLead>
+            <Figure col={1}>{r.run_no}</Figure>
+            <Figure col={2}><StatusBadge state={badgeState(r.status)}>{t(`modelTest.status.${r.status}`)}</StatusBadge></Figure>
+            <Figure col={3}>{num(r.metrics['Antwortzeit [s]'])}</Figure>
+            <Figure col={4}>{num(r.metrics['Tokens/s'])}</Figure>
+            <Figure col={5}>
+              {num(r.metrics['Tool-Calls'])}
+              {typeof failed === 'number' && failed > 0 && <span className="text-destructive-foreground"> ({failed}✗)</span>}
+            </Figure>
+            <Figure col={6}>{r.grade?.solved ?? '–'}</Figure>
+            <Figure col={7}>{r.grade?.score ?? '–'}</Figure>
+            {note && <span className="col-span-full line-clamp-2 text-muted-foreground">{note}</span>}
+          </FigureRow>
+        );
+      })}
+    </FigureTable>
   );
 }
 

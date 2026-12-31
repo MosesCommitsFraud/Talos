@@ -185,31 +185,31 @@ export function RagDocumentDetail({ docId, ragId }: { docId: string; ragId?: str
       {d.versions.length > 0 && (
         <div>
           <div className="pb-1 text-2xs font-semibold text-foreground/70">{t('rag.doc.versions')}</div>
-          <div className="scroll-x rounded-md bg-card shadow-hairline-muted">
-            <table className="w-full text-2xs">
-              <thead className="bg-muted/40 text-muted-foreground">
-                <tr className="text-left">
-                  <th className="px-2 py-1 font-medium">{t('rag.doc.version')}</th>
-                  <th className="px-2 py-1 font-medium">{t('rag.doc.date')}</th>
-                  <th className="px-2 py-1 font-medium">SHA-256</th>
-                  <th className="px-2 py-1 font-medium">{t('rag.doc.size')}</th>
-                  <th className="px-2 py-1 font-medium">{t('rag.doc.statusLabel')}</th>
-                  <th className="px-2 py-1" />
+          <div className="table-tray scroll-x">
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th>{t('rag.doc.version')}</th>
+                  <th>{t('rag.doc.date')}</th>
+                  <th>SHA-256</th>
+                  <th>{t('rag.doc.size')}</th>
+                  <th>{t('rag.doc.statusLabel')}</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {d.versions.map((v) => (
-                  <tr key={v.version} className="border-t-[0.5px] border-border">
-                    <td className="px-2 py-1 tabular-nums">v{v.version}</td>
-                    <td className="px-2 py-1 whitespace-nowrap">{formatTime(v.created_at)}</td>
-                    <td className="px-2 py-1 font-mono" title={v.content_sha256}>
+                  <tr key={v.version}>
+                    <td>v{v.version}</td>
+                    <td className="whitespace-nowrap">{formatTime(v.created_at)}</td>
+                    <td className="font-mono" title={v.content_sha256}>
                       {v.content_sha256 ? v.content_sha256.slice(0, 12) : '—'}
                     </td>
-                    <td className="px-2 py-1 whitespace-nowrap">{formatBytes(v.size_bytes)}</td>
-                    <td className={cn('px-2 py-1', v.status === 'current' && 'font-medium')}>
+                    <td className="whitespace-nowrap">{formatBytes(v.size_bytes)}</td>
+                    <td className={cn(v.status === 'current' && 'font-medium')}>
                       {t(`rag.doc.versionStatus.${v.status}`, v.status)}
                     </td>
-                    <td className="px-2 py-1 text-right">
+                    <td align="right">
                       {v.status !== 'current' && v.file_available && (
                         <button
                           className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground disabled:opacity-50"

@@ -584,22 +584,22 @@ function AccessSection({ s }: { s: Draft }) {
       <section className="mb-8">
         <h3 className="text-lg font-semibold tracking-[-0.01em] text-foreground">{t('mcpServer.access.profilesTitle')}</h3>
         <p className="mt-0.5 mb-2 max-w-[68ch] text-sm leading-snug text-muted-foreground">{t('mcpServer.access.profilesHint')}</p>
-        <div className="scroll-x rounded-lg bg-card shadow-hairline-muted">
-          <table className="w-full text-sm">
+        <div className="table-tray scroll-x">
+          <table className="w-full">
             <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="px-3 py-2 text-left font-medium">{t('mcpServer.access.profile')}</th>
+              <tr>
+                <th>{t('mcpServer.access.profile')}</th>
                 {PROFILE_FAMILIES.map((f) => (
-                  <th key={f} className="px-2 py-2 text-center font-medium whitespace-nowrap">{t(`mcpServer.nav.${f}`)}</th>
+                  <th key={f} align="center">{t(`mcpServer.nav.${f}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {PROFILES.map((p) => (
-                <tr key={p.id} className="border-b last:border-b-0">
-                  <td className="px-3 py-2 text-foreground">{t(`settings.mcp.tokens.profile.${p.id}`)}</td>
+                <tr key={p.id}>
+                  <td>{t(`settings.mcp.tokens.profile.${p.id}`)}</td>
                   {PROFILE_FAMILIES.map((f) => (
-                    <td key={f} className="px-2 py-2 text-center">
+                    <td key={f} align="center">
                       {p.families.includes(f) ? (
                         <CheckIcon className="mx-auto size-4 text-success" aria-label={t('mcpServer.yes')} />
                       ) : (

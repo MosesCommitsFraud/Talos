@@ -146,6 +146,7 @@
   --composer: var(--background);
   --contrast: #242424;
   --contrast-foreground: #ffffff;
+  --contrast-sheen: rgb(255 255 255 / 20%);
   --button-neutral: #ffffff;
   --scrim: rgb(0 0 0 / 40%);
 
@@ -182,9 +183,27 @@
   --elevation-overlay: 0 0 0 0.5px rgb(0 0 0 / 12%), 0 8px 16px rgb(0 0 0 / 8%), 0 16px 32px rgb(0 0 0 / 4%);
   --elevation-field: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 1.5px rgb(0 0 0 / 10%);
   --elevation-neutral: var(--elevation-field);
-  --elevation-contrast: inset 0 -1px 2px rgb(0 0 0 / 6%), inset 0 1px 2px rgb(255 255 255 / 14%), 0 0 0 0.5px #242424, 0 1px 1.5px rgb(0 0 0 / 20%);
+  --elevation-contrast: inset 0 -1px 2px rgb(0 0 0 / 6%), inset 0 1px 2px rgb(255 255 255 / 14%), 0 0 0 0.5px var(--contrast), 0 1px 1.5px rgb(0 0 0 / 20%);
 
   --shimmer-peak: color-mix(in srgb, var(--foreground) 85%, transparent);
+
+  --sheet-line: var(--border);
+  --sheet-head: var(--layer-2);
+  --sheet-head-ink: var(--muted-foreground);
+  --sheet-accent: #217346;
+
+  /* What fills the context window: one hue per kind. */
+  --cat-messages: color-mix(in oklab, var(--foreground) 65%, var(--muted-foreground));
+  --cat-toolResults: #198b43;
+  --cat-documents: #3250df;
+  --cat-knowledge: #c2622b;
+  --cat-system: #808080;
+  --cat-tools: #2f7fc4;
+  --cat-mcpTools: #17848f;
+  --cat-skills: #b8457f;
+
+  --table-tray: var(--layer-1);
+  --table-head: var(--muted-foreground);
 
   /* A card in an answer: the page with a breath of the text colour, no line. */
   --chat-card: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
@@ -232,6 +251,7 @@
   --composer: var(--layer-1);
   --contrast: #dbdbdb;
   --contrast-foreground: #161616;
+  --contrast-sheen: rgb(255 255 255 / 60%);
   --button-neutral: rgb(255 255 255 / 6%);
   --scrim: rgb(0 0 0 / 60%);
 
@@ -270,6 +290,13 @@
 
   --code: #151515;
   --inline-code: rgb(250 250 250 / 8%);
+  --sheet-accent: #4fb07c;
+  --cat-toolResults: #6bd586;
+  --cat-documents: #7698fd;
+  --cat-knowledge: #f0a074;
+  --cat-tools: #7fb8ee;
+  --cat-mcpTools: #6fd0db;
+  --cat-skills: #f0a0c8;
   --syntax-comment: #aeaeae;
   --syntax-string: #96e3a6;
   --syntax-keyword: #f799c6;
@@ -293,4 +320,15 @@
   --viz-tools: #199e70;
   --viz-prep: #c98500;
   --viz-wait: #9085e9;
+}
+
+/* A branding profile with an accent of its own: the main button of a view, the
+   send button and ticked boxes wear it. Everything else stays neutral. */
+:root[data-accent] {
+  --contrast: color-mix(in oklab, var(--brand-accent) 90%, black);
+  --contrast-foreground: #ffffff;
+  --contrast-sheen: rgb(255 255 255 / 14%);
+}
+.dark[data-accent] {
+  --elevation-contrast: 0 -0.5px 0 rgb(255 255 255 / 20%), 0 0 0 0.5px var(--contrast), 0 1px 2px rgb(0 0 0 / 40%);
 }

@@ -20,24 +20,24 @@ const TableContext = createContext<{ at: keyof typeof AT; cols: string; heads: H
   at: 'xl', cols: '', heads: [], inset: '',
 });
 
-export function FigureTable({ at, cols, heads, inset = '', children }: {
+export function FigureTable({ at, cols, heads, inset = 'px-3', children }: {
   at: keyof typeof AT;
   /** The columns, with the same width: `@xl/table:grid-cols-[…]`. */
   cols: string;
   heads: Head[];
-  /** Side padding of each row, for a table inside a card. */
+  /** Side padding of each row. */
   inset?: string;
   children: React.ReactNode;
 }) {
   return (
     <TableContext.Provider value={{ at, cols, heads, inset }}>
-      <div className="@container/table text-xs">
-        <div className={cn('hidden items-end gap-x-3 border-b-[0.5px] border-border py-1.5 text-2xs text-muted-foreground', AT[at].head, cols, inset)}>
+      <div className="@container/table rounded-md bg-(--table-tray) p-[3px] text-xs">
+        <div className={cn('hidden items-end gap-x-3 pt-1 pb-1.5 text-2xs font-medium text-(--table-head)', AT[at].head, cols, inset)}>
           {heads.map((h, i) => (
             <span key={i} title={h.label} className={cn('truncate', !h.left && 'text-right')}>{h.label}</span>
           ))}
         </div>
-        {children}
+        <div className="table-plate overflow-hidden *:last:border-b-0">{children}</div>
       </div>
     </TableContext.Provider>
   );
@@ -51,7 +51,7 @@ export function FigureRow({ onClick, open, className, children }: {
 }) {
   const { at, cols, inset } = useContext(TableContext);
   const look = cn(
-    'grid w-full grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] items-start gap-x-3 gap-y-2 border-b-[0.5px] border-border py-2 text-left tabular-nums',
+    'grid w-full grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] items-start gap-x-3 gap-y-2 border-b-[0.5px] border-border-muted py-2 text-left tabular-nums',
     cols, AT[at].mid, inset, onClick && 'cursor-default hover:bg-hover', className,
   );
   return onClick

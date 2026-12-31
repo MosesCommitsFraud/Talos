@@ -1,4 +1,4 @@
-import { ArrowDownIcon, CheckIcon, CopyIcon, PinIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon } from '@/lib/icons';
+import { CheckIcon, CopyIcon, PinIcon, RotateCcwIcon, ScanSearchIcon, Share2Icon } from '@/lib/icons';
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadDownloadUrl } from '@/api/client';
@@ -927,6 +927,7 @@ function AssistantTurn({ turn, containsLast, outputs, sessionId }: { turn: UiMes
       {/* One row under the answer, where the animation stood: copy, what the
           answer rests on, and for the pointer the rest. */}
       <TurnSources
+        id={turn[0].id}
         sources={sources}
         web={webCited}
         data={dataSources}
@@ -966,15 +967,47 @@ const TurnBlock = memo(
     a.turn.every((m, i) => m === b.turn[i]),
 );
 
-export function Messages() {
+/** Back to the end, over the composer: a small square with an arrow, there once
+ *  the reader is more than a screen up. When the chat waits for an answer it
+ *  says so instead, and shows as soon as the end is out of sight. It stays in
+ *  the page while hidden, so that it can leave as softly as it comes. */
+function JumpToEnd({ shown, needsInput, onJump }: { shown: boolean; needsInput: boolean; onJump: () => void }) {
   const { t } = useTranslation();
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-8 z-30 flex justify-center">
+      <button
+        type="button"
+        inert={!shown}
+        onClick={onJump}
+        aria-label={needsInput ? t('messages.inputNeeded') : t('messages.scrollToBottom')}
+        title={needsInput ? t('messages.inputNeededHint') : t('messages.scrollToBottom')}
+        className={cn('jump-to-end pointer-coarse:h-11', shown && 'is-shown', needsInput ? 'gap-2 px-3' : 'w-8 pointer-coarse:w-11')}
+      >
+        {needsInput ? (
+          <>
+            <span aria-hidden className="size-[7px] rounded-full bg-warning" />
+            {t('messages.inputNeeded')}
+          </>
+        ) : (
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="square" aria-hidden="true" className="size-4">
+            <path d="M12.3333 8.66665L8 13L3.66667 8.66665M8 12.6667V2.83332" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
+export function Messages() {
   // The turn ended on a request for input. The scroll pill says so, since that
   // is the reason to go back down. A question card needs no such hint: it stands
   // in the composer's place, in sight from anywhere.
   const needsInput = useChat((s) => !selectPendingQuestion(s) && !!(s.sessionId && s.runtimes[s.sessionId]?.awaitingInput));
   const sessionId = useChat((s) => s.sessionId);
   const messages = useChat((s) => s.messages);
-  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  // Off the end at all, and more than a screen away from it.
+  const [offEnd, setOffEnd] = useState(false);
+  const [farUp, setFarUp] = useState(false);
   const previewFullscreen = useUi((s) => s.previewFullscreen);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -994,7 +1027,8 @@ export function Messages() {
     if (atBottom) pinned.current = true;
     else if (size === lastSize.current || Date.now() - lastClick.current < 1000) pinned.current = false;
     lastSize.current = size;
-    setShowScrollToBottom(hasOverflow && !pinned.current);
+    setOffEnd(hasOverflow && !pinned.current);
+    setFarUp(!pinned.current && el.scrollHeight - el.scrollTop - el.clientHeight > Math.max(400, el.clientHeight));
   }, []);
 
   // Stick to the bottom while streaming unless the user scrolled up. Sending a
@@ -1036,7 +1070,8 @@ export function Messages() {
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     pinned.current = true;
-    setShowScrollToBottom(false);
+    setOffEnd(false);
+    setFarUp(false);
   };
 
   // Empty chat: the greeting + composer are centered together by App; this just
@@ -1133,32 +1168,7 @@ export function Messages() {
     {!previewFullscreen && <ChapterRail messages={messages} scroller={scroller} />}
     {/* Hidden while the preview covers the chat: the panel sits over this
         column, and the pill must not float out from under it. */}
-    {showScrollToBottom && !previewFullscreen && (
-      <div className="pointer-events-none absolute bottom-2 left-1/2 z-30 flex -translate-x-1/2 justify-center">
-        <button
-          type="button"
-          onClick={scrollToBottom}
-          aria-label={needsInput ? t('messages.inputNeeded') : t('messages.scrollToBottom')}
-          title={needsInput ? t('messages.inputNeededHint') : t('messages.scrollToBottom')}
-          // Just an arrow, unless the chat waits for an answer: then it says so.
-          className={cn(
-            'pointer-events-auto flex items-center justify-center rounded-full bg-layer-1 shadow-floating',
-            needsInput
-              ? 'h-8 gap-1.5 px-3 text-sm font-medium'
-              : 'size-8 text-icon-muted hover:text-icon',
-          )}
-        >
-          {needsInput ? (
-            <>
-              <span aria-hidden className="size-[7px] rounded-full bg-warning" />
-              <span className="whitespace-nowrap">{t('messages.inputNeeded')}</span>
-            </>
-          ) : (
-            <ArrowDownIcon className="size-4" />
-          )}
-        </button>
-      </div>
-    )}
+    {!previewFullscreen && <JumpToEnd shown={needsInput ? offEnd : farUp} needsInput={needsInput} onJump={scrollToBottom} />}
    </div>
   );
 }

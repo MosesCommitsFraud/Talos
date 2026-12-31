@@ -165,13 +165,13 @@ function TableBlock({ node, children, ...props }: { node?: HastNode; children?: 
   const csv = () => tableRows(node).map((r) => r.map(csvEscape).join(',')).join('\n');
   return (
     <div className="table-block group/block relative">
-      <div className={cn(CORNER, 'bg-layer-1')}>
+      <div className={cn(CORNER, 'bg-(--table-tray)')}>
         <BlockButton label={t('messages.downloadCsv')} onClick={() => downloadBlob(csv(), 'table.csv', 'text/csv;charset=utf-8')}>
           <DownloadIcon />
         </BlockButton>
         <CopyBlockButton text={tsv()} />
       </div>
-      <div className="table-tray">
+      <div className="table-tray scroll-x">
         <table {...props}>{children}</table>
       </div>
     </div>

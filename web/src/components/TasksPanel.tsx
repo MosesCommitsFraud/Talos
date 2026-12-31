@@ -14,14 +14,16 @@ import { cn, copyTextToClipboard, formatDurationMs } from '@/lib/utils';
 import { useBgTasks } from '@/lib/useBgTasks';
 import { useChat } from '@/state/chat';
 import { Markdown } from './Markdown';
-import { StatusBadge, StatusDisc } from './TaskRow';
+import { StatusDisc } from './TaskRow';
+import { Collapse } from './ui/collapse';
+import { PaneEmpty } from './PaneEmpty';
 import { ToolLabel } from './ToolLabel';
 import { Tooltip } from './ui/misc';
 
-/* The pane reads like Claude's background tasks: two sections, Running and
- * Finished, of task rows — a capsule each, with its state as a disc at the head
- * and spelled out at the end. A card unfolds in place into a plain log of
- * what the task did, with no headings or timeline of its own. */
+/* Two sections, Running and Finished, of rows like those of the Sources tab:
+ * the state as a small disc, the name, and under it in grey what the task is
+ * doing or how it ended. A row unfolds in place into a plain log of what the
+ * task did, with no headings or timeline of its own. */
 
 type Outcome = 'running' | 'done' | 'failed' | 'stopped';
 
@@ -80,12 +82,12 @@ function RunningDetail({ task }: { task: BgTask }) {
       task.kind === 'subagent' ? (task.agent_type === 'worker' ? 'tasks.typeWorker' : 'tasks.typeResearch')
       : task.kind === 'agent' ? 'tasks.kindAgent'
       : 'tasks.kindShell';
-    return <span className="block truncate text-xs text-muted-foreground">{t(kind)}</span>;
+    return <span className="block truncate text-xs text-faint">{t(kind)}</span>;
   }
   const call: ToolCall = { tool: step.tool, command: step.command, status: step.status };
   const running = step.status === 'running';
   return (
-    <span className={cn('block truncate text-xs text-muted-foreground', running && 'shimmer-text')}>
+    <span className={cn('block truncate text-xs text-faint', running && 'shimmer-text')}>
       <ToolLabel parts={describeCall(call, t, running ? 'running' : 'past')} failed={step.status === 'error'} running={running} />
     </span>
   );
@@ -103,42 +105,33 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
     if (open) setEverOpen(true);
   }, [open]);
   const outcome = outcomeOf(task);
-  const steps = task.steps?.length ?? 0;
   // The settled disc pops in only on a card that was seen running: a pane
   // opened on finished work has nothing to announce.
   const sawRunning = useRef(running);
   if (running) sawRunning.current = true;
   return (
-    <article
-      className={cn(
-        'overflow-hidden rounded-lg',
-        open ? 'bg-layer-1' : 'hover:bg-hover',
-      )}
-    >
-      <div className="flex items-center gap-1 pe-1.5">
+    <article>
+      <div className="flex items-center gap-1 rounded-lg pe-2 hover:bg-hover">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1.5 ps-2.5 text-left"
+          title={title}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 ps-2 text-start text-sm leading-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
-          {/* While it runs the ring counts the steps taken so far. */}
-          <StatusDisc state={outcome} count={running && steps > 0 ? steps : undefined} animate={sawRunning.current} />
+          <StatusDisc state={outcome} animate={sawRunning.current} className="size-4" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-strong">{title}</span>
-            {running && <RunningDetail task={task} />}
+            <span className="fade-end block">{title}</span>
+            {running ? <RunningDetail task={task} /> : (
+              <span className={cn('block text-xs', outcome === 'failed' || task.timed_out ? 'text-destructive' : 'text-faint')}>
+                {task.timed_out ? t('tasks.timedOut') : t(`tasks.state.${outcome}`)}
+              </span>
+            )}
           </span>
-          <span className="shrink-0 font-mono text-2xs text-muted-foreground">
-            <Elapsed task={task} />
-          </span>
-          {!running && (
-            <StatusBadge state={task.timed_out ? 'failed' : outcome}>
-              {task.timed_out ? t('tasks.timedOut') : t(`tasks.state.${outcome}`)}
-            </StatusBadge>
-          )}
+          <span className="shrink-0 text-xs text-faint"><Elapsed task={task} /></span>
           <ChevronDownIcon
             aria-hidden
-            className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
+            className={cn('size-4 shrink-0 text-icon-muted transition-transform duration-200', !open && '-rotate-90')}
           />
         </button>
         {canStop && (
@@ -148,7 +141,7 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
               onClick={() => void stop()}
               disabled={stopping}
               aria-label={t('tasks.stopNamed', { name: title })}
-              className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground/90 transition-colors hover:bg-accent active:scale-95 disabled:opacity-50"
+              className="flex size-6 shrink-0 items-center justify-center rounded-sm text-icon hover:bg-hover disabled:opacity-50"
             >
               {stopping ? (
                 <LoaderIcon className="size-3.5 animate-spin" />
@@ -161,10 +154,8 @@ function TaskCard({ task, open, onToggle }: { task: BgTask; open: boolean; onTog
           </Tooltip>
         )}
       </div>
-      {error && <p className="px-3 pb-2 text-2xs text-destructive-foreground">{error}</p>}
-      <div className={cn('collapse-grid', open && 'is-open')}>
-        <div>{everOpen && <TaskDetail task={task} />}</div>
-      </div>
+      {error && <p className="ms-6.5 px-2 pb-2 text-xs text-destructive">{error}</p>}
+      <Collapse open={open}>{everOpen && <TaskDetail task={task} />}</Collapse>
     </article>
   );
 }
@@ -196,7 +187,7 @@ function TaskDetail({ task }: { task: BgTask }) {
   const log = 'font-mono text-2xs leading-relaxed break-words text-muted-foreground';
 
   return (
-    <div ref={box} className="group/detail scroll-fade relative max-h-96 space-y-2.5 overflow-y-auto px-3 pt-0.5 pb-3">
+    <div ref={box} className="group/detail scroll-fade relative ms-6.5 max-h-96 space-y-2.5 overflow-y-auto px-2 pt-0.5 pb-3">
       {output && (
         <Tooltip label={copied ? t('messages.copied') : t('tasks.copyOutput')}>
           <button
@@ -282,12 +273,12 @@ export function TasksPane() {
     <TaskCard key={task.id} task={task} open={expanded.has(task.id)} onToggle={() => toggle(task.id)} />
   );
 
+  if (tasks.length === 0) return <PaneEmpty>{t('tasks.empty')}</PaneEmpty>;
   return (
-    <section className="space-y-5 p-3 pb-8" aria-label={t('tasks.panelLabel')}>
-        {tasks.length === 0 && <p className="px-3 py-13 text-center text-sm text-faint">{t('tasks.empty')}</p>}
+    <section className="space-y-4 p-2 pb-8" aria-label={t('tasks.panelLabel')}>
         {running.length > 0 && (
           <section>
-            <h3 className="px-2.5 pb-1.5 text-xs font-medium text-faint">
+            <h3 className="flex h-7 items-center gap-1.5 px-2 text-xs text-faint">
               {t('tasks.sectionRunning')} <span className="tabular-nums">{running.length}</span>
             </h3>
             <div className="space-y-0.5">{running.map(card)}</div>
@@ -299,10 +290,10 @@ export function TasksPane() {
               type="button"
               onClick={() => setFinishedOpen((v) => !v)}
               aria-expanded={finishedOpen}
-              className="flex items-center gap-1.5 px-2.5 pb-1.5 text-xs font-medium text-faint hover:text-foreground"
+              className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-faint outline-none hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
-              <ChevronDownIcon className={cn('size-3.5 transition-transform duration-200', !finishedOpen && '-rotate-90')} />
               {t('tasks.sectionFinished')} <span className="tabular-nums">{finished.length}</span>
+              <ChevronDownIcon className={cn('size-4 text-icon-muted transition-transform duration-200', !finishedOpen && '-rotate-90')} />
             </button>
             {finishedOpen && <div className="space-y-0.5">{finished.map(card)}</div>}
           </section>

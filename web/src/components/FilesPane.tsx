@@ -10,6 +10,7 @@ import { useChat } from '@/state/chat';
 import { openUploadViewer } from './AttachmentTile';
 import { FilePoster } from './FilePoster';
 import { FileTypeIcon } from './FileTypeIcon';
+import { PaneEmpty } from './PaneEmpty';
 import { openSessionFile, useKindLabel } from './OutputCard';
 import { Button } from './ui/button';
 
@@ -32,7 +33,7 @@ function FileRow({ name, mime, size, onOpen, onDownload }: {
 }) {
   const { t } = useTranslation();
   return (
-    <div className="group/file relative flex h-8 items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground pointer-coarse:h-10">
+    <div className="group/file relative flex h-7 items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground pointer-coarse:h-10">
       <button
         type="button"
         onClick={onOpen}
@@ -75,18 +76,14 @@ export function FilesPane({ sessionId }: { sessionId: string }) {
   const rest = outputs.filter((f) => !featured.includes(f));
 
   if (outputs.length === 0 && inputs.length === 0) {
-    return (
-      <p className="px-6 py-16 text-center text-sm text-faint">
-        {t(isError ? 'artifacts.loadError' : 'outputs.empty')}
-      </p>
-    );
+    return <PaneEmpty>{t(isError ? 'artifacts.loadError' : 'outputs.empty')}</PaneEmpty>;
   }
   return (
-    <div className="@container flex flex-col gap-6 p-3 pb-8">
+    <div className="@container flex flex-col gap-4 p-2 pb-8">
       {outputs.length > 0 && (
         <section>
-          <div className="flex h-9 items-center gap-2 px-2">
-            <h3 className="flex-1 text-sm font-medium">{t('outputs.title')}</h3>
+          <div className="flex h-7 items-center gap-2 ps-2">
+            <h3 className="flex-1 text-xs text-faint">{t('outputs.title')} <span className="ms-0.5 tabular-nums">{outputs.length}</span></h3>
             {outputs.length > 1 && (
               <Button size="sm" variant="ghost-muted" onClick={() => { void downloadArtifactsZip(sessionId); }}>
                 <DownloadIcon /> {t('outputs.allAsZip')}
@@ -133,11 +130,11 @@ export function FilesPane({ sessionId }: { sessionId: string }) {
             type="button"
             onClick={() => setUploadsOpen((open) => !open)}
             aria-expanded={uploadsOpen}
-            className="flex h-9 w-full items-center gap-1.5 rounded-md px-2 text-left text-sm font-medium outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-xs text-faint outline-none hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           >
             {t('outputs.uploads')}
-            <span className="font-normal text-faint tabular-nums">{inputs.length}</span>
-            <ChevronDownIcon className={cn('size-4 text-icon-muted', !uploadsOpen && '-rotate-90')} />
+            <span className="tabular-nums">{inputs.length}</span>
+            <ChevronDownIcon className={cn('size-4 text-icon-muted transition-transform duration-200', !uploadsOpen && '-rotate-90')} />
           </button>
           {uploadsOpen && inputs.map((f) => (
             <FileRow key={f.id} name={f.name || f.id} mime={f.mime} onOpen={() => openUpload(f, sessionId)} />

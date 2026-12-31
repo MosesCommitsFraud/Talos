@@ -180,7 +180,7 @@ function PageCanvas({ document, pageNumber, scale, fitWidth, availableWidth, rot
     <div
       ref={(element) => { containerRef.current = element; onElement(element); }}
       style={{ width, height }}
-      className="relative scroll-mt-4 bg-white shadow-md ring-1 ring-black/10"
+      className="relative scroll-mt-1 overflow-hidden rounded-lg bg-white shadow-raised"
       aria-label={label}
       data-page-number={pageNumber}
       data-artifact-element={`page-${pageNumber}`}
@@ -367,12 +367,12 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
 
   const loading = !document;
   return (
-    <div className="flex h-full min-h-0 flex-col bg-muted/40" role="region" aria-label={name}>
-      <div className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b bg-background px-2 shadow-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex h-full min-h-0 flex-col bg-layer-1" role="region" aria-label={name}>
+      <div className="scroll-x flex h-11 shrink-0 items-center gap-0.5 px-3 [scrollbar-width:none]">
         <Tooltip label={t('preview.previousPage')}>
           <Button variant="ghost-muted" size="icon-sm" onClick={() => goToPage(currentPage - 1)} disabled={loading || currentPage <= 1} aria-label={t('preview.previousPage')}><ChevronLeftIcon /></Button>
         </Tooltip>
-        <div className="flex h-7 min-w-14 items-center justify-center gap-1 rounded-lg border bg-background px-2 text-xs leading-none tabular-nums shadow-xs">
+        <div className="flex h-6 min-w-12 items-center justify-center gap-1 rounded-sm px-1.5 text-xs leading-none tabular-nums hover:bg-hover focus-within:bg-background focus-within:shadow-field">
           <input
             value={pageInput}
             onChange={(event) => setPageInput(event.target.value.replace(/\D/g, ''))}
@@ -389,11 +389,11 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
           <Button variant="ghost-muted" size="icon-sm" onClick={() => goToPage(currentPage + 1)} disabled={loading || currentPage >= (document?.numPages || 1)} aria-label={t('preview.nextPage')}><ChevronRightIcon /></Button>
         </Tooltip>
 
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="mx-1.5 h-4 w-px bg-border-muted" />
         <Tooltip label={t('preview.zoomOut')}>
           <Button variant="ghost-muted" size="icon-sm" onClick={() => changeZoom(scale - 0.1)} disabled={loading || scale <= 0.25} aria-label={t('preview.zoomOut')}><ZoomOutIcon /></Button>
         </Tooltip>
-        <button type="button" onClick={() => changeZoom(1)} className="min-w-11 rounded-md px-1 py-1 text-xs tabular-nums text-muted-foreground hover:bg-accent hover:text-foreground">{Math.round(scale * 100)}%</button>
+        <button type="button" onClick={() => changeZoom(1)} className="h-6 min-w-11 rounded-sm px-1 text-xs tabular-nums text-muted-foreground hover:bg-hover hover:text-foreground">{Math.round(scale * 100)}%</button>
         <Tooltip label={t('preview.zoomIn')}>
           <Button variant="ghost-muted" size="icon-sm" onClick={() => changeZoom(scale + 0.1)} disabled={loading || scale >= 3} aria-label={t('preview.zoomIn')}><ZoomInIcon /></Button>
         </Tooltip>
@@ -402,7 +402,7 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
         </Tooltip>
 
         <div className="ml-auto flex items-center gap-1">
-          <div className="relative hidden md:block">
+          <div className="relative">
             <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
@@ -410,7 +410,7 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
               onKeyDown={(event) => { if (event.key === 'Enter') void findNext(); }}
               placeholder={noResults ? t('preview.noResults') : t('preview.search')}
               aria-label={t('preview.search')}
-              className={`h-7 w-28 rounded-lg border bg-background pl-7 pr-6 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${searchResultPage ? 'border-primary bg-primary/5' : ''}`}
+              className={`h-7 w-32 rounded-md bg-background ps-7 pe-6 text-xs shadow-field outline-none focus-visible:outline-2 focus-visible:outline-ring`}
             />
             <button type="button" onClick={() => void findNext()} disabled={!query.trim() || searching} aria-label={t('preview.findNext')} className="absolute right-0 top-0 flex size-7 items-center justify-center text-muted-foreground disabled:opacity-40">
               {searching ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : <ChevronDownIcon className="size-3.5" />}
@@ -429,7 +429,7 @@ export function PdfViewer({ blob, name, onDownload }: PdfViewerProps) {
         </div>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto scroll-smooth p-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto scroll-smooth px-3 pt-px pb-8">
         {loading && <div className="flex h-full items-center justify-center"><LoaderCircleIcon className="size-5 animate-spin text-muted-foreground" /></div>}
         <div className="flex min-w-max flex-col items-center gap-4">
           {document && firstViewport && Array.from({ length: document.numPages }, (_, index) => (

@@ -15,10 +15,10 @@ export type TaskState = 'running' | 'done' | 'failed' | 'stopped' | 'ahead';
  *
  *  `animate` lets the settled disc pop in; leave it off for rows that are drawn
  *  already settled (a reopened chat), where nothing has just happened. */
-export function StatusDisc({ state, count, animate = false }: { state: TaskState; count?: number; animate?: boolean }) {
+export function StatusDisc({ state, count, animate = false, className }: { state: TaskState; count?: number; animate?: boolean; className?: string }) {
   if (state === 'running' || state === 'ahead') {
     return (
-      <span className="relative inline-flex size-6 shrink-0 items-center justify-center">
+      <span className={cn('relative inline-flex size-6 shrink-0 items-center justify-center', className)}>
         <svg viewBox="0 0 24 24" aria-hidden className={cn('absolute inset-0 size-full', state === 'running' && 'animate-spin [animation-duration:1.1s]')}>
           {state === 'running' ? (
             <>
@@ -41,7 +41,7 @@ export function StatusDisc({ state, count, animate = false }: { state: TaskState
   // snap to different fractional pixels (odd sizes, 125% display scaling) and
   // the mark drifts off-centre. Drawn together they always rasterise as one.
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className={cn('size-6 shrink-0', animate && 'pop-in')}>
+    <svg viewBox="0 0 24 24" aria-hidden className={cn('size-6 shrink-0', animate && 'pop-in', className)}>
       <circle
         cx="12"
         cy="12"
