@@ -45,10 +45,10 @@ export default function DeviceTerminal() {
         term.focus();
       } else if (ready) term.write(new Uint8Array(data));
     };
-    socket.onclose = () => {
+    socket.onclose = event => {
       stop();
       setActive(false);
-      setMessage(ready ? 'ended' : 'denied');
+      setMessage(ready ? 'ended' : event.reason === 'refused' ? 'refused' : 'denied');
     };
   }
 

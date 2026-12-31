@@ -192,6 +192,16 @@
   --sheet-head-ink: var(--muted-foreground);
   --sheet-accent: #217346;
 
+  /* A site without an icon: its letter on one of these. */
+  --avatar-0: #ee7330;
+  --avatar-1: #e7af36;
+  --avatar-2: #0096b8;
+  --avatar-3: #2eaf5a;
+  --avatar-4: #d92e3c;
+  --avatar-5: #e4429e;
+  --avatar-6: #3250df;
+  --avatar-7: #623be2;
+
   /* What fills the context window: one hue per kind. */
   --cat-messages: color-mix(in oklab, var(--foreground) 65%, var(--muted-foreground));
   --cat-toolResults: #198b43;
@@ -291,6 +301,15 @@
   --code: #151515;
   --inline-code: rgb(250 250 250 / 8%);
   --sheet-accent: #4fb07c;
+  --avatar-0: #723d22;
+  --avatar-1: #68552b;
+  --avatar-2: #005a6e;
+  --avatar-3: #196130;
+  --avatar-4: #7a1f23;
+  --avatar-5: #8c2d61;
+  --avatar-6: #263fa9;
+  --avatar-7: #361f83;
+
   --cat-toolResults: #6bd586;
   --cat-documents: #7698fd;
   --cat-knowledge: #f0a074;

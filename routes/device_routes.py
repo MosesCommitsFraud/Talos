@@ -377,6 +377,14 @@ async def terminal(ws: WebSocket):
         await ws.close()
     except WebSocketDisconnect:
         pass
+    except asyncssh.PermissionDenied:
+        # The key is unlocked, so the device itself turned it away.
+        log.warning(
+            "Device refused the key for %r. Check from= in authorized_keys: Talos may have "
+            "another address since its Docker network was recreated.",
+            user,
+        )
+        await ws.close(1008, "refused")
     except (
         asyncssh.Error,
         HTTPException,

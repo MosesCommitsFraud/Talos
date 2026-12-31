@@ -92,11 +92,11 @@ function PersonalFiles() {
       setSession(JSON.parse(event.data));
       setBusy(false);
     };
-    ws.onclose = () => {
+    ws.onclose = event => {
       if (socket.current !== ws) return;
       socket.current = null;
       setSession(undefined);
-      setMessage(ready ? 'ended' : 'denied');
+      setMessage(ready ? 'ended' : event.reason === 'refused' ? 'refused' : 'denied');
       setBusy(false);
     };
   }

@@ -782,6 +782,7 @@ const de: typeof en = {
       connect: 'Verbinden', disconnect: 'Trennen',
       hint: 'Die Sitzung endet beim Wechsel der Ansicht oder nach 10 Minuten ohne Aktivität.',
       ended: 'Verbindung beendet.', denied: 'Verbindung zum Gerät fehlgeschlagen.',
+      refused: 'Das Gerät hat den Schlüssel abgelehnt. Meist passt die Adresse von Talos nicht mehr zu from= in der Datei authorized_keys, weil das Docker-Netz neu angelegt wurde.',
     },
     title: 'Administration',
     open: 'Administration öffnen',

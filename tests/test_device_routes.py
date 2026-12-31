@@ -147,6 +147,15 @@ def test_key_unavailable_after_reset(client):
         pass
 
 
+def test_device_refuses_key(client, monkeypatch):
+    monkeypatch.setenv("DEVICE_SHELL_USER", "stranger")
+    for path in ("/sftp", "/terminal"):
+        with client.websocket_connect(BASE + path) as ws:
+            with pytest.raises(WebSocketDisconnect) as closed:
+                ws.receive_text()
+        assert closed.value.reason == "refused"
+
+
 def test_terminal(client):
     assert client.get(BASE + "/status").json()["ready"]
     with client.websocket_connect(BASE + "/terminal") as ws:

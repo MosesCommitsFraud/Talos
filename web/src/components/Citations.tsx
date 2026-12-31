@@ -112,13 +112,13 @@ export function SiteAvatar({ site, className }: { site: string; className?: stri
   const host = site.toLowerCase();
   const usable = /^[a-z0-9.-]+\.[a-z0-9-]{2,}$/.test(host);
   const [state, setState] = useState<'loading' | 'shown' | 'none'>(usable && !noIcon.has(host) ? 'loading' : 'none');
-  let hash = 0;
-  for (const ch of site) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  let hash = 2166136261;
+  for (const ch of host) hash = Math.imul(hash ^ ch.codePointAt(0)!, 16777619) >>> 0;
   return (
     <span
       aria-hidden
-      className={cn('relative inline-flex shrink-0 items-center justify-center overflow-hidden font-sans font-semibold text-white uppercase', className)}
-      style={state === 'shown' ? undefined : { background: `oklch(0.6 0.13 ${hash})` }}
+      className={cn('relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-layer-2 font-sans leading-none font-medium text-white uppercase', className)}
+      style={state === 'shown' ? undefined : { background: `var(--avatar-${hash % 8})` }}
     >
       {state !== 'shown' && (site.replace(/[^\p{L}\p{N}]/gu, '').charAt(0) || '·')}
       {state !== 'none' && (
@@ -133,16 +133,17 @@ export function SiteAvatar({ site, className }: { site: string; className?: stri
           }}
           // Over the tile, invisible until it has arrived: no broken-image
           // glyph, and no jump when it does.
-          className={cn('absolute inset-0 size-full object-contain', state !== 'shown' && 'opacity-0')}
+          className={cn('absolute inset-0 size-full object-cover', state !== 'shown' && 'opacity-0')}
         />
       )}
+      <span className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/12%)]" />
     </span>
   );
 }
 
 /** The mark of one cited source: a site's tile, or the file type's glyph. */
 export function CitationAvatar({ c, className }: { c: Citation; className?: string }) {
-  if (c.kind === 'web') return <SiteAvatar site={siteHost(c)} className={cn('rounded-[3px] text-[8px]', className)} />;
+  if (c.kind === 'web') return <SiteAvatar site={siteHost(c)} className={cn('text-[8px]', className)} />;
   return <FileTypeIcon path={c.title} className={cn('shrink-0', className)} />;
 }
 
@@ -160,7 +161,7 @@ export function CitationCard({ c }: { c: Citation }) {
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 items-center gap-1.5">
-        <CitationAvatar c={c} className={web ? 'size-4 rounded-[4px] text-[9px]' : 'size-4 text-muted-foreground'} />
+        <CitationAvatar c={c} className={web ? 'size-4 text-[9px]' : 'size-4 text-muted-foreground'} />
         <span className="min-w-0 truncate text-xs font-medium text-foreground">{web ? siteHost(c) : c.title}</span>
         {meta && <span className="ml-auto shrink-0 pl-2 text-2xs text-muted-foreground tabular-nums">{meta}</span>}
       </div>
@@ -294,7 +295,7 @@ function CitationPill({ cites }: { cites: Citation[] }) {
           // composer: it reads as a pointer and not as another word.
           className="cite-chip mx-0.5 inline-flex h-[18px] max-w-[13rem] -translate-y-px cursor-default items-center gap-1 rounded-sm bg-(--inline-code) px-[5px] align-middle text-xs leading-[18px] font-normal text-muted-foreground not-italic hover:bg-pressed hover:text-foreground"
         >
-          <CitationAvatar c={first} className="size-3 rounded-[2px]" />
+          <CitationAvatar c={first} className="size-3" />
           <span className="truncate">{first.kind === 'web' ? siteHost(first) : siteLabel(first)}</span>
           {cites.length > 1 && <span className="shrink-0 tabular-nums opacity-70">+{cites.length - 1}</span>}
         </button>
