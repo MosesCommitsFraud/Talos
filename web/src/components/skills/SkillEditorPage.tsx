@@ -133,8 +133,8 @@ function Readiness({ checks }: { checks: SkillCheck[] }) {
           {errors + warns > 0 ? t('skillEditor.ready.open', { count: errors + warns }) : ''}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className={cn('h-full rounded-full transition-[width] duration-300', tone)} style={{ width: `${score * 100}%` }} />
+      <div className="h-2 overflow-hidden rounded-[2px] bg-layer-3">
+        <div className={cn('h-full rounded-[2px] transition-[width] duration-300', tone)} style={{ width: `${score * 100}%` }} />
       </div>
     </div>
   );

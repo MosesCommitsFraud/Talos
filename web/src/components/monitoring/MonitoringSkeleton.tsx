@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils';
 import { CHART_HEIGHT } from './ChartBoard';
 import { CHARTS } from './metrics';
 import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
+import { Plot } from '../ui/metrics';
+import { DetailList } from '../users/parts';
 import { CALL_COLS, CALL_HEADS, SERVER_COLS, SERVER_HEADS } from './shared';
 
 /* Loading placeholders shaped like the monitoring tabs themselves: the real
@@ -18,25 +20,14 @@ function Bar({ className }: { className?: string }) {
 const WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-2/5', 'w-3/5'];
 const w = (i: number) => WIDTHS[i % WIDTHS.length];
 
-/** A chart frame: y labels, dashed grid lines, x labels, and a flat line where
- *  the data will be. Same height as the real chart, so nothing moves. */
+/** A chart that has no data yet: its ground, and the line under it. Same
+ *  height as the real chart, so nothing moves. */
 export function ChartSkeleton({ height = CHART_HEIGHT }: { height?: number }) {
   return (
-    <div aria-hidden className="relative" style={{ height }}>
-      <div className="absolute inset-y-0 left-0 flex w-[44px] flex-col justify-between pt-1 pb-[18px]">
-        {[0, 1, 2, 3].map((i) => (
-          <Bar key={i} className="ml-auto h-2 w-7" />
-        ))}
-      </div>
-      <div className="absolute top-2 right-0 bottom-[18px] left-[52px] flex flex-col justify-between">
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="block border-t border-dashed border-border" />
-        ))}
-      </div>
-      <div className="absolute right-0 bottom-0 left-[52px] flex h-3 justify-between">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Bar key={i} className="h-2 w-8" />
-        ))}
+    <div aria-hidden>
+      <div className="dot-matrix" style={{ height }} />
+      <div className="mt-1.5 flex h-3.5 items-center justify-between">
+        {[0, 1, 2].map((i) => <Bar key={i} className="h-2 w-10" />)}
       </div>
     </div>
   );
@@ -47,12 +38,12 @@ function ChartGrid() {
   return (
     <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
       {CHARTS.map((def, i) => (
-        <section key={def.id} className={cn('min-w-0 rounded-lg bg-card p-4 shadow-hairline-muted', i === CHARTS.length - 1 && i % 2 === 0 && '@2xl:col-span-2')}>
+        <Plot key={def.id} className={cn('px-3 pt-2.5 pb-2', i === CHARTS.length - 1 && i % 2 === 0 && '@2xl:col-span-2')}>
           <div className="mb-3 flex min-h-6 items-center">
-            <h2 className="text-sm leading-4 font-medium text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
+            <h2 className="text-xs text-muted-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
           </div>
           <ChartSkeleton />
-        </section>
+        </Plot>
       ))}
     </div>
   );
@@ -89,24 +80,12 @@ function Rows({ heads, rows, at, cols, left = 1, tall }: {
 
 export function LiveSkeleton() {
   const { t } = useTranslation();
-  const stats = ['statRunning', 'statWaiting', 'statGen', 'statPrompt', 'statCalls', 'statUsers', 'statServers', 'statReq'];
+  const stats = ['statRunning', 'statGen', 'statWaiting', 'statPrompt', 'statCalls', 'statReq', 'statUsers', 'statServers'];
   const serverHeads = SERVER_HEADS.map((k) => t(`monitoring.live.${k}`));
   const callHeads = CALL_HEADS.map((k) => t(`monitoring.live.${k}`));
   return (
     <div role="status" aria-label={t('monitoring.transport.connecting')} className="flex flex-col gap-8">
-      <div className="@container/stats overflow-hidden rounded-lg bg-card shadow-hairline-muted">
-        <dl className="-mt-px -ml-px grid grid-cols-2 @lg/stats:grid-cols-4">
-          {stats.map((k, i) => (
-            <div key={k} className="min-w-0 border-t-[0.5px] border-l-[0.5px] border-border px-4 py-4 @sm/stats:px-5">
-              <dt className="mb-1 truncate text-xs leading-4 text-muted-foreground">{t(`monitoring.live.${k}`)}</dt>
-              {/* line box of the 15px value, so the tile keeps its height */}
-              <dd className="flex h-[1.375em] items-center text-lg">
-                <Bar className={cn('h-3.5', i % 3 === 2 ? 'w-20' : 'w-10')} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <DetailList items={stats.map((k, i) => ({ label: t(`monitoring.live.${k}`), value: <Bar className={i % 2 ? 'w-16' : 'w-8'} /> }))} />
 
       <section>
         <SectionHead title={t('monitoring.live.servers')} />

@@ -54,11 +54,11 @@ function JobProgress({ j }: { j: RagJob }) {
         ? 'bg-muted-foreground'
         : j.failed_count > 0
           ? 'bg-warning'
-          : 'bg-primary';
+          : 'bg-icon';
   return (
-    <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+    <div className="mt-2 h-1 overflow-hidden rounded-[2px] bg-layer-3">
       <div
-        className={cn('h-full rounded-full transition-[width] duration-500', tone, pct == null && 'w-1/3 animate-pulse')}
+        className={cn('h-full rounded-[2px] transition-[width] duration-500', tone, pct == null && 'w-1/3 animate-pulse')}
         style={pct == null ? undefined : { width: `${pct}%` }}
       />
     </div>
@@ -213,7 +213,7 @@ export function RagActivity({ inline = false }: { inline?: boolean }) {
       <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">{t('rag.workerStatus')}</span>
         <span className={cn('inline-flex shrink-0 items-center gap-1.5 font-medium', workerCount === 0 ? 'text-destructive-foreground' : 'text-foreground')}>
-          <Dot tone={workerCount === 0 ? 'danger' : 'success'} />
+          {workerCount === 0 && <Dot tone="danger" />}
           {t('rag.workersActive', { n: workerCount })}
         </span>
       </div>

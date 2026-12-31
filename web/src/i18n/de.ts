@@ -552,7 +552,12 @@ const de: typeof en = {
   // Hintergrund-Jobs: abgekoppelte Shell-Befehle und verschachtelte Agent-Turns,
   // die den startenden Turn überleben (src/bg_jobs.py). Der Chip steht neben dem
   // Aktivitätsstatus; ein Klick öffnet die Ablage.
+  charts: { peak: 'Höchstwert {{value}}', perDay: 'pro Tag', busiest: 'Am aktivsten {{value}}' },
   metrics: {
+    perTurn: 'Pro Antwort',
+    mean: 'Durchschnitt',
+    lastTurn: 'Letzte Antwort',
+    views: { output: 'Ausgabe', time: 'Zeit', input: 'Eingabe', first: 'Erstes Token', speed: 'Tempo', context: 'Kontext' },
     title: 'Metriken',
     show: 'Metriken anzeigen',
     closePanel: 'Metriken schließen',
@@ -584,11 +589,9 @@ const de: typeof en = {
       rounds_other: '{{count}} Runden',
       toolCalls: 'Tool-Calls',
     },
-    outputTitle: 'Ausgabe-Tokens: Thinking, Antwort, Tool-Aufrufe',
     splitBackend: 'Thinking-Anteil vom Modellserver gemeldet.',
     splitEstimated: 'Aufteilung anteilig nach gestreamtem Text geschätzt; die Summe ist exakt.',
     splitNone: 'Diese Turns stammen aus der Zeit vor der Aufteilung.',
-    timeTitle: 'Zeit je Turn',
     timeHint: 'Wohin die Antwortzeit ging, über alle Agent-Runden summiert.',
     time: {
       prep: 'Vorbereitung',
@@ -597,12 +600,8 @@ const de: typeof en = {
       writing: 'Schreiben',
       tools: 'Tools',
     },
-    inputTitle: 'Input-Tokens je Turn',
     inputHint: 'Summe der Prompts aller Agent-Runden; Cache = Prefix-Cache-Treffer.',
-    tpsTitle: 'Generierung (Tokens/s)',
-    ttftTitle: 'Time to first token',
     ttftHint: 'Ab dem Absenden an das Modell bis zum ersten gestreamten Token, Thinking eingeschlossen.',
-    firstTokenTitle: 'Warten bis zum ersten Token',
     firstTokenHint: 'Ab Eingang der Anfrage beim Server bis zum ersten gestreamten Token (auch Thinking). Die TTFT zählt nur den Modell-Anteil.',
     firstToken: {
       request: 'Anfrage',
@@ -612,8 +611,6 @@ const de: typeof en = {
     },
     contextTitle: 'Kontext-Auslastung',
     contextHint: 'Kontextfenster: {{max}} Tokens — die Balken zeigen die Auslastung bis 100 %.',
-    min: 'min',
-    max: 'max',
     contextLast: 'Zusammensetzung im letzten Turn',
     toolsTitle: 'Tools',
     tableTitle: 'Alle Turns',

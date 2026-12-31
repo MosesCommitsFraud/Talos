@@ -6,6 +6,7 @@ import { AdminTabs } from './AdminShell';
 import { buttonVariants } from '../ui/button';
 import { Textarea } from '../ui/misc';
 import { SearchInput } from '../ui/search';
+import { Meter } from '../ui/metrics';
 import { Empty } from '../users/parts';
 import { Loader } from '../ui/spinner';
 
@@ -197,9 +198,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
           </div>
           {listing?.total && listing.free !== null ? <div className="space-y-1 text-xs text-muted-foreground">
             {t('admin.device.space', { free: bytes(listing.free), total: bytes(listing.total) })}
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full bg-primary" style={{ width: (100 - listing.free / listing.total * 100) + '%' }} />
-            </div>
+            <Meter value={listing.total - listing.free} max={listing.total} label={t('admin.device.files')} />
           </div> : null}
           <div className="flex flex-wrap gap-2">
             <SearchInput wrapperClassName="min-w-0 flex-1" value={filter}
@@ -215,7 +214,7 @@ function FileBrowser({ home, token }: { home: string; token?: string }) {
               const target = child(e.name);
               const query = '?path=' + encodeURIComponent(target);
               return <div key={e.name} className="flex items-center gap-2 px-4 py-2.5 text-sm">
-                {e.kind === 'dir' ? <FolderIcon size={17} className="shrink-0 text-primary" /> : <FileIcon size={17} className="shrink-0" />}
+                {e.kind === 'dir' ? <FolderIcon size={17} className="shrink-0 text-icon-muted" /> : <FileIcon size={17} className="shrink-0 text-icon-muted" />}
                 <div className="min-w-0 flex-1 break-all">
                   {e.kind === 'dir' ? <button className="text-left hover:underline" disabled={busy}
                     onClick={() => load(target)}>{e.name}</button> : <bdi>{e.name}</bdi>}

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { Select } from '../ui/select';
+import { InlineSelects, Select } from '../ui/select';
+import { Plot } from '../ui/metrics';
 import { LineChart, type Series } from './LineChart';
 import { CHARTS, METRIC_COLORS, type ChartDef, type Fmt } from './metrics';
 import { useFmt } from './shared';
@@ -28,7 +29,7 @@ function useFormatter() {
 }
 
 /** Shared with the loading placeholder, so nothing moves when the data comes. */
-export const CHART_HEIGHT = 180;
+export const CHART_HEIGHT = 112;
 
 /** One chart. "Per server" shows one metric for every visible server;
  *  "breakdown" shows all metrics of the chart for one server, so e.g. p50,
@@ -77,9 +78,11 @@ function MetricChart({
     : sources.map((s) => ({ key: s.id, label: s.name, color: s.color, points: data(current.key, s.id) }));
 
   return (
-    <section className={cn('min-w-0 rounded-lg bg-card p-4 shadow-hairline-muted', (big || wide) && '@2xl:col-span-2')}>
-      <div className="mb-3 flex min-h-6 flex-wrap items-center gap-x-1.5 gap-y-1">
-        <h2 className="me-auto text-sm leading-4 font-medium text-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
+    <section className={cn('min-w-0', (big || wide) && '@2xl:col-span-2')}>
+    <Plot className="px-3 pt-2.5 pb-2">
+      <InlineSelects.Provider value>
+      <div className="mb-3 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 className="me-auto text-xs text-muted-foreground">{t(`monitoring.charts.${def.id}`)}</h2>
         {!focus && def.metrics.length > 1 && (
           <Select
             size="sm"
@@ -106,6 +109,7 @@ function MetricChart({
           {big ? <Minimize2Icon /> : <Maximize2Icon />}
         </Button>
       </div>
+      </InlineSelects.Provider>
       <LineChart
         series={series}
         start={domain.start}
@@ -113,7 +117,7 @@ function MetricChart({
         format={fmtOf(current.fmt)}
         timeFormat={timeFormat}
         yMax={current.yMax}
-        height={big ? 300 : CHART_HEIGHT}
+        height={big ? 260 : CHART_HEIGHT}
         empty={t('monitoring.board.noData')}
         onZoom={onZoom}
         onReset={onReset}
@@ -124,6 +128,7 @@ function MetricChart({
           {t('monitoring.board.breakdownHint', { name: focus.name })}
         </p>
       )}
+    </Plot>
     </section>
   );
 }

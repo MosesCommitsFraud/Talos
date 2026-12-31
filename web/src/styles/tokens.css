@@ -231,11 +231,11 @@
 
   /* Metrics series: one colour per meaning, shared by every chart. Checked as
      a set for colour-blind separation in light and dark. */
-  --viz-answer: #2a78d6;
-  --viz-thinking: #eb6834;
-  --viz-tools: #1baf7a;
-  --viz-prep: #eda100;
-  --viz-wait: #6250d6;
+  --viz-answer: #3f74c8;
+  --viz-thinking: #cc6534;
+  --viz-tools: #1f9a63;
+  --viz-prep: #c08c10;
+  --viz-wait: #8359c9;
   --viz-unsplit: color-mix(in srgb, var(--foreground) 22%, transparent);
 }
 
@@ -315,11 +315,11 @@
   --ctx-7: color-mix(in oklab, var(--primary) 32%, white);
   --ctx-8: color-mix(in oklab, var(--primary) 26%, white);
 
-  --viz-answer: #3987e5;
-  --viz-thinking: #d95926;
-  --viz-tools: #199e70;
-  --viz-prep: #c98500;
-  --viz-wait: #9085e9;
+  --viz-answer: #4f86e0;
+  --viz-thinking: #d9743f;
+  --viz-tools: #35a56c;
+  --viz-prep: #c0912a;
+  --viz-wait: #9b7be0;
 }
 
 /* A branding profile with an accent of its own: the main button of a view, the

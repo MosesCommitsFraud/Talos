@@ -15,10 +15,10 @@ import { AdminPage } from '../admin/AdminShell';
 import { Section } from '../settings/parts';
 import { Button } from '../ui/button';
 import { toast, toastError, toastText } from '../ui/toast';
-import { ShareBar, VIZ, VIZ_ORDER } from './charts';
 import {
   CardEmpty,
   CardFoot,
+  Empty,
   KpiChart,
   RankedRows,
   Rhythm,
@@ -30,7 +30,7 @@ import { Loading } from '../ui/spinner';
 import { Badge } from '../ui/badge';
 
 /** The four knowledge modes the composer offers (state/prefs.ts ChatMode),
- *  in the order the dropdown lists them. Also their colour order. */
+ *  in the order the dropdown lists them. */
 const MODE_ORDER = ['full', 'knowledge', 'sql', 'chat'];
 
 function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
@@ -43,15 +43,13 @@ function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
     return r ? t('users.kpi.vsMedian', { ratio: r }) : undefined;
   };
 
-  const modeItems = MODE_ORDER.map((m, i) => ({ key: m, label: t(`users.modes.${m}`), value: data.modes[m] ?? 0, color: VIZ_ORDER[i] }))
+  const modeItems = MODE_ORDER.map((m) => ({ key: m, label: t(`users.modes.${m}`), value: data.modes[m] ?? 0 }))
     .filter((m) => m.value > 0);
   // Turns recorded before the knowledge mode was persisted carry none (see
   // scripts/backfill_usage_events.py): say so instead of an empty chart.
   const modesUnknown = tiles.turns > 0 && modeItems.length === 0;
-  // Colour by name order, so a model keeps its colour when the ranking moves.
   const modelItems = Object.keys(data.models)
-    .sort()
-    .map((key, i) => ({ key, label: key.split('/').pop() ?? key, value: data.models[key], color: VIZ_ORDER[i % VIZ_ORDER.length] }))
+    .map((key) => ({ key, label: key.split('/').pop() ?? key, value: data.models[key] }))
     .sort((a, b) => b.value - a.value);
   const seen = [
     tiles.peak_hour === null ? null : t('users.peakHour', { hour: hour(tiles.peak_hour) }),
@@ -63,6 +61,7 @@ function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
   return (
     <div className="space-y-8">
       <Section
+        bare
         title={t('users.section.activity')}
         action={comparison && (
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -78,17 +77,17 @@ function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
             {
               key: 'tokens', label: t('users.kpi.tokens'), value: compact(tiles.total_tokens),
               sub: vs(tiles.total_tokens, comparison?.median_tokens),
-              series: data.daily.map((d) => d.tokens), color: VIZ.tokens, format: compact,
+              series: data.daily.map((d) => d.tokens), format: compact,
             },
             {
               key: 'turns', label: t('users.kpi.turns'), value: num(tiles.turns),
               sub: vs(tiles.turns, comparison?.median_turns),
-              series: data.daily.map((d) => d.turns), color: VIZ.turns, format: num,
+              series: data.daily.map((d) => d.turns), format: num,
             },
             {
               key: 'tools', label: t('users.kpi.toolCalls'), value: num(tiles.tool_calls),
               sub: vs(tiles.tool_calls, comparison?.median_tools),
-              series: data.daily.map((d) => d.tools), color: VIZ.tools, format: num,
+              series: data.daily.map((d) => d.tools), format: num,
             },
             {
               key: 'response', label: t('users.kpi.avgResponse'),
@@ -99,64 +98,53 @@ function UsageBody({ data, days }: { data: UsageDetail; days: number }) {
         />
       </Section>
 
-      <Section title={t('users.section.details')}>
+      <Section bare title={t('users.section.details')}>
         <UsageDetailList data={data} />
       </Section>
 
-      <Section title={t('users.section.rhythm')} padded>
-        {tiles.turns > 0 ? (
-          <Rhythm hours={data.hours} weekday={data.weekday} label={t('users.kpi.turns')} color={VIZ.turns} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t('users.empty.hours')}</p>
-        )}
-        {seen && <CardFoot className="-mx-4 -mb-4 mt-4">{seen}</CardFoot>}
+      <Section bare title={t('users.section.rhythm')}>
+        {tiles.turns > 0 ? <Rhythm hours={data.hours} weekday={data.weekday} /> : <Empty>{t('users.empty.hours')}</Empty>}
+        {seen && <p className="mt-2 px-1 text-xs text-muted-foreground">{seen}</p>}
       </Section>
 
       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 @3xl/settings:grid-cols-2">
-        <Section title={t('users.section.tools')}>
+        <Section bare title={t('users.section.tools')}>
           <RankedRows
             empty={t('users.empty.tools')}
             rows={data.tools.slice(0, 8).map((r) => ({
               key: r.tool,
               label: r.tool,
               value: r.count,
-              errors: r.errors,
               errorLabel: r.errors ? t('users.errorsShort', { count: r.errors }) : undefined,
             }))}
           />
         </Section>
 
         <div className="space-y-8">
-          <Section title={t('users.section.skills')}>
+          <Section bare title={t('users.section.skills')}>
             <RankedRows
               empty={t('users.empty.skills')}
               rows={data.skills.used.slice(0, 8).map((s) => ({ key: s.name, label: s.name, value: s.count }))}
             />
             {data.skills.authored.length > 0 && (
-              <CardFoot className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1">{t('users.skillsAuthored')}</span>
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                <span className="me-1">{t('users.skillsAuthored')}</span>
                 {data.skills.authored.map((name) => (
                   <Badge key={name}>{name}</Badge>
                 ))}
-              </CardFoot>
+              </p>
             )}
           </Section>
 
-          <Section title={t('users.section.modes')}>
-            {modesUnknown ? (
-              <CardEmpty>{t('users.modesUnknown')}</CardEmpty>
-            ) : modeItems.length === 0 ? (
-              <CardEmpty>{t('users.empty.modes')}</CardEmpty>
-            ) : (
-              <ShareBar items={modeItems} format={num} />
-            )}
+          <Section bare title={t('users.section.modes')}>
+            <RankedRows shares rows={modeItems} empty={t(modesUnknown ? 'users.modesUnknown' : 'users.empty.modes')} />
           </Section>
 
           {/* A single-model deployment gets no model breakdown — it would be
               one bar at 100%. It appears once a second model runs. */}
           {modelItems.length > 1 && (
-            <Section title={t('users.section.models')}>
-              <ShareBar items={modelItems} format={num} />
+            <Section bare title={t('users.section.models')}>
+              <RankedRows shares rows={modelItems} empty="" />
             </Section>
           )}
         </div>

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { Role, Server } from '@/api/monitoring';
 
 /** One color per server, from the validated categorical set the metrics panel
- *  uses (styles/index.css --viz-*). The order follows the server list, which
+ *  uses (styles/tokens.css --viz-*). The order follows the server list, which
  *  the backend sorts main model first, so the main model is always blue. */
 const PALETTE = ['var(--viz-answer)', 'var(--viz-thinking)', 'var(--viz-tools)', 'var(--viz-prep)', 'var(--viz-wait)'];
 

@@ -18,6 +18,7 @@ import { toastText } from '../ui/toast';
 import { askConfirm } from '../ui/ask';
 import { Page, Row, Section } from './parts';
 import { Button } from '../ui/button';
+import { Meter } from '../ui/metrics';
 import { Input } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Loading } from '../ui/spinner';
@@ -200,11 +201,8 @@ function UsageBar({ used, quota }: { used: number | null | undefined; quota: num
   if (!quota || used === null || used === undefined) return null;
   const pct = Math.min(100, Math.round((used / quota) * 100));
   return (
-    <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-muted" title={`${pct} %`}>
-      <span
-        className={cn('block h-full rounded-full', pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-primary')}
-        style={{ width: `${pct}%` }}
-      />
+    <span className="block w-20" title={`${pct} %`}>
+      <Meter value={used} max={quota} label={`${pct} %`} />
     </span>
   );
 }

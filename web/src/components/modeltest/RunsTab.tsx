@@ -208,8 +208,8 @@ function RunDetailView({ runId, onOpenSettings }: { runId: string; onOpenSetting
             </span>
           )}
         </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-foreground/10">
-          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
+        <div className="mt-3 h-2 overflow-hidden rounded-[2px] bg-layer-3">
+          <div className="h-full rounded-[2px] bg-icon transition-[width]" style={{ width: `${pct}%` }} />
         </div>
         {run.grader_paused_until && (
           <p className="mt-2 text-sm text-warning">

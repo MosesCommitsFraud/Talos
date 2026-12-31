@@ -50,7 +50,7 @@ export function HistoryTab({ live }: { live: Live | null }) {
   );
 
   const span = (data?.end ?? 0) - (data?.start ?? 0);
-  const timeFmt = span > 2 * 86400 ? f.dayTime : span > 3 * 3600 ? f.clockShort : f.clock;
+  const timeFmt = span > 12 * 3600 ? f.dayTime : span > 3 * 3600 ? f.clockShort : f.clock;
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">

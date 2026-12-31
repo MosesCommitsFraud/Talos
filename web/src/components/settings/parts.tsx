@@ -24,8 +24,9 @@ export function Page({ children, wide, className }: { children: React.ReactNode;
 
 /** A titled group: a heading (with an optional one-line hint) over a card.
  *  Rows go inside as direct children and divide themselves; free-form content
- *  opts into inner padding with `padded`. */
-export function Section({ title, hint, action, padded, children }: { title: string; hint?: string; action?: React.ReactNode; padded?: boolean; children: React.ReactNode }) {
+ *  opts into inner padding with `padded`, and content that brings its own frame
+ *  (figures and charts, ui/metrics) goes without the card with `bare`. */
+export function Section({ title, hint, action, padded, bare, children }: { title: string; hint?: string; action?: React.ReactNode; padded?: boolean; bare?: boolean; children: React.ReactNode }) {
   // A page's first section is often named after the page, whose title is
   // already on screen: the heading is then left out (the row stays if it
   // carries an action or a hint).
@@ -41,9 +42,11 @@ export function Section({ title, hint, action, padded, children }: { title: stri
           {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
         </header>
       )}
-      <div className={cn('rounded-lg bg-card text-card-foreground shadow-hairline-muted', padded ? 'p-5' : 'px-5')}>
-        {children}
-      </div>
+      {bare ? children : (
+        <div className={cn('rounded-lg bg-card text-card-foreground shadow-hairline-muted', padded ? 'p-5' : 'px-5')}>
+          {children}
+        </div>
+      )}
     </section>
   );
 }

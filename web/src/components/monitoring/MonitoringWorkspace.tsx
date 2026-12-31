@@ -41,15 +41,13 @@ function Monitoring() {
   const { live, error, transport } = useMonitor(refresh);
   const title = t('monitoring.title');
 
-  const dot = transport === 'paused' ? 'neutral' : error ? 'danger' : 'success';
-
   return (
     <AdminPage
       title={title}
       description={t('admin.desc.monitoring')}
       actions={
         <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-          <Dot tone={dot} />
+          {error && transport !== 'paused' && <Dot tone="danger" />}
           <span title={t(`monitoring.transport.${transport}`)}>
             {transport === 'paused'
               ? t('monitoring.paused')

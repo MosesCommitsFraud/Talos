@@ -12,8 +12,7 @@ import { UsersPanel } from '../settings/UsersPanel';
 import { Button } from '../ui/button';
 import { SearchInput } from '../ui/search';
 import { Segmented } from '../ui/segmented';
-import { ShareBar, TRACK, VIZ, VIZ_ORDER } from './charts';
-import { CardEmpty, KpiChart, UserAvatar, useNum } from './parts';
+import { CardEmpty, KpiChart, RankedRows, UserAvatar, useNum } from './parts';
 import { UserDetail } from './UserDetail';
 import { Loading } from '../ui/spinner';
 import { Badge } from '../ui/badge';
@@ -48,7 +47,7 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
       onClick={onOpen}
       className={cn(
         COLS,
-        '-mx-5 w-[calc(100%+2.5rem)] border-t-[0.5px] border-border px-5 py-2.5 text-left text-sm transition-colors first:border-t-0 hover:bg-foreground/[0.03]',
+        'w-full border-t-[0.5px] border-border-muted px-4 py-2.5 text-left text-sm first:border-t-0 hover:bg-hover',
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
@@ -69,10 +68,8 @@ function PersonRow({ row, total, onOpen }: { row: UsageUserRow; total: number; o
       </span>
       {/* Share of tokens: a thin bar against the whole deployment. */}
       <span className="flex min-w-0 items-center gap-3">
-        <span className="relative hidden h-1 min-w-8 flex-1 overflow-hidden rounded-full @xl/settings:block" style={{ background: TRACK }} aria-hidden>
-          {share > 0 && (
-            <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(1.5, share * 100)}%`, background: VIZ.tokens }} />
-          )}
+        <span className="hidden h-[3px] min-w-8 flex-1 overflow-hidden rounded-full bg-layer-3 @xl/settings:block" aria-hidden>
+          {share > 0 && <span className="block h-full min-w-0.5 rounded-full bg-icon" style={{ width: `${share * 100}%` }} />}
         </span>
         <span className={cn('w-16 shrink-0 text-right whitespace-nowrap tabular-nums', idle ? 'text-muted-foreground/60' : 'text-foreground')}>
           {idle ? '—' : compact(row.total_tokens)}
@@ -102,13 +99,12 @@ function Overview({ overview, days, onOpen }: {
     (r) => !q || r.username.toLowerCase().includes(q) || (r.display_name ?? '').toLowerCase().includes(q),
   );
   const modelItems = Object.keys(overview.models)
-    .sort()
-    .map((key, i) => ({ key, label: key.split('/').pop() ?? key, value: overview.models[key], color: VIZ_ORDER[i % VIZ_ORDER.length] }))
+    .map((key) => ({ key, label: key.split('/').pop() ?? key, value: overview.models[key] }))
     .sort((a, b) => b.value - a.value);
 
   return (
     <div className="space-y-8">
-      <Section title={t('users.section.activity')}>
+      <Section bare title={t('users.section.activity')}>
         <KpiChart
           days={days}
           initial="tokens"
@@ -118,28 +114,29 @@ function Overview({ overview, days, onOpen }: {
             {
               key: 'users', label: t('users.kpi.activeUsers'), value: num(totals.active_users),
               sub: t('users.kpi.ofAccounts', { count: users.length }),
-              series: daily?.map((d) => d.users), color: VIZ.users, format: num,
+              series: daily?.map((d) => d.users), format: num,
             },
             {
               key: 'tokens', label: t('users.kpi.tokens'), value: compact(totals.total_tokens),
               sub: median.total_tokens > 0 ? t('users.kpi.median', { value: compact(median.total_tokens) }) : undefined,
-              series: daily?.map((d) => d.tokens), color: VIZ.tokens, format: compact,
+              series: daily?.map((d) => d.tokens), format: compact,
             },
             {
               key: 'turns', label: t('users.kpi.turns'), value: num(totals.turns),
               sub: median.turns > 0 ? t('users.kpi.median', { value: num(median.turns) }) : undefined,
-              series: daily?.map((d) => d.turns), color: VIZ.turns, format: num,
+              series: daily?.map((d) => d.turns), format: num,
             },
             {
               key: 'tools', label: t('users.kpi.toolCalls'), value: num(totals.tool_calls),
               sub: median.tool_calls > 0 ? t('users.kpi.median', { value: num(median.tool_calls) }) : undefined,
-              series: daily?.map((d) => d.tools), color: VIZ.tools, format: num,
+              series: daily?.map((d) => d.tools), format: num,
             },
           ]}
         />
       </Section>
 
       <Section
+        bare
         title={t('users.section.people')}
         action={
           <SearchInput
@@ -152,22 +149,26 @@ function Overview({ overview, days, onOpen }: {
           />
         }
       >
-        <div className={cn(COLS, 'hidden h-9 border-b-[0.5px] border-border text-xs text-muted-foreground @xl/settings:grid')}>
+        <div className="rounded-md bg-(--table-tray) p-[3px]">
+        <div className={cn(COLS, 'hidden h-7 px-4 text-2xs font-medium text-(--table-head) @xl/settings:grid')}>
           <span>{t('users.list.name')}</span>
           <span className="text-right">{t('users.kpi.tokens')}</span>
           <span className="text-right">{t('users.kpi.turns')}</span>
           <span className="text-right">{t('users.list.lastActive')}</span>
           <span />
         </div>
+        <div className="table-plate overflow-hidden">
         {visible.map((row) => (
           <PersonRow key={row.username} row={row} total={totals.total_tokens} onOpen={() => onOpen(row.username)} />
         ))}
-        {visible.length === 0 && <CardEmpty>{t('users.noResults')}</CardEmpty>}
+        {visible.length === 0 && <div className="px-4"><CardEmpty>{t('users.noResults')}</CardEmpty></div>}
+        </div>
+        </div>
       </Section>
 
       {modelItems.length > 1 && (
-        <Section title={t('users.section.models')}>
-          <ShareBar items={modelItems} format={num} />
+        <Section bare title={t('users.section.models')}>
+          <RankedRows shares rows={modelItems} empty="" />
         </Section>
       )}
     </div>

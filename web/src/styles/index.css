@@ -260,6 +260,12 @@
   }
   .dark .table-plate, .dark .table-tray tbody::before { box-shadow: 0 0 0 0.5px rgb(from var(--foreground) r g b / 13%), 0 1px 3px rgb(0 0 0 / 34%); }
   .table-tray tbody::before { content: ""; position: absolute; inset: 0; z-index: -1; }
+  /* The ground of every chart: faint dots in place of a grid. */
+  .dot-matrix {
+    background-image: conic-gradient(from 270deg at 1.5px 1.5px, rgb(from var(--foreground) r g b / 7%) 90deg, transparent 0);
+    background-size: 6px 6px;
+    background-position: 0 100%;
+  }
   /* One kind of content on the map of the context window. */
   .ctx-tile { background: color-mix(in oklab, var(--cat) 11%, var(--layer-1)); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--cat) 18%, var(--border)); }
   .ctx-tile { container-type: size; }

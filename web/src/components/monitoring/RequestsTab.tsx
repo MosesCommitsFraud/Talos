@@ -159,7 +159,7 @@ function Timeline({
         onDoubleClick={onReset}
       >
         {ticks.map((tk) => (
-          <line key={tk} x1={x(tk)} x2={x(tk)} y1={0} y2={layout.height} stroke="var(--border)" strokeDasharray="2 4" />
+          <line key={tk} x1={x(tk)} x2={x(tk)} y1={0} y2={layout.height} stroke="var(--border-muted)" />
         ))}
         {now <= end && <line x1={x(now)} x2={x(now)} y1={0} y2={layout.height} stroke="var(--primary)" strokeOpacity={0.5} />}
         {layout.groups.map((g) => (
@@ -199,7 +199,7 @@ function Timeline({
                       <rect x={xf} y={y} width={Math.max(x1 - xf, 0)} height={ROW_H} rx={2} fill={color} />
                     </>
                   )}
-                  {call.status === 'running' && <circle cx={x1} cy={y + ROW_H / 2} r={2.5} fill={color} className="animate-pulse" />}
+                  {call.status === 'running' && <rect x={x1 - 2} y={y - 1} width={2} height={ROW_H + 2} rx={1} fill={color} className="animate-pulse" />}
                   {isSel && <rect x={x0 - 1.5} y={y - 1.5} width={x1 - x0 + 3} height={ROW_H + 3} rx={3} fill="none" stroke="var(--foreground)" />}
                 </g>
               );
@@ -225,7 +225,7 @@ function Timeline({
             x={x(tk)}
             y={12}
             textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
-            className="fill-muted-foreground text-[10px] tabular-nums"
+            className="fill-faint text-[10px] tabular-nums"
           >
             {f.clock(tk)}
           </text>
@@ -233,7 +233,7 @@ function Timeline({
       </svg>
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 rounded-md bg-popover shadow-overlay px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-md"
+          className="pointer-events-none absolute z-10 rounded-md bg-popover px-2 py-1.5 text-xs whitespace-nowrap text-popover-foreground shadow-overlay"
           style={{ top: hover.y + 14, ...(hover.x > width / 2 ? { right: width - hover.x + 8 } : { left: hover.x + 8 }) }}
         >
           <div className="font-medium">
@@ -427,7 +427,7 @@ export function RequestsTab({ live }: { live: Live }) {
       </p>
 
       <Section title={t('monitoring.requests.timeline')} action={<span className="text-xs text-muted-foreground">{t('monitoring.requests.timelineHint')}</span>}>
-        <div className="rounded-lg bg-card p-4 shadow-hairline-muted">
+        <div className="rounded-md bg-layer-1 px-4 pt-3 pb-1.5 shadow-hairline-muted">
         <Timeline
           calls={filtered}
           now={live.now}
@@ -458,7 +458,7 @@ export function RequestsTab({ live }: { live: Live }) {
               { label: t('monitoring.requests.kind'), left: true },
               { label: t('monitoring.requests.wait') },
               { label: t('monitoring.requests.duration') },
-              { label: t('monitoring.requests.promptTokens') },
+              { label: t('metrics.views.input') },
               { label: t('monitoring.requests.outputTokensShort') },
               { label: 'tok/s' },
               { label: t('monitoring.requests.state'), left: true },
@@ -473,10 +473,7 @@ export function RequestsTab({ live }: { live: Live }) {
                   <Figure col={0}>{f.clock(c.started)}</Figure>
                   <Figure col={1} className={cn('truncate', c.anonymous && 'italic text-muted-foreground')}>{who(c, t)}</Figure>
                   <Figure col={2}>
-                    <span className="flex min-w-0 items-center gap-1.5" title={c.model}>
-                      <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(c.model) }} />
-                      <span className="truncate">{c.model}</span>
-                    </span>
+                    <span className="block truncate" title={c.model}>{c.model}</span>
                   </Figure>
                   <Figure col={3} className="text-muted-foreground">{t(`monitoring.requests.kinds.${c.kind}`)}</Figure>
                   <Figure col={4}>{c.kind === 'call' ? '–' : f.secs(c.ttft ?? (c.status === 'running' ? live.now - c.started : null))}</Figure>

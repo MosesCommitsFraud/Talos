@@ -8,6 +8,7 @@ import {
   PlayIcon,
   XIcon,
   ScanSearchIcon,
+  TriangleAlertIcon,
 } from '@/lib/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -848,7 +849,7 @@ export function Composer() {
 
       {goal && !['completed', 'cancelled'].includes(goal.status) && (
         <div className="mt-2 flex h-8 items-center gap-2 rounded-lg bg-layer-1 px-3 text-xs">
-          <span className={cn('size-2 shrink-0 rounded-full', goal.status === 'running' ? 'bg-success' : goal.status === 'blocked' ? 'bg-destructive' : 'bg-warning')} />
+          {goal.status === 'running' ? <Spinner className="size-3.5 shrink-0 text-icon-muted" /> : goal.status === 'blocked' ? <TriangleAlertIcon className="size-3.5 shrink-0 text-destructive" /> : <CirclePauseIcon className="size-3.5 shrink-0 text-icon-muted" />}
           <span className="min-w-0 flex-1 truncate" title={goal.status === 'blocked' && goal.reason ? goal.reason : goal.objective} data-goal-status={goal.status}>
             {t('composer.goal.label')} · {t(`composer.goal.${goal.status}`)} · {t('composer.goal.round', { round: goal.maxRounds ? `${goal.iteration}/${goal.maxRounds}` : String(goal.iteration) })} · {goal.status === 'blocked' && goal.reason ? goal.reason : goal.objective}
           </span>

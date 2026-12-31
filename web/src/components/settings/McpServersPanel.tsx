@@ -110,7 +110,7 @@ function StatusDot({ srv }: { srv: McpServerInfo }) {
   const { t } = useTranslation();
   const status = !srv.is_enabled ? 'off' : srv.needs_oauth ? 'needs_auth' : srv.status;
   const tone = ({ connected: 'success', connecting: 'warning', needs_auth: 'warning', error: 'danger', off: 'off' } as const)[status as string] ?? 'neutral';
-  return <Status tone={tone}>{t(`settings.mcpServers.status.${status}`, { defaultValue: status })}</Status>;
+  return <Status live tone={tone}>{t(`settings.mcpServers.status.${status}`, { defaultValue: status })}</Status>;
 }
 
 function ToolsList({ srv, onChanged }: { srv: McpServerInfo; onChanged: () => void }) {

@@ -1,154 +1,43 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSessionMetrics, type TurnMetricsRow } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { useChat } from '@/state/chat';
 import { PaneEmpty } from './PaneEmpty';
-import { BarList, StatGrid, useHoverTip, useNum } from './users/parts';
+import { BarPlot, INK, Ledger, LedgerRow, Plot, PlotFoot, TextTabs, usePeak } from './ui/metrics';
+import { useNum } from './users/parts';
 import { Loading } from './ui/spinner';
 
-/* Admin pane in the right dock: the open chat's turn metrics as charts. Same
- * rows as the CSV export (src/turn_metrics_export.py) plus their `detail` —
- * output split into thinking / answer / tool calls, prefix-cache hits, where
- * the time went and how full the context was.
+/* Admin pane in the right dock: the open chat's turn metrics. Same rows as the
+ * CSV export (src/turn_metrics_export.py) plus their `detail` — output split
+ * into thinking / answer / tool calls, prefix-cache hits, where the time went
+ * and how full the context was.
  *
- * Every chart is per turn on the x-axis, so the panel reads top to bottom as
- * one story about the same turns. Colors carry one meaning across all charts
- * (--viz-* in styles/index.css): thinking is orange wherever it appears. */
+ * The key figures first, then one chart with a bar per turn that shows one of
+ * them at a time. The rows under it name the colours and carry the numbers:
+ * of the whole chat, or of the turn that is pointed at. Colours mean the same
+ * in every chart (--viz-* in styles/tokens.css). */
 
-type Series = { key: string; label: string; color: string };
-type Bar = { label: string; title: string; values: number[] };
-
-/** Swatch + label (+ total) — the legend under every multi-series chart, so
- *  identity never rests on color alone. */
-function Legend({ series, totals, format }: { series: Series[]; totals?: number[]; format?: (n: number) => string }) {
-  return (
-    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
-      {series.map((s, i) => (
-        <span key={s.key} className="flex items-center gap-1">
-          <i className="size-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
-          {s.label}
-          {totals && format && <span className="tabular-nums text-foreground">{format(totals[i])}</span>}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Vertical stacked bars, one per turn. Segments stack bottom-up in series
- *  order with a 1px surface gap; the hover bubble lists every part. */
-function StackedBars({ bars, series, format, height = 'h-24', scaleMax }: {
-  bars: Bar[];
-  series: Series[];
+type View = 'output' | 'time' | 'input' | 'first' | 'speed' | 'context';
+interface Part { key: string; label: string; color: string }
+interface ViewDef {
+  id: View;
+  parts: Part[];
+  values: (r: TurnMetricsRow) => number[];
   format: (n: number) => string;
-  height?: string;
-  /** Fixed top of the scale (e.g. the context window) instead of the
-   *  tallest bar, for values that are a share of a known whole. */
-  scaleMax?: number;
-}) {
-  const { show, clear, node } = useHoverTip();
-  const max = scaleMax || Math.max(...bars.map((b) => b.values.reduce((a, v) => a + v, 0)), 1);
-  return (
-    <div className="relative" onMouseLeave={clear}>
-      <div className={cn('flex items-end gap-0.5', height)}>
-        {bars.map((b) => {
-          const sum = b.values.reduce((a, v) => a + v, 0);
-          return (
-            <div
-              key={b.label}
-              className="flex max-w-10 min-w-1 flex-1 flex-col-reverse justify-start self-stretch"
-              onMouseEnter={(e) =>
-                show({
-                  x: e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2,
-                  y: e.currentTarget.offsetTop,
-                  label: `${b.title}: ${format(sum)} — ${series
-                    .map((s, i) => (b.values[i] ? `${s.label} ${format(b.values[i])}` : ''))
-                    .filter(Boolean)
-                    .join(' · ')}`,
-                })
-              }
-            >
-              {sum === 0 ? (
-                <div className="h-px" style={{ background: 'color-mix(in srgb, var(--foreground) 10%, transparent)' }} />
-              ) : (
-                series.map((s, i) =>
-                  b.values[i] > 0 ? (
-                    <div
-                      key={s.key}
-                      className="border-t border-layer-1 first:border-t-0 last:rounded-t-[1px]"
-                      style={{ height: `${(b.values[i] / max) * 100}%`, minHeight: 2, background: s.color }}
-                    />
-                  ) : null,
-                )
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <TurnAxis labels={bars.map((b) => b.label)} />
-      {node}
-    </div>
-  );
+  /** Turns have no sum in this one: the rows then show the mean. */
+  mean?: boolean;
+  /** Top of the scale, for a share of a known whole. */
+  max?: number;
+  hint?: string;
 }
 
-/** Turn numbers under a chart; thinned out so long chats stay legible. */
-function TurnAxis({ labels }: { labels: string[] }) {
-  const step = Math.ceil(labels.length / 12);
-  return (
-    <div className="mt-1 flex gap-0.5 text-[10px] text-faint tabular-nums">
-      {labels.map((l, i) => (
-        <span key={l} className="max-w-10 min-w-1 flex-1 truncate text-center">
-          {i % step === 0 || i === labels.length - 1 ? l : ''}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** 100% bar of a whole: the chat's output share per kind at a glance. */
-function ShareBar({ series, values, format }: { series: Series[]; values: number[]; format: (n: number) => string }) {
-  const { show, clear, node } = useHoverTip();
-  const sum = values.reduce((a, v) => a + v, 0);
-  if (sum === 0) return null;
-  return (
-    <div className="relative" onMouseLeave={clear}>
-      <div className="flex h-3 w-full gap-px overflow-hidden rounded-[4px]">
-        {series.map((s, i) =>
-          values[i] > 0 ? (
-            <div
-              key={s.key}
-              style={{ width: `${(values[i] / sum) * 100}%`, background: s.color }}
-              onMouseEnter={(e) =>
-                show({
-                  x: e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2,
-                  y: e.currentTarget.offsetTop,
-                  label: `${s.label}: ${format(values[i])} (${Math.round((values[i] / sum) * 100)} %)`,
-                })
-              }
-            />
-          ) : null,
-        )}
-      </div>
-      {node}
-    </div>
-  );
-}
-
-/** "Ø 44 · min 40 · max 48" — the numbers a single-series chart is read for,
- *  as text, so nobody has to hover every bar. */
-function spread(values: number[], format: (n: number) => string, t: (k: string) => string) {
-  if (!values.length) return undefined;
-  const avg = values.reduce((a, v) => a + v, 0) / values.length;
-  return `Ø ${format(avg)} · ${t('metrics.min')} ${format(Math.min(...values))} · ${t('metrics.max')} ${format(Math.max(...values))}`;
-}
-
-function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="flex h-5 items-center text-xs text-muted-foreground">{title}</h3>
-      <div className="mt-1 rounded-md bg-layer-1 px-2.5 pt-2.5 pb-2 shadow-hairline-muted">{children}</div>
-      {hint && <p className="mt-1.5 text-2xs text-faint">{hint}</p>}
+      <h3 className="mb-1.5 flex h-5 items-center text-xs text-muted-foreground">{title}</h3>
+      {children}
     </section>
   );
 }
@@ -159,6 +48,9 @@ const sum = (rows: TurnMetricsRow[], pick: (r: TurnMetricsRow) => number) => row
 export function MetricsPane() {
   const { t } = useTranslation();
   const { num, compact } = useNum();
+  const peak = usePeak();
+  const [view, setView] = useState<View>('output');
+  const [at, setAt] = useState<number | null>(null);
   const sessionId = useChat((s) => s.sessionId);
   const streaming = useChat((s) => s.streaming);
   const { data, isError, error, refetch } = useQuery({
@@ -179,83 +71,130 @@ export function MetricsPane() {
   const turns = data?.turns ?? [];
   const total = data?.total ?? null;
   const td = total?.detail;
-  const label = (r: TurnMetricsRow) => String(r.Turn);
-  const title = (r: TurnMetricsRow) => `${t('metrics.turn')} ${r.Turn}`;
 
-  const outSeries: Series[] = [
-    { key: 'reasoning', label: t('metrics.thinking'), color: 'var(--viz-thinking)' },
-    { key: 'answer', label: t('metrics.answer'), color: 'var(--viz-answer)' },
-    { key: 'tools', label: t('metrics.toolCalls'), color: 'var(--viz-tools)' },
-    ...(td?.unsplit_tokens ? [{ key: 'unsplit', label: t('metrics.unsplit'), color: 'var(--viz-unsplit)' }] : []),
-  ];
-  const outValues = (r: TurnMetricsRow) => [
-    r.detail.reasoning_tokens,
-    r.detail.answer_tokens,
-    r.detail.tool_call_tokens,
-    ...(td?.unsplit_tokens ? [r.detail.unsplit_tokens] : []),
-  ];
-  const inSeries: Series[] = [
-    { key: 'cached', label: t('metrics.cached'), color: 'color-mix(in srgb, var(--primary) 35%, transparent)' },
-    { key: 'fresh', label: t('metrics.fresh'), color: 'color-mix(in srgb, var(--primary) 85%, transparent)' },
-  ];
-  const inValues = (r: TurnMetricsRow) => {
-    const cached = Math.min(r.detail.cached_tokens, r['Input-Tokens (Summe)']);
-    return [cached, r['Input-Tokens (Summe)'] - cached];
-  };
-  const timeSeries: Series[] = [
-    { key: 'prep', label: t('metrics.time.prep'), color: 'var(--viz-prep)' },
-    { key: 'wait', label: t('metrics.time.wait'), color: 'var(--viz-wait)' },
-    { key: 'thinking', label: t('metrics.time.thinking'), color: 'var(--viz-thinking)' },
-    { key: 'writing', label: t('metrics.time.writing'), color: 'var(--viz-answer)' },
-    { key: 'tools', label: t('metrics.time.tools'), color: 'var(--viz-tools)' },
-  ];
-  const timeValues = (r: TurnMetricsRow) => {
-    const tm = r.detail.time;
-    return [tm.context_build + tm.prep, tm.wait, tm.thinking, tm.writing, tm.tools];
-  };
-  const single = (key: string, color: string): Series[] => [{ key, label: key, color }];
-  // The whole wait before the first token, by stage. The context build and the
-  // agent's prep are both preparation, so they share its hue.
-  const firstSeries: Series[] = [
-    { key: 'request', label: t('metrics.firstToken.request'), color: 'var(--viz-unsplit)' },
-    { key: 'context', label: t('metrics.firstToken.context'), color: 'color-mix(in srgb, var(--viz-prep) 55%, transparent)' },
-    { key: 'prep', label: t('metrics.firstToken.prep'), color: 'var(--viz-prep)' },
-    { key: 'model', label: t('metrics.firstToken.model'), color: 'var(--viz-wait)' },
-  ];
-  const firstValues = (r: TurnMetricsRow) => {
-    const f = r.detail.first_token;
-    return f ? [f.request, f.context, f.prep, f.model] : [0, 0, 0, 0];
-  };
-  const firstRows = turns.filter((r) => r.detail.first_token);
-
-  const outTotals = total ? outValues(total) : [];
   const outSum = total?.['Ausgabe-Tokens'] ?? 0;
+  const inSum = total?.['Input-Tokens (Summe)'] ?? 0;
   const thinkingShare = outSum ? Math.round(((td?.reasoning_tokens ?? 0) / outSum) * 100) : 0;
   const tpsRows = turns.filter((r) => r['Tokens/s'] != null);
   const avgTps = tpsRows.length ? sum(tpsRows, (r) => r['Tokens/s'] ?? 0) / tpsRows.length : null;
   const ttftRows = turns.filter((r) => r['TTFT [s]'] != null);
   const avgTtft = ttftRows.length ? sum(ttftRows, (r) => r['TTFT [s]'] ?? 0) / ttftRows.length : null;
   const ctxMax = td?.context_length ?? 0;
-  const toolRows = Object.entries(td?.tools ?? {})
-    .map(([name, s]) => ({
-      key: name,
-      label: name,
-      value: s.calls,
-      sub: s.errors ? t('metrics.errors', { count: s.errors }) : undefined,
-    }))
-    .sort((a, b) => b.value - a.value);
-  const ctxRows = Object.entries(td?.context_breakdown ?? {})
-    .map(([k, v]) => ({ key: k, label: t(`contextMeter.categories.${k}`, { defaultValue: k }), value: v }))
-    .sort((a, b) => b.value - a.value);
-  const splitNote =
-    td?.split_source === 'backend'
-      ? t('metrics.splitBackend')
-      : td?.split_source === 'none'
-        ? t('metrics.splitNone')
-        : t('metrics.splitEstimated');
+  const perSecond = (n: number) => `${num(n)} t/s`;
+  const ofContext = (n: number) => (ctxMax ? `${compact(n)} (${Math.round((n / ctxMax) * 100)} %)` : compact(n));
+
+  const views: ViewDef[] = [
+    {
+      id: 'output',
+      parts: [
+        { key: 'reasoning', label: t('metrics.thinking'), color: 'var(--viz-thinking)' },
+        { key: 'answer', label: t('metrics.answer'), color: 'var(--viz-answer)' },
+        { key: 'tools', label: t('metrics.toolCalls'), color: 'var(--viz-tools)' },
+        ...(td?.unsplit_tokens ? [{ key: 'unsplit', label: t('metrics.unsplit'), color: 'var(--viz-unsplit)' }] : []),
+      ],
+      values: (r) => [r.detail.reasoning_tokens, r.detail.answer_tokens, r.detail.tool_call_tokens, ...(td?.unsplit_tokens ? [r.detail.unsplit_tokens] : [])],
+      format: num,
+      hint:
+        td?.split_source === 'backend'
+          ? t('metrics.splitBackend')
+          : td?.split_source === 'none'
+            ? t('metrics.splitNone')
+            : t('metrics.splitEstimated'),
+    },
+    {
+      id: 'time',
+      parts: [
+        { key: 'prep', label: t('metrics.time.prep'), color: 'var(--viz-prep)' },
+        { key: 'wait', label: t('metrics.time.wait'), color: 'var(--viz-wait)' },
+        { key: 'thinking', label: t('metrics.time.thinking'), color: 'var(--viz-thinking)' },
+        { key: 'writing', label: t('metrics.time.writing'), color: 'var(--viz-answer)' },
+        { key: 'tools', label: t('metrics.time.tools'), color: 'var(--viz-tools)' },
+      ],
+      values: ({ detail: { time: tm } }) => [tm.context_build + tm.prep, tm.wait, tm.thinking, tm.writing, tm.tools],
+      format: secs,
+      hint: t('metrics.timeHint'),
+    },
+    {
+      id: 'input',
+      parts: [
+        { key: 'fresh', label: t('metrics.fresh'), color: 'var(--viz-answer)' },
+        { key: 'cached', label: t('metrics.cached'), color: 'var(--viz-unsplit)' },
+      ],
+      values: (r) => {
+        const cached = Math.min(r.detail.cached_tokens, r['Input-Tokens (Summe)']);
+        return [r['Input-Tokens (Summe)'] - cached, cached];
+      },
+      format: num,
+      hint: t('metrics.inputHint'),
+    },
+    // The whole wait before the first token, by stage. Servers that do not
+    // report the stages still have the model's own share of it.
+    turns.some((r) => r.detail.first_token)
+      ? {
+          id: 'first',
+          parts: [
+            { key: 'request', label: t('metrics.firstToken.request'), color: 'var(--viz-unsplit)' },
+            { key: 'context', label: t('metrics.firstToken.context'), color: 'var(--viz-tools)' },
+            { key: 'prep', label: t('metrics.firstToken.prep'), color: 'var(--viz-prep)' },
+            { key: 'model', label: t('metrics.firstToken.model'), color: 'var(--viz-wait)' },
+          ],
+          values: (r) => {
+            const f = r.detail.first_token;
+            return f ? [f.request, f.context, f.prep, f.model] : [0, 0, 0, 0];
+          },
+          format: secs,
+          mean: true,
+          hint: t('metrics.firstTokenHint'),
+        }
+      : {
+          id: 'first',
+          parts: [{ key: 'ttft', label: t('metrics.kpi.ttft'), color: INK }],
+          values: (r) => [r['TTFT [s]'] ?? 0],
+          format: secs,
+          mean: true,
+          hint: t('metrics.ttftHint'),
+        },
+    {
+      id: 'speed',
+      parts: [{ key: 'tps', label: t('metrics.kpi.tps'), color: INK }],
+      values: (r) => [r['Tokens/s'] ?? 0],
+      format: perSecond,
+      mean: true,
+    },
+    {
+      id: 'context',
+      parts: [{ key: 'context', label: t('metrics.contextTitle'), color: INK }],
+      values: (r) => [r['Kontext-Tokens']],
+      format: ofContext,
+      max: ctxMax || undefined,
+      hint: ctxMax ? t('metrics.contextHint', { max: compact(ctxMax) }) : undefined,
+    },
+  ];
+  const shown = views.find((v) => v.id === view) ?? views[0];
+  const values = turns.map(shown.values);
+  const sums = values.map((v) => v.reduce((a, n) => a + n, 0));
+  const on = at != null && at < turns.length ? at : null;
+  // Turns a measure is missing for do not pull its mean down.
+  const counted = values.filter((_, i) => sums[i] > 0);
+  const whole = shown.parts.map((_, k) => counted.reduce((a, v) => a + v[k], 0) / (shown.mean ? Math.max(1, counted.length) : 1));
+  const figures = on != null ? values[on] : shown.id === 'context' ? values[values.length - 1] ?? [0] : whole;
+  const figureSum = figures.reduce((a, n) => a + n, 0);
+  const caption =
+    on != null
+      ? `${t('metrics.turn')} ${turns[on].Turn}`
+      : shown.id === 'context'
+        ? t('metrics.lastTurn')
+        : shown.mean
+          ? t('metrics.mean')
+          : t('metrics.total');
+
+  const toolRows = Object.entries(td?.tools ?? {}).sort((a, b) => b[1].calls - a[1].calls);
+  const mostCalls = Math.max(1, ...toolRows.map(([, s]) => s.calls));
+  const ctxRows = Object.entries(td?.context_breakdown ?? {}).sort((a, b) => b[1] - a[1]);
+  const ctxSum = ctxRows.reduce((a, [, n]) => a + n, 0) || 1;
 
   return (
-    <section className="space-y-3.5 px-3.5 pt-4 pb-8" aria-label={t('metrics.title')}>
+    <section className="space-y-4 px-3.5 pt-4 pb-8" aria-label={t('metrics.title')}>
         {isError ? (
           <p className="py-8 text-center text-sm text-destructive-foreground">{(error as Error).message}</p>
         ) : !data ? (
@@ -264,128 +203,101 @@ export function MetricsPane() {
           <PaneEmpty>{t('metrics.empty')}</PaneEmpty>
         ) : (
           <>
-            <StatGrid
-              columns={3}
-              stats={[
-                { label: t('metrics.kpi.output'), value: compact(outSum), hint: t('metrics.kpi.thinkingShare', { pct: thinkingShare }) },
-                {
-                  label: t('metrics.kpi.input'),
-                  value: compact(total['Input-Tokens (Summe)']),
-                  hint: td?.cached_tokens
-                    ? t('metrics.kpi.cachedShare', { pct: Math.round((td.cached_tokens / Math.max(total['Input-Tokens (Summe)'], 1)) * 100) })
-                    : undefined,
-                },
-                {
-                  label: t('metrics.kpi.tps'),
-                  value: avgTps != null ? num(avgTps) : '—',
-                  hint: td?.prefill_tps ? t('metrics.kpi.prefill', { tps: num(td.prefill_tps) }) : undefined,
-                },
-                {
-                  label: t('metrics.kpi.ttft'),
-                  value: avgTtft != null ? secs(avgTtft) : '—',
-                  hint: td?.first_token ? t('metrics.kpi.fromRequest', { secs: secs(td.first_token.total) }) : undefined,
-                },
-                { label: t('metrics.kpi.time'), value: secs(total['Antwortzeit [s]']), hint: t('metrics.kpi.rounds', { count: total.Runden }) },
-                {
-                  label: t('metrics.kpi.toolCalls'),
-                  value: num(total['Tool-Calls']),
-                  hint: total['Fehlerhafte Tool-Calls'] ? t('metrics.errors', { count: total['Fehlerhafte Tool-Calls'] }) : undefined,
-                  tone: total['Fehlerhafte Tool-Calls'] ? 'warn' : undefined,
-                },
-              ]}
-            />
-
-            <Card title={t('metrics.outputTitle')} hint={splitNote}>
-              <ShareBar series={outSeries} values={outTotals} format={num} />
-              <div className="mt-3">
-                <StackedBars
-                  bars={turns.map((r) => ({ label: label(r), title: title(r), values: outValues(r) }))}
-                  series={outSeries}
-                  format={num}
-                />
-              </div>
-              <Legend series={outSeries} totals={outTotals} format={compact} />
-            </Card>
-
-            <Card title={t('metrics.timeTitle')} hint={t('metrics.timeHint')}>
-              <StackedBars
-                bars={turns.map((r) => ({ label: label(r), title: title(r), values: timeValues(r) }))}
-                series={timeSeries}
-                format={secs}
+            <Ledger>
+              <LedgerRow label={t('metrics.kpi.output')} note={t('metrics.kpi.thinkingShare', { pct: thinkingShare })} value={compact(outSum)} />
+              <LedgerRow
+                label={t('metrics.kpi.input')}
+                note={td?.cached_tokens ? t('metrics.kpi.cachedShare', { pct: Math.round((td.cached_tokens / Math.max(inSum, 1)) * 100) }) : undefined}
+                value={compact(inSum)}
               />
-              <Legend series={timeSeries} totals={timeValues(total)} format={secs} />
-            </Card>
-
-            <Card title={t('metrics.inputTitle')} hint={t('metrics.inputHint')}>
-              <StackedBars
-                bars={turns.map((r) => ({ label: label(r), title: title(r), values: inValues(r) }))}
-                series={inSeries}
-                format={num}
-                height="h-16"
+              <LedgerRow
+                label={t('metrics.kpi.tps')}
+                note={td?.prefill_tps ? t('metrics.kpi.prefill', { tps: num(td.prefill_tps) }) : undefined}
+                value={avgTps != null ? num(avgTps) : '–'}
               />
-              <Legend series={inSeries} totals={inValues(total)} format={compact} />
-            </Card>
-
-            {tpsRows.length > 0 && (
-              <Card title={t('metrics.tpsTitle')} hint={spread(tpsRows.map((r) => r['Tokens/s'] ?? 0), (n) => `${num(n)} t/s`, t)}>
-                <StackedBars
-                  bars={turns.map((r) => ({ label: label(r), title: title(r), values: [r['Tokens/s'] ?? 0] }))}
-                  series={single(t('metrics.kpi.tps'), 'var(--viz-answer)')}
-                  format={(n) => `${num(n)} t/s`}
-                  height="h-14"
-                />
-              </Card>
-            )}
-
-            {firstRows.length > 0 && (
-              <Card
-                title={t('metrics.firstTokenTitle')}
-                hint={`${t('metrics.firstTokenHint')} ${spread(firstRows.map((r) => r.detail.first_token?.total ?? 0), secs, t)}`}
-              >
-                <StackedBars
-                  bars={turns.map((r) => ({ label: label(r), title: title(r), values: firstValues(r) }))}
-                  series={firstSeries}
-                  format={secs}
-                  height="h-16"
-                />
-                {td?.first_token && <Legend series={firstSeries} totals={firstValues(total)} format={secs} />}
-              </Card>
-            )}
-
-            {ttftRows.length > 0 && (
-              <Card title={t('metrics.ttftTitle')} hint={`${t('metrics.ttftHint')} ${spread(ttftRows.map((r) => r['TTFT [s]'] ?? 0), secs, t)}`}>
-                <StackedBars
-                  bars={turns.map((r) => ({ label: label(r), title: title(r), values: [r['TTFT [s]'] ?? 0] }))}
-                  series={single(t('metrics.kpi.ttft'), 'var(--viz-wait)')}
-                  format={secs}
-                  height="h-14"
-                />
-              </Card>
-            )}
-
-            <Card
-              title={t('metrics.contextTitle')}
-              hint={ctxMax ? t('metrics.contextHint', { max: compact(ctxMax) }) : undefined}
-            >
-              <StackedBars
-                bars={turns.map((r) => ({ label: label(r), title: title(r), values: [r['Kontext-Tokens']] }))}
-                series={single(t('metrics.contextTitle'), 'color-mix(in srgb, var(--primary) 70%, transparent)')}
-                format={(n) => (ctxMax ? `${compact(n)} (${Math.round((n / ctxMax) * 100)} %)` : compact(n))}
-                height="h-14"
-                scaleMax={ctxMax || undefined}
+              <LedgerRow
+                label={t('metrics.kpi.ttft')}
+                note={td?.first_token ? t('metrics.kpi.fromRequest', { secs: secs(td.first_token.total) }) : undefined}
+                value={avgTtft != null ? secs(avgTtft) : '–'}
               />
-              {ctxRows.length > 0 && (
-                <div className="mt-3 border-t-[0.5px] border-border pt-3">
-                  <p className="mb-1.5 text-2xs text-muted-foreground">{t('metrics.contextLast')}</p>
-                  <BarList rows={ctxRows} empty="" />
-                </div>
-              )}
-            </Card>
+              <LedgerRow label={t('metrics.kpi.time')} note={t('metrics.kpi.rounds', { count: total.Runden })} value={secs(total['Antwortzeit [s]'])} />
+              <LedgerRow
+                label={t('metrics.kpi.toolCalls')}
+                note={total['Fehlerhafte Tool-Calls'] ? <span className="text-destructive">{t('metrics.errors', { count: total['Fehlerhafte Tool-Calls'] })}</span> : undefined}
+                value={num(total['Tool-Calls'])}
+              />
+            </Ledger>
+
+            <Block title={t('metrics.perTurn')}>
+              <Plot>
+                <TextTabs<View>
+                  className="mb-2.5"
+                  label={t('metrics.perTurn')}
+                  value={shown.id}
+                  onChange={setView}
+                  options={views.map((v) => ({ value: v.id, label: t(`metrics.views.${v.id}`) }))}
+                />
+                <BarPlot
+                  bars={turns.map((r, i) => ({ key: String(r.Turn), values: values[i] }))}
+                  colors={shown.parts.map((p) => p.color)}
+                  height={72}
+                  max={shown.max}
+                  at={on}
+                  onAt={setAt}
+                  label={`${t('metrics.perTurn')}: ${t(`metrics.views.${shown.id}`)}`}
+                />
+                <PlotFoot
+                  start={`${t('metrics.turn')} ${turns[0]?.Turn ?? 1}`}
+                  peak={sums.some((n) => n > 0) && peak(shown.format(Math.max(...sums)))}
+                  end={turns.length > 1 ? `${t('metrics.turn')} ${turns[turns.length - 1].Turn}` : ''}
+                />
+              </Plot>
+              <Ledger className="mt-2">
+                {shown.parts.length > 1 && shown.parts.map((p, k) => (
+                  <LedgerRow
+                    key={p.key}
+                    label={p.label}
+                    color={p.color}
+                    share={figureSum ? figures[k] / figureSum : 0}
+                    value={shown.format(figures[k])}
+                    percent={`${figureSum ? Math.round((figures[k] / figureSum) * 100) : 0} %`}
+                  />
+                ))}
+                <LedgerRow
+                  label={shown.parts.length > 1 ? caption : shown.parts[0].label}
+                  note={shown.parts.length > 1 ? undefined : caption}
+                  value={shown.format(figureSum)}
+                  percent={shown.parts.length > 1 ? '' : undefined}
+                />
+              </Ledger>
+              {shown.hint && <p className="mt-1.5 text-2xs text-faint">{shown.hint}</p>}
+            </Block>
+
+            {shown.id === 'context' && ctxRows.length > 0 && (
+              <Block title={t('metrics.contextLast')}>
+                <Ledger>
+                  {ctxRows.map(([k, n]) => (
+                    <LedgerRow key={k} label={t(`contextMeter.categories.${k}`, { defaultValue: k })} share={n / ctxSum} value={compact(n)} percent={`${Math.round((n / ctxSum) * 100)} %`} />
+                  ))}
+                </Ledger>
+              </Block>
+            )}
 
             {toolRows.length > 0 && (
-              <Card title={t('metrics.toolsTitle')}>
-                <BarList rows={toolRows} empty="" />
-              </Card>
+              <Block title={t('metrics.toolsTitle')}>
+                <Ledger>
+                  {toolRows.map(([name, s]) => (
+                    <LedgerRow
+                      key={name}
+                      label={name}
+                      title={name}
+                      note={s.errors ? <span className="text-destructive">{t('metrics.errors', { count: s.errors })}</span> : undefined}
+                      share={s.calls / mostCalls}
+                      value={num(s.calls)}
+                    />
+                  ))}
+                </Ledger>
+              </Block>
             )}
 
             {/* The same numbers as a table — the readable fallback for every

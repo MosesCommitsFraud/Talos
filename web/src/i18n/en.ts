@@ -549,7 +549,12 @@ const en = {
   // Background jobs: detached shell commands and nested agent turns that
   // outlive the turn which launched them (src/bg_jobs.py). The chip sits beside
   // the activity status; clicking it opens the tray.
+  charts: { peak: 'Peak {{value}}', perDay: 'per day', busiest: 'Most active {{value}}' },
   metrics: {
+    perTurn: 'Per answer',
+    mean: 'Average',
+    lastTurn: 'Last answer',
+    views: { output: 'Output', time: 'Time', input: 'Input', first: 'First token', speed: 'Speed', context: 'Context' },
     title: 'Metrics',
     show: 'Show metrics',
     closePanel: 'Close metrics',
@@ -581,11 +586,9 @@ const en = {
       rounds_other: '{{count}} rounds',
       toolCalls: 'Tool calls',
     },
-    outputTitle: 'Output tokens: thinking, answer, tool calls',
     splitBackend: 'Thinking share reported by the model server.',
     splitEstimated: 'Split estimated from the streamed text; the total is exact.',
     splitNone: 'These turns predate the split.',
-    timeTitle: 'Time per turn',
     timeHint: 'Where the response time went, summed over all agent rounds.',
     time: {
       prep: 'Preparation',
@@ -594,12 +597,8 @@ const en = {
       writing: 'Writing',
       tools: 'Tools',
     },
-    inputTitle: 'Input tokens per turn',
     inputHint: 'Prompts of all agent rounds summed; cache = prefix-cache hits.',
-    tpsTitle: 'Generation (tokens/s)',
-    ttftTitle: 'Time to first token',
     ttftHint: 'From sending to the model until the first streamed token, thinking included.',
-    firstTokenTitle: 'Wait until the first token',
     firstTokenHint: 'From the request reaching the server until the first streamed token (thinking too). TTFT counts only the model part.',
     firstToken: {
       request: 'Request',
@@ -609,8 +608,6 @@ const en = {
     },
     contextTitle: 'Context usage',
     contextHint: 'Context window: {{max}} tokens — bars show usage up to 100 %.',
-    min: 'min',
-    max: 'max',
     contextLast: 'Make-up in the last turn',
     toolsTitle: 'Tools',
     tableTitle: 'All turns',

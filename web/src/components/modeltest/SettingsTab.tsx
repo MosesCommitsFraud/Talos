@@ -421,9 +421,9 @@ function CliRow({ status, onStarted, refresh }: { status: ClaudeStatus; onStarte
           <p className="text-xs text-muted-foreground">
             {t('modelTest.settings.downloading', { version: upd?.version, done: mb(upd?.done), total: mb(upd?.total) || '?' })}
           </p>
-          <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-foreground/10">
+          <div className="h-2 w-full max-w-sm overflow-hidden rounded-[2px] bg-layer-3">
             <div
-              className="h-full rounded-full bg-primary transition-[width]"
+              className="h-full rounded-[2px] bg-icon transition-[width]"
               style={{ width: `${upd?.total ? Math.min(100, ((upd.done ?? 0) / upd.total) * 100) : 5}%` }}
             />
           </div>

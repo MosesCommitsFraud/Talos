@@ -5,9 +5,9 @@ import type { Call, Live, Point, Server } from '@/api/monitoring';
 import { cn } from '@/lib/utils';
 import { Figure, FigureLead, FigureRow, FigureTable } from '../ui/figures';
 import { Segmented } from '../ui/segmented';
-import { Empty, Panel, Section, StatGrid } from '../users/parts';
+import { DetailList, Empty, Section, type DetailItem } from '../users/parts';
 import { ChartBoard, type DataFn } from './ChartBoard';
-import { Sparkline } from './LineChart';
+import { Ledger, LedgerRow, Sparkline } from '../ui/metrics';
 import { CALL_COLS, CALL_HEADS, ROLE_ORDER, SERVER_COLS, SERVER_HEADS, hostOf, serverColor, serverName, useFmt } from './shared';
 import { Badge, Dot, Status } from '../ui/badge';
 
@@ -65,7 +65,6 @@ function ServerTable({ servers }: { servers: Server[] }) {
               <FigureRow onClick={() => setOpen(isOpen ? null : s.id)} open={isOpen}>
                 <FigureLead className="flex items-center gap-2">
                   <ChevronRightIcon className={cn('size-3 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')} />
-                  <span className="size-2.5 shrink-0 rounded-sm" style={{ background: serverColor(i) }} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5">
                       <span className="truncate font-medium text-foreground">{serverName(s)}</span>
@@ -185,34 +184,31 @@ function UsersTable({ live }: { live: Live }) {
   if (!live.users.length) return <Empty>{t('monitoring.live.noUsers')}</Empty>;
   const max = Math.max(1, ...live.users.map((u) => u.running + u.finished));
   return (
-    <Panel className="grid grid-cols-[minmax(6.5rem,auto)_minmax(1rem,1fr)_auto_auto] items-center gap-x-4">
+    <Ledger roomy>
       {live.users.map((u) => (
-        <div key={u.user} className="col-span-4 grid min-h-11 grid-cols-subgrid items-center py-2">
-          <span className="max-w-48 truncate" title={u.models.join(', ')}>
-            {u.user === '(inkognito)' ? (
+        <LedgerRow
+          key={u.user}
+          title={u.models.join(', ')}
+          label={
+            u.user === '(inkognito)' ? (
               <span className="italic text-muted-foreground">{t('monitoring.live.incognito')}</span>
             ) : u.user === '(system)' ? (
               <span className="text-muted-foreground">{t('monitoring.live.system')}</span>
             ) : (
               u.user
-            )}
-          </span>
-          <span className="flex h-1.5 overflow-hidden rounded-[2px] bg-layer-3" aria-hidden>
-            <span className="block h-full bg-primary" style={{ width: `${(u.running / max) * 100}%` }} />
-            <span
-              className="block h-full"
-              style={{ width: `${(u.finished / max) * 100}%`, background: 'color-mix(in srgb, var(--primary) 35%, transparent)' }}
-            />
-          </span>
-          <span className="text-right tabular-nums text-muted-foreground">
-            {u.running > 0 && <span className="mr-2 font-semibold text-foreground">{t('monitoring.live.nRunning', { count: u.running })}</span>}
-            {t('monitoring.live.nFinished', { count: u.finished })}
-            {u.errors > 0 && <span className="ml-2 text-destructive-foreground">{t('monitoring.live.nErrors', { count: u.errors })}</span>}
-          </span>
-          <span className="text-right tabular-nums text-muted-foreground">{t('monitoring.live.chars', { v: f.compact(u.chars) })}</span>
-        </div>
+            )
+          }
+          note={
+            <>
+              {[u.running > 0 && t('monitoring.live.nRunning', { count: u.running }), t('monitoring.live.nFinished', { count: u.finished })].filter(Boolean).join(' · ')}
+              {u.errors > 0 && <span className="text-destructive"> · {t('monitoring.live.nErrors', { count: u.errors })}</span>}
+            </>
+          }
+          share={(u.running + u.finished) / max}
+          value={<span className="inline-block min-w-24">{t('monitoring.live.chars', { v: f.compact(u.chars) })}</span>}
+        />
       ))}
-    </Panel>
+    </Ledger>
   );
 }
 
@@ -242,28 +238,26 @@ export function LiveTab({ live }: { live: Live }) {
   );
 
   const activeUsers = live.users.filter((u) => u.running > 0 && u.user !== '(system)').length;
-  const stats = [
+  const waiting = sum(ok, 'waiting') ?? 0;
+  // Read down the columns: what runs, and how fast it goes.
+  const stats: DetailItem[] = [
     { label: t('monitoring.live.statRunning'), value: f.int(sum(ok, 'running') ?? 0) },
-    {
-      label: t('monitoring.live.statWaiting'),
-      value: f.int(sum(ok, 'waiting') ?? 0),
-      tone: (sum(ok, 'waiting') ?? 0) > 0 ? ('warn' as const) : undefined,
-    },
     { label: t('monitoring.live.statGen'), value: `${f.tps(sum(ok, 'gen_tps'))} tok/s` },
+    { label: t('monitoring.live.statWaiting'), value: f.int(waiting), tone: waiting > 0 ? 'warn' : undefined },
     { label: t('monitoring.live.statPrompt'), value: `${f.tps(sum(ok, 'prompt_tps'))} tok/s` },
     { label: t('monitoring.live.statCalls'), value: f.int(live.calls.length), hint: t('monitoring.live.statCallsHint') },
+    { label: t('monitoring.live.statReq'), value: `${f.tps(sum(ok, 'req_per_min'))} /min` },
     { label: t('monitoring.live.statUsers'), value: f.int(activeUsers) },
     {
       label: t('monitoring.live.statServers'),
       value: `${ok.length} / ${servers.length}`,
-      tone: ok.length < servers.length ? ('warn' as const) : undefined,
+      tone: ok.length < servers.length ? 'warn' : undefined,
     },
-    { label: t('monitoring.live.statReq'), value: `${f.tps(sum(ok, 'req_per_min'))} /min` },
   ];
 
   return (
     <div className="flex flex-col gap-8">
-      <StatGrid stats={stats} />
+      <DetailList items={stats} />
 
       <Section title={t('monitoring.live.servers')}>
         {servers.length ? <ServerTable servers={servers} /> : <Empty>{t('monitoring.live.noServers')}</Empty>}

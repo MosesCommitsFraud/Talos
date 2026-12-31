@@ -5,7 +5,9 @@ import { Spinner } from './spinner';
 /* Three small marks, used the same way on every page:
      Badge   what something is: a role, a kind, a version. Never a state.
      Count   how many.
-     Status  how something is doing: a dot and plain words, no box round it. */
+     Status  how something is doing, in plain words. A dot stands before them
+             only where someone should look, or where the words are about a
+             connection (`live`). What is done, idle or fine carries none. */
 
 const BADGE_TONES = {
   default: 'bg-layer-2 text-muted-foreground shadow-hairline',
@@ -52,8 +54,10 @@ export function Dot({ tone, className, ...props }: { tone: DotTone } & React.HTM
   return <span className={cn('inline-block size-1.5 shrink-0 rounded-full', DOT_TONES[tone], className)} {...props} />;
 }
 
-export function Status({ tone, busy, className, children, ...props }: {
+export function Status({ tone, busy, live, className, children, ...props }: {
   tone: DotTone;
+  /** The health of a connection: a dot in every state. */
+  live?: boolean;
   /** The model is at it right now: the spinner takes the dot's place. */
   busy?: boolean;
 } & React.HTMLAttributes<HTMLSpanElement>) {
@@ -62,7 +66,7 @@ export function Status({ tone, busy, className, children, ...props }: {
       className={cn('inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap', tone === 'danger' ? 'text-destructive' : 'text-muted-foreground', className)}
       {...props}
     >
-      {busy ? <Spinner className="size-3" /> : <Dot tone={tone} />}
+      {busy ? <Spinner className="size-3" /> : (live || tone === 'warning' || tone === 'danger' || tone === 'accent') && <Dot tone={tone} />}
       {children}
     </span>
   );
