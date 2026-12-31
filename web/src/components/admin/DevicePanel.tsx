@@ -85,7 +85,9 @@ function PersonalFiles() {
     setMessage('');
     const ws = new WebSocket('wss://' + location.host + base + '/sftp');
     socket.current = ws;
+    let opened = false;
     let ready = false;
+    ws.onopen = () => { opened = true; };
     ws.onmessage = event => {
       if (socket.current !== ws) return;
       ready = true;
@@ -96,7 +98,7 @@ function PersonalFiles() {
       if (socket.current !== ws) return;
       socket.current = null;
       setSession(undefined);
-      setMessage(ready ? 'ended' : event.reason === 'refused' ? 'refused' : 'denied');
+      setMessage(ready ? 'ended' : event.reason === 'refused' ? 'refused' : opened ? 'denied' : 'blocked');
       setBusy(false);
     };
   }

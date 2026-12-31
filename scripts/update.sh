@@ -24,6 +24,8 @@ main() {
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "STOP: local changes in this checkout"; git status --short --untracked-files=no; exit 1
   fi
+  local before
+  before=$(git rev-parse HEAD)
   git pull --ff-only
   touch .env
   local have files f
@@ -62,6 +64,10 @@ main() {
     docker compose up -d --no-deps --force-recreate talos-plugin-runner
   fi
   docker compose up -d --no-deps "${services[@]}"
+  # Caddy reads its mounted Caddyfile only when it starts.
+  if grep -qx caddy <<< "$all" && ! git diff --quiet "$before" HEAD -- caddy/Caddyfile; then
+    docker compose up -d --no-deps --force-recreate caddy
+  fi
   docker compose ps "${services[@]}"
   grep -qx talos-plugin-runner <<< "$all" || echo "Note: plugins are off, docker-compose.plugins.yml is not in COMPOSE_FILE"
 }

@@ -779,6 +779,7 @@ const en = {
       connect: 'Connect', disconnect: 'Disconnect',
       hint: 'The session ends when you leave this view or after 10 minutes of inactivity.',
       ended: 'Disconnected.', denied: 'Could not connect to the device.',
+      blocked: 'The browser could not open the connection. Usually Talos has a new certificate: reload the page and accept the warning of the browser. If there is no warning, restart the browser.',
       refused: 'The device refused the key. Usually the address of Talos no longer matches from= in authorized_keys, because its Docker network was recreated.',
     },
     title: 'Administration',

@@ -63,4 +63,6 @@ Damit die Geräteverwaltung bei jedem Neustart dabei ist, die Dateien in der `.e
 
 Bei einer nativen Installation `DEVICE_HOST=127.0.0.1` und die passenden absoluten Pfade in `DEVICE_FILE_KEY` und `DEVICE_KNOWN_HOSTS` setzen. Den Eintrag in der Hostschlüsseldatei anpassen. Ein vorgeschalteter Proxy muss WebSockets unter `/api/admin/device/terminal` und `/api/admin/device/sftp` unterstützen.
 
+Mit dem HTTPS-Overlay stellt Caddy das Zertifikat selbst aus. Browser merken sich eine bestätigte Ausnahme für genau dieses Zertifikat. Nach einem Wechsel öffnen sie aus einer schon geladenen Seite keine WebSockets mehr, und im Protokoll von Talos steht dazu nichts. Dann die Seite neu laden und die Warnung bestätigen. Das Zertifikat gilt deshalb ein Jahr. Ganz ohne Warnung geht es, wenn das Stammzertifikat aus `docker cp talos-caddy:/data/caddy/pki/authorities/local/root.crt .` auf den Rechnern als vertrauenswürdig eingetragen ist.
+
 Zum Prüfen eine Testdatei hochladen, herunterladen und wieder löschen. Bei anderen Admins darf die Geräteverwaltung weder im Menü noch in der Suche erscheinen. Direktzugriffe werden abgewiesen. Das Terminal trennt beim Seitenwechsel, nach zehn Minuten ohne Eingabe oder bei Verlust der Admin-Sitzung. Talos protokolliert Dateiänderungen, Downloads und Terminalöffnungen ohne Terminalinhalt.

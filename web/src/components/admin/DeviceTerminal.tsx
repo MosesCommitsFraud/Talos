@@ -24,7 +24,9 @@ export default function DeviceTerminal() {
     const fit = new FitAddon();
     term.loadAddon(fit);
     const observer = new ResizeObserver(() => fit.fit());
+    let opened = false;
     let ready = false;
+    socket.onopen = () => { opened = true; };
     setMessage('');
     setActive(true);
     function stop() {
@@ -51,7 +53,7 @@ export default function DeviceTerminal() {
     socket.onclose = event => {
       stop();
       setActive(false);
-      setMessage(ready ? 'ended' : event.reason === 'refused' ? 'refused' : 'denied');
+      setMessage(ready ? 'ended' : event.reason === 'refused' ? 'refused' : opened ? 'denied' : 'blocked');
     };
   }
 

@@ -17,6 +17,15 @@
 }
 
 {$TALOS_HTTPS_HOST:localhost} {
-	tls internal
+	# The default certificate lives 12 hours and is replaced before that. Browsers
+	# remember an accepted certificate, not the host: with every new one an open
+	# page loses its WebSockets (device terminal) without any warning. Signed by
+	# the root, as the intermediate lives only 7 days and would cap the lifetime.
+	tls {
+		issuer internal {
+			lifetime 365d
+			sign_with_root
+		}
+	}
 	reverse_proxy talos-app:7000
 }
